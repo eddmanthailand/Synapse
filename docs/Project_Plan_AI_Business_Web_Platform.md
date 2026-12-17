@@ -289,8 +289,9 @@ flowchart TD
 - ผู้ให้บริการ deploy เว็บยังไม่เลือก; Cloud ใช้พัฒนาระหว่างทางและจะแสดง preview เมื่อมีการตั้งค่า HTTP port
 - สร้างโปรเจค Supabase `Synapse` ใน organization `Synapsecore` สำเร็จแล้ว: project ref `cjjudxeubfhfcslzavds`, region `ap-southeast-1` (Singapore), Postgres 17.12, สถานะ `ACTIVE_HEALTHY`; ขณะตรวจสอบยังไม่มีตารางใน schema `public`
 - `web/.env.example` ระบุ project URL แล้ว โดยเก็บ publishable key เป็น placeholder และไม่เก็บ key จริงหรือ secret ใน repository
+- ทำ Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจ 12 หมวดแล้ว; เมนูหัวข้อคลิกเพื่อเลื่อนไปยัง section ในหน้าเดียวตามแนวทาง Landing Page/ข้อมูลมาตรฐานที่ตกลงกัน; ปุ่มบันทึกยังปิดไว้และยังไม่โหลดข้อมูลจริง
 - การเชื่อม production จาก Cloud ยังถูกบล็อก: runtime ยังไม่มี publishable key และ `FIRST_OWNER_EMAIL`; คำขออนุญาต egress เฉพาะ `cjjudxeubfhfcslzavds.supabase.co` ถูกปฏิเสธด้วยข้อความ “The published configuration does not allow this network access.” ต้องปรับ source/published Cloud policy โดยผู้ดูแลก่อน จึงจะเชื่อมจาก runtime ได้
-- ยังไม่ได้ตั้งค่า Google OAuth provider ใน Supabase Auth และยังไม่มีตารางธุรกิจ; ขั้นต่อไปหลังเปิด egress คือเพิ่ม runtime secrets/config ที่จำเป็น, ตั้งค่า Google OAuth client ใน Supabase Auth, ตรวจ schema และสร้าง migration แรกสำหรับ tenant/ข้อมูลธุรกิจ
+- ยังไม่ได้ตั้งค่า Google OAuth provider ใน Supabase Auth และยังไม่มีตารางธุรกิจ; ขั้นต่อไปคือเชื่อม runtime และตั้ง Google OAuth จากนั้นออกแบบ/สร้าง migration สำหรับ tenant, RLS และข้อมูลธุรกิจ ก่อนเปิดการบันทึกในหน้า Owner
 
 ### การทำงานเชิงรุกและจุดที่ต้องถามผู้ใช้
 
