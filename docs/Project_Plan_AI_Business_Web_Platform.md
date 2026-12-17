@@ -287,9 +287,10 @@ flowchart TD
 
 - เลือก Next.js 16 App Router และ TypeScript สำหรับเว็บแอป โดยเก็บแอปไว้ใน `web/`; ใช้ `@supabase/ssr` และ Supabase JavaScript client แบบ pin เวอร์ชันเพื่อรองรับ Google OAuth และ cookie session
 - ผู้ให้บริการ deploy เว็บยังไม่เลือก; Cloud ใช้พัฒนาระหว่างทางและจะแสดง preview เมื่อมีการตั้งค่า HTTP port
-- ทำ UI หน้า Google sign-in, OAuth callback, ตรวจอีเมล Owner คนแรกฝั่ง server และหน้า Owner placeholder แล้ว; ยังไม่ได้เชื่อม Supabase หรือสร้าง tenant/ตารางธุรกิจ
-- การเชื่อม production ถูกบล็อกอยู่: Cloud ยังไม่มี Supabase URL, publishable key และ `FIRST_OWNER_EMAIL`; network policy ยังไม่อนุญาต host ของ Supabase และ Supabase connector ยังไม่พบโปรเจคที่เข้าถึงได้
-- ขั้นต่อไปคือเชื่อม/ระบุ Supabase production project และตั้งค่า environment ของ Cloud จากนั้นตรวจ schema ที่มีอยู่ก่อนสร้าง migration สำหรับ tenant และข้อมูลธุรกิจ
+- สร้างโปรเจค Supabase `Synapse` ใน organization `Synapsecore` สำเร็จแล้ว: project ref `cjjudxeubfhfcslzavds`, region `ap-southeast-1` (Singapore), Postgres 17.12, สถานะ `ACTIVE_HEALTHY`; ขณะตรวจสอบยังไม่มีตารางใน schema `public`
+- `web/.env.example` ระบุ project URL แล้ว โดยเก็บ publishable key เป็น placeholder และไม่เก็บ key จริงหรือ secret ใน repository
+- การเชื่อม production จาก Cloud ยังถูกบล็อก: runtime ยังไม่มี publishable key และ `FIRST_OWNER_EMAIL`; คำขออนุญาต egress เฉพาะ `cjjudxeubfhfcslzavds.supabase.co` ถูกปฏิเสธด้วยข้อความ “The published configuration does not allow this network access.” ต้องปรับ source/published Cloud policy โดยผู้ดูแลก่อน จึงจะเชื่อมจาก runtime ได้
+- ยังไม่ได้ตั้งค่า Google OAuth provider ใน Supabase Auth และยังไม่มีตารางธุรกิจ; ขั้นต่อไปหลังเปิด egress คือเพิ่ม runtime secrets/config ที่จำเป็น, ตั้งค่า Google OAuth client ใน Supabase Auth, ตรวจ schema และสร้าง migration แรกสำหรับ tenant/ข้อมูลธุรกิจ
 
 ### การทำงานเชิงรุกและจุดที่ต้องถามผู้ใช้
 
