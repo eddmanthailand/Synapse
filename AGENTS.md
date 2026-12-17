@@ -20,3 +20,13 @@
 - During development, the user is the first owner, using their separately controlled Google account and dedicated tenant against the Supabase production project.
 - The user accepts that data in their own tenant may be modified or deleted during development. Maintain tenant isolation, RLS, and server-side secret handling.
 - Test real LINE OA inbound webhooks and outbound replies/push messages using the user's own LINE OA. These may reach real recipients and consume real quota or incur charges. Test Thunder and other integrations against the user's accounts as specified in the project plan.
+
+## Proactive execution and escalation
+
+- Treat the user's stated project goal and previously approved scope as continuing authorization across sessions. Break the roadmap into small phases and vertical slices, identify the next useful slice, and proceed without requesting routine step-by-step approval.
+- Continue to the next independent slice after completing a milestone when requirements and access are clear. Keep the plan/status current and report meaningful progress and completed changes.
+- Diagnose and fix directly any in-scope defect, regression, or implementation issue discovered while working. Preserve unrelated user changes and keep the single-checkout/`main` workflow.
+- Choose reversible, low-risk implementation details independently and document material assumptions. Ask the user only when a missing decision materially affects product behavior, architecture, security, data handling, or cost; required credentials/access are unavailable; scope would expand; or an action is irreversible or has external effects beyond the user's explicit authorization.
+- Honor existing authorization for end-to-end testing with the user's own production tenant and LINE OA, including real outbound messages and their expected quota/cost effects. Keep that authorization limited to the user's accounts and the project's tests; do not infer permission for unrelated recipients, accounts, purchases, or external communications.
+- If blocked, explain the concrete blocker and ask only for the information or access needed; continue any independent in-scope work. Stop when the planned goal is complete or progress depends on a decision/access that only the user can provide.
+- At each completed slice, review the result, update the project plan/status, commit on `main`, and leave the working tree clean. Do not add or run tests unless the user asks.
