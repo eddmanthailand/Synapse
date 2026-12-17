@@ -283,6 +283,14 @@ flowchart TD
 - การเปลี่ยน schema ของ Supabase ต้องบันทึกเป็น migration ใน repository เพื่อให้ประวัติฐานข้อมูลตรงกับประวัติโค้ด
 - การ commit เป็น checkpoint ของการพัฒนา ไม่ได้เปิดระบบให้ Owner ทั่วไปโดยอัตโนมัติ; ให้เปิดสมัครทั่วไปเมื่อทดสอบ end-to-end ด้วยบัญชี Owner คนแรกและเลือก commit ที่พร้อมแล้ว
 
+### สแต็กระยะแรกและสถานะการทำงาน
+
+- เลือก Next.js 16 App Router และ TypeScript สำหรับเว็บแอป โดยเก็บแอปไว้ใน `web/`; ใช้ `@supabase/ssr` และ Supabase JavaScript client แบบ pin เวอร์ชันเพื่อรองรับ Google OAuth และ cookie session
+- ผู้ให้บริการ deploy เว็บยังไม่เลือก; Cloud ใช้พัฒนาระหว่างทางและจะแสดง preview เมื่อมีการตั้งค่า HTTP port
+- ทำ UI หน้า Google sign-in, OAuth callback, ตรวจอีเมล Owner คนแรกฝั่ง server และหน้า Owner placeholder แล้ว; ยังไม่ได้เชื่อม Supabase หรือสร้าง tenant/ตารางธุรกิจ
+- การเชื่อม production ถูกบล็อกอยู่: Cloud ยังไม่มี Supabase URL, publishable key และ `FIRST_OWNER_EMAIL`; network policy ยังไม่อนุญาต host ของ Supabase และ Supabase connector ยังไม่พบโปรเจคที่เข้าถึงได้
+- ขั้นต่อไปคือเชื่อม/ระบุ Supabase production project และตั้งค่า environment ของ Cloud จากนั้นตรวจ schema ที่มีอยู่ก่อนสร้าง migration สำหรับ tenant และข้อมูลธุรกิจ
+
 ### การทำงานเชิงรุกและจุดที่ต้องถามผู้ใช้
 
 - แบ่งแผนเป็นเฟสย่อยและ vertical slice ที่ส่งมอบได้ แล้วทำงานต่อเนื่องตามลำดับโดยไม่รอคำสั่งยืนยันในแต่ละขั้น เมื่อขอบเขตและสิทธิ์ชัดเจน
