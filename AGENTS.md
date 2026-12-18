@@ -30,3 +30,12 @@
 - Honor existing authorization for end-to-end testing with the user's own production tenant and LINE OA, including real outbound messages and their expected quota/cost effects. Keep that authorization limited to the user's accounts and the project's tests; do not infer permission for unrelated recipients, accounts, purchases, or external communications.
 - If blocked, explain the concrete blocker and ask only for the information or access needed; continue any independent in-scope work. Stop when the planned goal is complete or progress depends on a decision/access that only the user can provide.
 - At each completed slice, review the result, update the project plan/status, commit on `main`, and leave the working tree clean. Do not add or run tests unless the user asks.
+
+## Coordination with other AI tools
+
+- Keep the Cloud repository checkout as the sole source of truth for project code and commits. If the user runs Codex Desktop, Hermes, Zcode, or another AI on a separate computer, that AI must not edit or commit this repository; use it only for settings and actions that the Cloud environment cannot perform.
+- When blocked by Cloud capabilities such as browser control, network policy, or access to a service dashboard, continue any independent Cloud work and prepare a copyable, tightly scoped prompt for the user's chosen AI. Include the exact goal, target account/project, permitted settings, steps to verify completion, and the non-secret result the user should bring back.
+- Keep delegated work within the specific settings task. Do not ask the other AI to change code, run database migrations, or alter unrelated configuration unless the user separately authorizes that work.
+- Secrets must be entered directly in the target provider's dashboard or approved vault. Never put secret values into the delegation prompt or ask the user to paste them back into chat. Ask for a masked status or redacted screenshot instead.
+- For DNS, production data, charges, destructive changes, or other consequential settings, state the expected effect and stop for the required user decision before the delegated AI applies the change.
+- After the user reports completion, verify the result independently through available Cloud connectors or read-only checks where possible, then update the project plan and continue. If Cloud cannot verify it, say which part remains unverified.
