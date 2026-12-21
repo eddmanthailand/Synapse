@@ -11,10 +11,6 @@
 
 ## Active task
 
-**Status:** The web preview cannot be opened because this task's Cloud environment has no HTTP preview port configured.
+**Status:** Google OAuth and the preview callback URL are reported configured by the Owner. The Owner has not yet retried sign-in after the callback was added.
 
-**Task:** In the Codex Cloud environment editor for the Synapse project, add port `3000` under **HTTP Previews**, then choose **Apply to this chat**. Do not change source code or any other environment settings.
-
-**Return report:** Tell the Owner whether the port was added and applied. If the editor shows a preview URL, report that URL. Do not claim the app is running; Cloud Codex will start and check the app after the environment change.
-
-**Later check:** After the preview is available, Cloud Codex will test sign-in for the Owner and Super Admin. Google OAuth settings are reported complete by the Owner. Do not repeat or alter that setup.
+**Remaining check:** Retry Google sign-in for Owner and Super Admin through the preview. Confirm each account reaches its intended protected area and an unapproved account is rejected. Do not repeat or alter the reported OAuth setup unless a concrete error requires it.
