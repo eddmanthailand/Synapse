@@ -1,54 +1,20 @@
 # External work handoff
 
-## Coordination process
+## Coordination rules
 
-- Cloud Codex owns repository files, code, migrations, and commits. A delegated AI such as Codex Desktop, Hermes, or Zcode handles only settings or screen work Cloud cannot perform.
-- This file keeps one active handoff at a time. It contains the target, permitted scope, verification steps, and return report. Never put secrets here.
-- The delegated AI follows only the active task and reports a short outcome or blocker to the Owner. It does not edit or commit repository files.
-- The Owner relays that report to Cloud Codex. Cloud Codex verifies the result through available service tools, then removes completed task details from this file and reports completion. If blocked, keep only the remaining action and blocker here.
-- Keep these coordination rules. Remove completed task-specific instructions so the file stays clear for the next handoff.
+- Cloud Codex owns repository files, code, migrations, commits, and verification through available service tools.
+- An external AI such as Codex Desktop, Hermes, or Zcode handles only settings or screen work Cloud cannot access. It must not edit or commit this repository.
+- Keep one active handoff task here with its target, permitted scope, checks, and return report. Never store secrets in this file.
+- The external AI reports its result or blocker to the Owner. The Owner relays that short report to Cloud Codex.
+- Cloud Codex verifies the result when possible, removes completed task details, and reports completion. If a verification tool is unavailable, record the user-reported status and the specific remaining check only.
+- Preserve these rules while clearing completed task details so the file stays concise.
 
 ## Active task
 
-**Status:** Waiting for an external AI to configure Google OAuth and return the non-secret verification results below.
+**Status:** Google OAuth settings are reported complete by the Owner. End-to-end sign-in is not yet verified.
 
-## Objective
+**Remaining check:** Verify Google sign-in for the Owner and Super Admin through the app when a reachable preview is available. Confirm each account reaches its own protected area and an unapproved account is rejected.
 
-Use the connected browser on the server to configure Google sign-in for the existing Synapse Supabase project. This is a settings-only task for the delegated AI. Do not edit application code, database schema, migrations, or unrelated settings.
+**Current blocker:** Cloud browser control fails with `the gaas-browser node_repl sandbox cannot be disabled`, and Cloud network requests to the Supabase Auth settings endpoint are rejected. The Supabase connector can inspect the project and database but cannot read Auth provider settings. Do not ask the Owner to repeat the completed OAuth setup.
 
-## Accounts and project
-
-- Supabase project: `Synapse`
-- Supabase project ref: `cjjudxeubfhfcslzavds`
-- Google Cloud project currently seen in the browser: `production-flow-saas`
-- First Owner account: `eddnarakteesood@gmail.com`
-- Super Admin account: `cmidcoteam@gmail.com`
-
-First verify that the selected Google Cloud project is intended for Synapse. If this is unclear or the Google Cloud account/project is not accessible, stop and report the blocker. Do not create credentials in a different project by assumption.
-
-## Allowed settings work
-
-1. In Supabase Auth provider settings for the Synapse project, identify the exact Google callback URI shown by Supabase. It is expected to be `https://cjjudxeubfhfcslzavds.supabase.co/auth/v1/callback`; confirm it on screen.
-2. In the intended Google Cloud project, review the OAuth consent screen. Keep it in Testing for private development and add the two listed accounts as test users if required. Do not publish it for general use.
-3. Create or reuse a Google OAuth Web application client for Synapse. Add `http://localhost:3000` as the development JavaScript origin and the exact Supabase callback URI as the authorized redirect URI. Do not invent additional origins. Add `https://synapsecore.work` only if it is already an intended active app origin and the console accepts it.
-4. Enter the Google Client ID and Client Secret directly into the Synapse Supabase Google provider settings, enable the provider, and save.
-5. Add `http://localhost:3000/auth/callback` to Supabase Auth's redirect URL allowlist. The app's Owner and Super Admin sign-ins both return through this path; the Super Admin callback includes the `as=admin` query parameter.
-6. Check that the saved provider is enabled and the redirect allowlist includes the local callback.
-
-## Security and scope
-
-- Never place the Client Secret in this repository, a handoff file, terminal output, screenshot, or chat.
-- Do not change Google Cloud billing, create unrelated APIs, publish the consent screen, invite other users, or change Supabase project/database settings beyond the Google provider and redirect allowlist described above.
-- Do not change code or environment files. The Cloud checkout remains the source of truth for code and commits.
-- Do not attempt an end-to-end login until the Cloud app has a reachable local preview and the current environment variables are present.
-
-## Return report
-
-Report only non-secret results:
-
-- Which Google Cloud project was used and whether its suitability was clear.
-- Whether the OAuth consent screen remains in Testing and both listed accounts are test users.
-- Whether the Google provider was enabled in Supabase.
-- The confirmed callback URI and redirect allowlist entry.
-- Any blocker or error, with secrets and screenshots redacted.
-
+**Return report:** Record whether both authorized accounts sign in to their intended area, whether other accounts are denied, and any non-secret error or remaining blocker. Never include OAuth secrets.
