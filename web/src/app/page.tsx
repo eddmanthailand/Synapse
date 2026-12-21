@@ -10,6 +10,9 @@ const errorMessages: Record<string, string> = {
   "owner-only": "บัญชีนี้ยังไม่ได้รับอนุญาตให้เข้าใช้งานพื้นที่ทดสอบ",
   "setup-missing": "ยังตั้งค่าการเชื่อมต่อ Supabase หรือบัญชี Owner คนแรกไม่ครบ",
   "auth-failed": "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
+  "auth-code-missing": "Google ไม่ได้ส่งรหัสยืนยันกลับมา กรุณาลองอีกครั้ง",
+  "oauth-provider-error": "Google ยังยืนยันการเข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
+  "auth-exchange-failed": "ได้รับการตอบกลับจาก Google แล้ว แต่สร้างเซสชันไม่สำเร็จ กรุณาลองอีกครั้ง",
 };
 
 export default async function Home({ searchParams }: PageProps) {

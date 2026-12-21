@@ -4,6 +4,14 @@ import { getPublicAppOrigin } from "@/lib/public-app-origin";
 
 type PageProps = { searchParams: Promise<{ error?: string }> };
 
+const errorMessages: Record<string, string> = {
+  "admin-only": "บัญชีนี้ไม่มีสิทธิ์เข้าใช้งาน Super Admin",
+  "auth-failed": "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
+  "auth-code-missing": "Google ไม่ได้ส่งรหัสยืนยันกลับมา กรุณาลองอีกครั้ง",
+  "oauth-provider-error": "Google ยังยืนยันการเข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
+  "auth-exchange-failed": "ได้รับการตอบกลับจาก Google แล้ว แต่สร้างเซสชันไม่สำเร็จ กรุณาลองอีกครั้ง",
+};
+
 export default async function AdminLogin({ searchParams }: PageProps) {
   const { error } = await searchParams;
   const redirectOrigin = getPublicAppOrigin(await headers());
@@ -20,9 +28,9 @@ export default async function AdminLogin({ searchParams }: PageProps) {
           <p className="eyebrow dark-eyebrow">SYNAPSE ADMINISTRATION</p>
           <h1 id="admin-login-title">เข้าสู่ระบบ Super Admin</h1>
           <p className="login-description">สำหรับดูแลระบบและบริการของ Synapse</p>
-          {error === "admin-only" ? (
+          {error && errorMessages[error] ? (
             <div className="notice error-notice" role="alert">
-              บัญชีนี้ไม่มีสิทธิ์เข้าใช้งาน Super Admin
+              {errorMessages[error]}
             </div>
           ) : null}
           {!ready ? (

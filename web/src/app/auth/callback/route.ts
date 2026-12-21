@@ -27,14 +27,17 @@ export async function GET(request: Request) {
   }
 
   if (!code) {
-    return loginRedirect(request, "auth-failed", isAdminLogin);
+    const error = requestUrl.searchParams.has("error")
+      ? "oauth-provider-error"
+      : "auth-code-missing";
+    return loginRedirect(request, error, isAdminLogin);
   }
 
   const supabase = await createClient();
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
 
   if (exchangeError) {
-    return loginRedirect(request, "auth-failed", isAdminLogin);
+    return loginRedirect(request, "auth-exchange-failed", isAdminLogin);
   }
 
   const { data, error: userError } = await supabase.auth.getUser();
