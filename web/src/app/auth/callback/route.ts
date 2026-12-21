@@ -11,7 +11,10 @@ function loginRedirect(request: Request, error: string) {
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const allowedEmail = process.env.FIRST_OWNER_EMAIL?.trim().toLowerCase();
+  const isAdminLogin = requestUrl.searchParams.get("as") === "admin";
+  const allowedEmail = (isAdminLogin
+    ? process.env.SUPER_ADMIN_EMAIL
+    : process.env.FIRST_OWNER_EMAIL)?.trim().toLowerCase();
 
   if (!hasSupabaseConfig() || !allowedEmail) {
     return loginRedirect(request, "setup-missing");
@@ -36,5 +39,5 @@ export async function GET(request: Request) {
     return loginRedirect(request, "owner-only");
   }
 
-  return NextResponse.redirect(new URL("/owner", request.url));
+  return NextResponse.redirect(new URL(isAdminLogin ? "/admin" : "/owner", request.url));
 }
