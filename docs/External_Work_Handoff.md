@@ -1,20 +1,20 @@
-# Codex Desktop handoff: Google OAuth for Synapse
+# External work handoff
 
 ## Coordination process
 
-- Cloud Codex owns repository files, code, migrations, and commits. Codex Desktop handles only browser-based provider settings that Cloud cannot reach.
-- This file keeps one active settings task at a time. It contains the target, allowed scope, required checks, and return report. Never put secrets here.
-- Codex Desktop reads the active task, performs only the listed settings, and tells the Owner the outcome or blocker in a short report. It does not edit or commit repository files.
-- The Owner relays that report to Cloud Codex. Cloud Codex verifies the result through available service tools, then removes the completed task details from this file and reports completion. If blocked, keep only the remaining action and blocker here.
+- Cloud Codex owns repository files, code, migrations, and commits. A delegated AI such as Codex Desktop, Hermes, or Zcode handles only settings or screen work Cloud cannot perform.
+- This file keeps one active handoff at a time. It contains the target, permitted scope, verification steps, and return report. Never put secrets here.
+- The delegated AI follows only the active task and reports a short outcome or blocker to the Owner. It does not edit or commit repository files.
+- The Owner relays that report to Cloud Codex. Cloud Codex verifies the result through available service tools, then removes completed task details from this file and reports completion. If blocked, keep only the remaining action and blocker here.
 - Keep these coordination rules. Remove completed task-specific instructions so the file stays clear for the next handoff.
 
 ## Active task
 
-**Status:** Waiting for Codex Desktop to configure Google OAuth and return the non-secret verification results below.
+**Status:** Waiting for an external AI to configure Google OAuth and return the non-secret verification results below.
 
 ## Objective
 
-Use the connected browser on the server to configure Google sign-in for the existing Synapse Supabase project. This is a settings-only task. Do not edit application code, database schema, migrations, or unrelated settings.
+Use the connected browser on the server to configure Google sign-in for the existing Synapse Supabase project. This is a settings-only task for the delegated AI. Do not edit application code, database schema, migrations, or unrelated settings.
 
 ## Accounts and project
 
