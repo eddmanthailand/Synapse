@@ -78,7 +78,9 @@ export default async function OwnerLayout({
       <div className="workspace-main">
         <header className="workspace-topbar">
           <span className="workspace-topbar-title">พื้นที่จัดการธุรกิจ</span>
-          <span className="owner-session">บัญชี Owner คนแรก</span>
+          <span className="owner-session" title={`ลงชื่อเข้าใช้ด้วย ${signedInEmail}`}>
+            {signedInEmail}
+          </span>
         </header>
         <main className="workspace-content">{children}</main>
       </div>

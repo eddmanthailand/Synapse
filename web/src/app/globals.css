@@ -357,12 +357,16 @@ a {
 }
 
 .owner-session {
+  max-width: 50%;
   border: 1px solid #d7e8de;
   border-radius: 999px;
   padding: 7px 12px;
   background: #f0f8f3;
   color: #47715f;
   font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .owner-welcome {

@@ -396,12 +396,13 @@ flowchart TD
 ### สแต็กระยะแรกและสถานะการทำงาน
 
 - เลือก Next.js 16 App Router และ TypeScript สำหรับเว็บแอป โดยเก็บแอปไว้ใน `web/`; ใช้ `@supabase/ssr` และ Supabase JavaScript client แบบ pin เวอร์ชันเพื่อรองรับ Google OAuth และ cookie session
-- ผู้ให้บริการ deploy เว็บยังไม่เลือก; Cloud ใช้พัฒนาระหว่างทางและจะแสดง preview เมื่อมีการตั้งค่า HTTP port
+- Deploy เว็บด้วย Cloudflare Workers Free บน `workers.dev`; ใช้ Worker ที่ deploy แล้วตรวจงานจริงผ่าน URL เดียว ส่วน local server ของ Cloud ไม่ได้เปิดเป็นลิงก์ให้ผู้ใช้ดูโดยตรง
 - สร้างโปรเจค Supabase `Synapse` ใน organization `Synapsecore` สำเร็จแล้ว: project ref `cjjudxeubfhfcslzavds`, region `ap-southeast-1` (Singapore), Postgres 17.12, สถานะ `ACTIVE_HEALTHY`; ขณะตรวจสอบยังไม่มีตารางใน schema `public`
 - `web/.env.example` ระบุ project URL แล้ว โดยเก็บ publishable key เป็น placeholder และไม่เก็บ key จริงหรือ secret ใน repository
-- ทำ Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจร่างแรกไว้แล้ว; เมนูหัวข้อคลิกเพื่อเลื่อนไปยัง section ในหน้าเดียว ปุ่มบันทึกยังปิดไว้และยังไม่โหลดข้อมูลจริง; UI ร่างแรกมีหมวดกติกา AI Admin รวมอยู่ ต้องย้ายหมวดนี้ออกและปรับหน้าตามหลักการใหม่ก่อนเชื่อมข้อมูล
-- การเชื่อม production จาก Cloud ยังถูกบล็อก: runtime ยังไม่มี publishable key และ `FIRST_OWNER_EMAIL`; คำขออนุญาต egress เฉพาะ `cjjudxeubfhfcslzavds.supabase.co` ถูกปฏิเสธด้วยข้อความ “The published configuration does not allow this network access.” ต้องปรับ source/published Cloud policy โดยผู้ดูแลก่อน จึงจะเชื่อมจาก runtime ได้
-- ยังไม่ได้ตั้งค่า Google OAuth provider ใน Supabase Auth และยังไม่มีตารางธุรกิจ; ขั้นต่อไปคือเชื่อม runtime และตั้ง Google OAuth จากนั้นออกแบบ/สร้าง migration สำหรับ tenant, RLS และข้อมูลธุรกิจ ก่อนเปิดการบันทึกในหน้า Owner
+- ตั้งค่า Google OAuth และ Supabase runtime ใน Cloudflare Workers แล้ว; ผู้ใช้ยืนยันว่าทดสอบ Google sign-in ของ Owner และเข้า Workspace บน Worker ได้
+- Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังเป็นหน้าต้นแบบและปุ่มบันทึกยังปิด เพราะยังไม่มีการเชื่อมฐานข้อมูลธุรกิจให้บันทึกจริง
+- เมนูอื่นใน Workspace ส่วนใหญ่ยังเป็นตัวอย่างและยังไม่เปิดใช้งาน; ยังไม่มี flow สมัครธุรกิจแบบ self-service และให้คงการสมัครทั่วไปปิดไว้จนกว่า first-owner flow และ tenant/RLS พร้อมทดสอบ end-to-end
+- ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไปเมนูอื่น
 
 ### การทำงานเชิงรุกและจุดที่ต้องถามผู้ใช้
 
