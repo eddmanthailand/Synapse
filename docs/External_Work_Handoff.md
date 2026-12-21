@@ -11,10 +11,10 @@
 
 ## Active task
 
-**Status:** Google OAuth settings are reported complete by the Owner. End-to-end sign-in is not yet verified.
+**Status:** The web preview cannot be opened because this task's Cloud environment has no HTTP preview port configured.
 
-**Remaining check:** Verify Google sign-in for the Owner and Super Admin through the app when a reachable preview is available. Confirm each account reaches its own protected area and an unapproved account is rejected.
+**Task:** In the Codex Cloud environment editor for the Synapse project, add port `3000` under **HTTP Previews**, then choose **Apply to this chat**. Do not change source code or any other environment settings.
 
-**Current blocker:** Cloud browser control fails with `the gaas-browser node_repl sandbox cannot be disabled`, and Cloud network requests to the Supabase Auth settings endpoint are rejected. The Supabase connector can inspect the project and database but cannot read Auth provider settings. Do not ask the Owner to repeat the completed OAuth setup.
+**Return report:** Tell the Owner whether the port was added and applied. If the editor shows a preview URL, report that URL. Do not claim the app is running; Cloud Codex will start and check the app after the environment change.
 
-**Return report:** Record whether both authorized accounts sign in to their intended area, whether other accounts are denied, and any non-secret error or remaining blocker. Never include OAuth secrets.
+**Later check:** After the preview is available, Cloud Codex will test sign-in for the Owner and Super Admin. Google OAuth settings are reported complete by the Owner. Do not repeat or alter that setup.
