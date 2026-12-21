@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/server";
+import { getPublicAppOrigin } from "@/lib/public-app-origin";
 
 function appOrigin(request: Request) {
-  const previewHost = process.env.CODEX_PREVIEW_HOST?.trim();
-
-  // The preview host is supplied by the trusted environment at server startup.
-  // Prefer it over request.url, which can expose the internal 0.0.0.0 origin.
-  if (previewHost) {
-    return `https://${previewHost}`;
-  }
-
-  return new URL(request.url).origin;
+  // Prefer a trusted public host over request.url, which may be internal.
+  return getPublicAppOrigin(request.headers) ?? new URL(request.url).origin;
 }
 
 function loginRedirect(request: Request, error: string, isAdminLogin: boolean) {

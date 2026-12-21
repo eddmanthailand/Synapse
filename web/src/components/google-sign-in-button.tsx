@@ -6,11 +6,13 @@ import { createClient } from "@/lib/supabase/client";
 type GoogleSignInButtonProps = {
   enabled: boolean;
   callbackPath?: string;
+  redirectOrigin?: string;
 };
 
 export default function GoogleSignInButton({
   enabled,
   callbackPath = "/auth/callback",
+  redirectOrigin,
 }: GoogleSignInButtonProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +28,7 @@ export default function GoogleSignInButton({
       const { error: signInError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}${callbackPath}`,
+          redirectTo: `${redirectOrigin ?? window.location.origin}${callbackPath}`,
           queryParams: { prompt: "select_account" },
         },
       });

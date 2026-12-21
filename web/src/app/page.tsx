@@ -1,4 +1,6 @@
 import GoogleSignInButton from "@/components/google-sign-in-button";
+import { headers } from "next/headers";
+import { getPublicAppOrigin } from "@/lib/public-app-origin";
 
 type PageProps = {
   searchParams: Promise<{ error?: string }>;
@@ -12,6 +14,7 @@ const errorMessages: Record<string, string> = {
 
 export default async function Home({ searchParams }: PageProps) {
   const { error } = await searchParams;
+  const redirectOrigin = getPublicAppOrigin(await headers());
   const supabaseReady = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY &&
@@ -75,7 +78,7 @@ export default async function Home({ searchParams }: PageProps) {
             </div>
           ) : null}
 
-          <GoogleSignInButton enabled={supabaseReady} />
+          <GoogleSignInButton enabled={supabaseReady} redirectOrigin={redirectOrigin} />
 
           <p className="privacy-note">
             ใช้บัญชี Google ที่กำหนดไว้สำหรับ Owner คนแรกเท่านั้น
