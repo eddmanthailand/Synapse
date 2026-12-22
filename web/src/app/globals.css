@@ -2671,3 +2671,32 @@ a.workspace-nav-link:hover {
 .hours-exceptions { display: grid; gap: 8px; padding: 12px 0 0; }
 .hours-exception-row > .pin-clear { justify-self: end; }
 @media(max-width: 650px) { .hours-day-row { grid-template-columns: 1fr 1fr; } .hours-ranges { grid-column: 1/-1; } }
+
+.holiday-calendar { width: min(1190px, calc(100% - 24px)); }
+.holiday-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; justify-content: space-between; }
+.holiday-toolbar label { display: grid; gap: 5px; font-size: 12px; color: #53655b; }
+.holiday-toolbar select { padding: 9px 20px; border: 1px solid #dfe7df; border-radius: 8px; background: #fff; font: inherit; font-weight: 700; }
+.holiday-toolbar strong { font-size: 13px; color: #315e38; }
+.holiday-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #53655b; }
+.holiday-legend span { display: flex; align-items: center; gap: 5px; }
+.holiday-reference-dot, .holiday-selected-dot { width: 12px; height: 12px; border-radius: 4px; background: #f8e2b8; border: 1px solid #e5c98b; }
+.holiday-selected-dot { background: #507b4b; border-color: #507b4b; }
+.holiday-source { font-size: 12px; color: #53655b; }
+.holiday-source a { color: #315e38; }
+.holiday-warning, .business-pin-info .holiday-warning { font-size: 12px; color: #89651a; background: #fff0cd; padding: 7px 9px; border-radius: 8px; }
+.holiday-months { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.holiday-month { padding: 12px; border: 1px solid #dfe7df; border-radius: 12px; background: #f9fbf7; }
+.holiday-month h3 { font-size: 14px; margin: 0 0 8px; color: #283e31; }
+.holiday-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; }
+.holiday-weekday { font-size: 11px; color: #677a6b; text-align: center; padding: 4px 0; }
+.holiday-date { position: relative; min-height: 31px; border: 1px solid transparent; border-radius: 6px; background: #fff; color: #283e31; font: inherit; font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.holiday-date:hover, .holiday-date:focus-visible { border-color: #507b4b; }
+.holiday-date.is-reference { background: #f8e2b8; color: #674403; }
+.holiday-date.is-selected { background: #507b4b; color: #fff; }
+.holiday-date:disabled { cursor: default; }
+.holiday-date i { position: absolute; bottom: 2px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: #c58d23; }
+.holiday-notes { font-size: 10px; color: #765319; margin: 7px 0 0; padding-left: 15px; }
+.holiday-footer { position: sticky; bottom: -24px; background: #fff; padding: 10px 0; align-items: center; flex-wrap: wrap; }
+.holiday-footer > span { margin-right: auto; color: #53655b; font-size: 12px; }
+@media(max-width: 900px) { .holiday-months { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 560px) { .holiday-months { grid-template-columns: 1fr; } .holiday-footer { bottom: -18px; } }

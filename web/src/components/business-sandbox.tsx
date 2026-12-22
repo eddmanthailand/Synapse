@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { parseAnnualHolidays } from "@/lib/business-holidays";
 import BusinessHoursFields from "@/components/business-hours-fields";
 import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import BusinessContactFields from "@/components/business-contact-fields";
@@ -55,6 +56,7 @@ export default function BusinessSandbox() {
     event.preventDefault();
     const invalid = contactFields.find(field => values[field.key]?.trim() && !contactLink(field.key, values[field.key]));
     if (invalid) { setSelected(0); window.location.hash = "section-0"; setStatus(`กรุณาตรวจสอบ ${invalid.label}`); return; }
+    if (!parseAnnualHolidays(values.holiday_calendar ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus("กรุณาตรวจสอบปฏิทินวันหยุด"); return; }
     if (!parseBusinessHours(values.hours_weekly ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus(hoursError); return; }
     setSaving(true); setStatus("กำลังบันทึก…");
     try {
@@ -76,7 +78,7 @@ export default function BusinessSandbox() {
           const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
           const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
           if (key === "hours") return <div key={key} className="sandbox-field-wide contact-fields-stack">
-            <BusinessHoursFields value={values.hours_weekly ?? ""} disabled={!ready || saving} onChange={value => {
+            <BusinessHoursFields value={values.hours_weekly ?? ""} holidays={values.holiday_calendar ?? ""} disabled={!ready || saving} onHolidaysChange={value => { setValues(current => ({ ...current, holiday_calendar: value })); setStatus("เลือกวันหยุดแล้ว กรุณากดบันทึกข้อมูล"); }} onChange={value => {
               setValues(current => ({ ...current, hours_weekly: value }));
               setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
             }} />

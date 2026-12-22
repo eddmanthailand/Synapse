@@ -1,4 +1,6 @@
 import { useState } from "react";
+import BusinessHolidayCalendar from "@/components/business-holiday-calendar";
+import { annualHolidayStatus, parseAnnualHolidays } from "@/lib/business-holidays";
 import { dayForMode, emptyBusinessHours, hourModes, parseBusinessHours, weekdays, type BusinessHours, type DayHours, type HourMode } from "@/lib/business-hours";
 
 const modeLabels: Record<HourMode, string> = { unset: "ยังไม่ระบุ", open: "เปิดตามเวลา", closed: "ปิด", appointment: "ตามนัด", all_day: "เปิด 24 ชม." };
@@ -33,13 +35,16 @@ function DayRow({ label, day, disabled, onChange, allowUnset = true }: { label: 
   </div>;
 }
 
-export default function BusinessHoursFields({ value, disabled, onChange }: { value: string; disabled: boolean; onChange: (value: string) => void }) {
+export default function BusinessHoursFields({ value, holidays, disabled, onChange, onHolidaysChange }: { value: string; holidays: string; disabled: boolean; onChange: (value: string) => void; onHolidaysChange: (value: string) => void }) {
   const parsed = parseBusinessHours(value);
   // Editing may create a transient invalid range. Keep typed JSON so the owner can correct it before saving.
   const readDraft = () => { try { return value ? JSON.parse(value) as BusinessHours : emptyBusinessHours(); } catch { return emptyBusinessHours(); } };
   const candidate = readDraft();
   const config = candidate?.timezone === "Asia/Bangkok" && Array.isArray(candidate.days) && candidate.days.length === 7 && Array.isArray(candidate.exceptions) ? candidate : emptyBusinessHours();
   const [date, setDate] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const annual = parseAnnualHolidays(holidays) ?? {};
+  const { year: currentYear, configured: holidaysConfigured, dates: selectedHolidays } = annualHolidayStatus(annual);
   const [copyDay, setCopyDay] = useState(0);
   const update = (next: BusinessHours) => onChange(JSON.stringify(next));
   return <div className="business-hours-card sandbox-field-wide">
@@ -47,7 +52,15 @@ export default function BusinessHoursFields({ value, disabled, onChange }: { val
     <div className="hours-copy-row"><label><span>ใช้เวลาจากวัน</span><select disabled={disabled} value={copyDay} onChange={e => setCopyDay(Number(e.target.value))}>{weekdays.map((day, i) => <option key={day} value={i}>{day}</option>)}</select></label>
       <button type="button" className="pin-secondary" disabled={disabled || config.days[copyDay].mode === "unset"} onClick={() => update({ ...config, days: weekdays.map(() => config.days[copyDay]) })}>ใช้กับทุกวัน</button></div>
     {config.days.map((day, i) => <DayRow key={weekdays[i]} label={weekdays[i]} day={day} disabled={disabled} onChange={next => update({ ...config, days: config.days.map((current, index) => index === i ? next : current) })} />)}
-    <div className="hours-exceptions"><strong>วันหยุดและวันพิเศษ</strong><p>กำหนดเวลาที่ต่างจากตารางปกติได้ เช่น วันหยุดนักขัตฤกษ์</p>
+    <div className="hours-exceptions"><strong>วันหยุดและวันพิเศษ</strong>
+      <div className="business-pin-card">
+        <div className="business-pin-info"><strong>วันหยุดประจำปี {currentYear+543}</strong>
+          {holidaysConfigured ? <p>กำหนดแล้ว {selectedHolidays.length} วัน</p> : <p className="holiday-warning" role="status">ยังไม่ได้กำหนดวันหยุดประจำปี {currentYear+543}</p>}
+          <small>วันราชการอ้างอิงเท่านั้น · วันหยุดที่เลือกมีผลเหนือเวลาปกติ/วันพิเศษ</small></div>
+        <button type="button" className="pin-secondary" disabled={disabled} onClick={() => setCalendarOpen(true)}>เปิดปฏิทินรายปี</button>
+      </div>
+      {calendarOpen && <BusinessHolidayCalendar annual={annual} onClose={() => setCalendarOpen(false)} onConfirm={next => { onHolidaysChange(JSON.stringify(next)); setCalendarOpen(false); }} />}
+      <p>ปรับเวลาเฉพาะวันที่เปิดบริการต่างจากตารางปกติได้</p>
       {config.exceptions.map((exception, i) => <div key={exception.date} className="hours-exception-row">
         <DayRow label={exception.date} day={exception.hours} allowUnset={false} disabled={disabled} onChange={next => update({ ...config, exceptions: config.exceptions.map((current, index) => index === i ? { ...current, hours: next } : current) })} />
         <button type="button" className="pin-clear" disabled={disabled} onClick={() => update({ ...config, exceptions: config.exceptions.filter((_, index) => index !== i) })}>เอาวันพิเศษออก</button>
