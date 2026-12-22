@@ -25,6 +25,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <nav className="workspace-nav" aria-label="เมนู Super Admin">
           <span className="workspace-nav-link">ภาพรวมระบบ</span>
           <Link className="workspace-nav-link" href="/admin/connections">การเชื่อมต่อ</Link>
+          <Link className="workspace-nav-link" href="/admin/ai-model">AI Model</Link>
           <span className="workspace-nav-link is-unavailable">Owner และบริการ</span>
           <span className="workspace-nav-link is-unavailable">Landing Page</span>
         </nav>
