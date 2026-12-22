@@ -1,4 +1,5 @@
 "use client";
+import {testCatalogUrl} from "@/lib/catalog/public-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Delivery = "pending" | "accepted" | "failed" | "unknown";
@@ -11,6 +12,7 @@ type LineMessage = {
   from?: "customer" | "owner" | "ai";
   request_id?: string;
   status?: Delivery;
+  rich?:boolean;
 };
 type Control={line_user_id:string;enabled:boolean;waiting:boolean;human_until:string|null};
 type Inbox = { configured: boolean; messages: LineMessage[]; controls?:Control[] };
@@ -197,7 +199,7 @@ export function LineTestInbox() {
           <div ref={scrollRef} className="chat-message-area">
             {thread.map(m => <div key={m.line_message_id} className={"chat-message "+(m.from==="owner"||m.from==="ai"?"outgoing":"incoming")}>
               <div className="chat-message-author">{m.from==="owner"?"Owner":m.from==="ai"?"✦ AI Admin":active?name(active):"ลูกค้า"}</div>
-              <p>{displayText(m)}</p><small>{displayTime(m.occurred_at)} {m.status && " · " + deliveryLabel[m.status]}</small>
+              <p>{displayText(m)}{m.rich&&<><br/><a href={testCatalogUrl} target="_blank" rel="noreferrer">▣ การ์ดสินค้า · ดูแค็ตตาล็อก</a></>}</p><small>{displayTime(m.occurred_at)} {m.status && " · " + deliveryLabel[m.status]}</small>
               {m.from==="owner" && m.request_id && m.body && (m.status==="pending"||m.status==="unknown") &&
                 <button className="chat-text-button" disabled={sending || !inbox?.configured}
                   onClick={()=>void send(m.line_user_id,m.body!,m.request_id!,false)}>ตรวจและส่งซ้ำรหัสเดิม</button>}

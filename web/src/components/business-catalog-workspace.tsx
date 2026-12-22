@@ -288,11 +288,12 @@ export default function BusinessCatalogWorkspace() {
         const file = new File([bytes], item.id + ".webp", {
           type: "image/webp",
         });
-        const p = await prepareBusinessLogo(file),
+        const p = await prepareBusinessLogo(file,true),
           body = new FormData();
         body.set("original", p.original);
         body.set("small", p.small, "small.webp");
         body.set("display", p.display, "display.webp");
+        if(p.line)body.set("line",p.line,"line.jpg");
         body.set("width", String(p.width));
         body.set("height", String(p.height));
         const response = await fetch(

@@ -4,8 +4,8 @@ export const maxLogoBytes = 5 * 1024 * 1024;
 export const logoSizes = { small: 160, display: 960 } as const;
 export const logoMimeTypes = ["image/png","image/jpeg","image/webp","image/svg+xml"] as const;
 export type LogoMime = typeof logoMimeTypes[number];
-export type LogoAsset = { id: string; originalMime: LogoMime; width: number; height: number };
-export type PreparedLogo = { original: File; small: Blob; display: Blob; width: number; height: number };
+export type LogoAsset = { id: string; originalMime: LogoMime; width: number; height: number; lineReady?:boolean };
+export type PreparedLogo = { original: File; small: Blob; display: Blob; line?:Blob; width: number; height: number };
 export const logoError = "กรุณาเลือกไฟล์โลโก้ PNG, JPG, WebP หรือ SVG ขนาดไม่เกิน 5 MB ที่สามารถอ่านได้";
 export function isLogoMime(mime: string): mime is LogoMime { return (logoMimeTypes as readonly string[]).includes(mime); }
 export function isLogoId(id: unknown): id is string { return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id); }

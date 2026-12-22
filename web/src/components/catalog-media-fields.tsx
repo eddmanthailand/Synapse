@@ -10,8 +10,8 @@ export function CatalogImagesField({images,onChange,onBusy}:{images:CatalogImage
  async function upload(files:FileList|null){
   if(!files?.length)return;if(images.length+files.length>3){setError("เพิ่มได้สูงสุด 3 ภาพต่อรายการ");return;}
   setBusy(true);onBusy(true);setError("");const next=[...images];
-  try{for(const file of Array.from(files)){const p=await prepareBusinessLogo(file),body=new FormData();
-    body.set("original",p.original);body.set("small",p.small,"small.webp");body.set("display",p.display,"display.webp");body.set("width",String(p.width));body.set("height",String(p.height));
+  try{for(const file of Array.from(files)){const p=await prepareBusinessLogo(file,true),body=new FormData();
+    body.set("original",p.original);body.set("small",p.small,"small.webp");body.set("display",p.display,"display.webp");if(p.line)body.set("line",p.line,"line.jpg");body.set("width",String(p.width));body.set("height",String(p.height));
     const res=await fetch("/api/admin/business-catalog-image?template=make-to-order",{method:"POST",body});const result=await res.json();if(!res.ok)throw Error(result.error);next.push(result.asset);
    }}catch(e){setError(e instanceof Error?e.message:"อัปโหลดไม่สำเร็จ")}finally{onChange(next);setBusy(false);onBusy(false);if(input.current)input.current.value="";}
  }

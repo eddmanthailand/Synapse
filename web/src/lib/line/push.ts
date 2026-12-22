@@ -1,3 +1,4 @@
+import type {LineOutboundMessage} from "./catalog-flex";
 import { isLineUserId } from "./webhook";
 export type PushStatus = "accepted" | "failed" | "unknown";
 export type PushOutcome = {
@@ -21,12 +22,17 @@ const outcome = (status: PushStatus): PushOutcome => ({
 });
 export async function sendTestPush(input: { requestId: string; userId: string; text: string }, token: string): Promise<PushOutcome> {
   if (!validatePushInput(input) || !token) return outcome("failed");
+  return sendTestPushMessages(input.requestId,input.userId,[{type:"text",text:input.text}],token);
+}
+const validMessages=(messages:LineOutboundMessage[])=>messages.length>0&&messages.length<=5&&messages.every(m=>m.type==="text"?!!m.text.trim()&&m.text.length<=5000:m.type==="flex"&&!!m.altText&&m.altText.length<=400&&JSON.stringify(m.contents).length<=50000);
+export async function sendTestPushMessages(requestId:string,userId:string,messages:LineOutboundMessage[],token:string):Promise<PushOutcome>{
+  if(!idempotencyKey.test(requestId)||!isLineUserId(userId)||!validMessages(messages)||!token)return outcome("failed");
   try {
     const response = await fetch("https://api.line.me/v2/bot/message/push", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json",
-        "X-Line-Retry-Key": input.requestId },
-      body: JSON.stringify({ to: input.userId, messages: [{ type: "text", text: input.text }] }),
+        "X-Line-Retry-Key": requestId },
+      body: JSON.stringify({ to: userId, messages }),
       signal: AbortSignal.timeout(8000),
     });
     const acceptedId = response.headers.get("x-line-accepted-request-id");
@@ -43,11 +49,14 @@ export async function sendTestPush(input: { requestId: string; userId: string; t
 /** A verified webhook reply token is ephemeral. Never persist it, never retry an
  * ambiguous reply, and never fall back to push automatically (could duplicate). */
 export async function sendTestReply(replyToken:string,text:string,token:string):Promise<PushOutcome>{
-  if(!/^[0-9a-zA-Z_-]{16,128}$/.test(replyToken)||!text.trim()||text.length>5000||!token)return outcome("failed");
+  return sendTestReplyMessages(replyToken,[{type:"text",text}],token);
+}
+export async function sendTestReplyMessages(replyToken:string,messages:LineOutboundMessage[],token:string):Promise<PushOutcome>{
+  if(!/^[0-9a-zA-Z_-]{16,128}$/.test(replyToken)||!validMessages(messages)||!token)return outcome("failed");
   try{
     const response=await fetch("https://api.line.me/v2/bot/message/reply",{
       method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-      body:JSON.stringify({replyToken,messages:[{type:"text",text}]}),signal:AbortSignal.timeout(8000)
+      body:JSON.stringify({replyToken,messages}),signal:AbortSignal.timeout(8000)
     });
     if(!response.ok)return outcome(response.status>=500||response.status===429?"unknown":"failed");
     const result=await response.json().catch(()=>({}));

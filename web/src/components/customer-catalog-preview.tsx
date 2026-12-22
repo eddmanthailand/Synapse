@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { publicCatalogImageUrl } from "@/lib/catalog/public-url";
 import Link from "next/link";
 import {
   projectCustomerCatalog,
@@ -23,10 +24,12 @@ import {
 import type { Catalog } from "@/lib/business-catalog";
 import CatalogHeroField from "@/components/catalog/catalog-hero-field";
 
+const PublicCatalogContext=createContext(false);
 function Photo({ asset, name }: { asset?: CatalogImage; name: string }) {
+  const isPublic=useContext(PublicCatalogContext);
   return asset ? (
     // eslint-disable-next-line @next/next/no-img-element -- protected catalog preview assets
-    <img src={catalogImageUrl(asset.id, "display")} alt={name} />
+    <img src={isPublic?publicCatalogImageUrl(asset.id):catalogImageUrl(asset.id, "display")} alt={name} />
   ) : (
     <div className="customer-photo-placeholder">
       <span aria-hidden="true">◇</span>
@@ -569,13 +572,15 @@ export function CustomerCatalogView({
   catalog,
   lineId = "",
   preview = true,
+  initialProductId,
 }: {
   catalog: CustomerCatalog;
   lineId?: string;
   preview?: boolean;
+  initialProductId?: string;
 }) {
   const [search, setSearch] = useState(""),
-    [selected, setSelected] = useState<CustomerProduct | null>(null),
+    [selected, setSelected] = useState<CustomerProduct | null>(()=>catalog.products.find(p=>p.id===initialProductId)??null),
     [chatOpen, setChatOpen] = useState(false),
     [chatText, setChatText] = useState("");
   const filtered = catalog.products.filter((p) =>
@@ -586,20 +591,20 @@ export function CustomerCatalogView({
   );
   const chatUrl = lineInquiryUrl(lineId);
   return (
-    <section className="customer-catalog">
+    <PublicCatalogContext.Provider value={!preview}><section className="customer-catalog">
       <header className="customer-brand">
         <div className="customer-brand-icon">✦</div>
         <div>
           <strong>{catalog.name}</strong>
           <small>MADE TO ORDER · PRODUCT CATALOG</small>
         </div>
-        <button
+        {!preview && chatUrl ? <a className="customer-secondary" href={chatUrl}>คุยกับ AI Admin ทาง LINE</a> : <button
           className="customer-secondary"
           aria-expanded={chatOpen}
           onClick={() => setChatOpen((v) => !v)}
         >
           คุยกับ AI Admin
-        </button>
+        </button>}
       </header>
       {selected ? (
         <ProductDetail
@@ -753,7 +758,7 @@ export function CustomerCatalogView({
           </footer>
         </aside>
       )}
-    </section>
+    </section></PublicCatalogContext.Provider>
   );
 }
 export default function CustomerCatalogPreview({
@@ -770,6 +775,16 @@ export default function CustomerCatalogPreview({
     [saving, setSaving] = useState(false),
     [mediaBusy, setMediaBusy] = useState(false),
     [saveStatus, setSaveStatus] = useState("");
+  const [publication,setPublication]=useState<{published:boolean;url:string|null}|null>(null);
+  const [publicationNotice,setPublicationNotice]=useState("");
+  const [publicationBusy,setPublicationBusy]=useState(false);
+  useEffect(()=>{fetch("/api/admin/catalog-publication",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(setPublication).catch(()=>{});},[]);
+  async function changePublication(enabled:boolean){
+    setPublicationBusy(true);setPublicationNotice("");
+    try{const r=await fetch("/api/admin/catalog-publication",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled})});const data=await r.json();if(!r.ok)throw Error(data.error);setPublication(data);setPublicationNotice(enabled?"เผยแพร่แค็ตตาล็อกทดสอบแล้ว":"ปิดลิงก์สาธารณะแล้ว");}
+    catch(e){setPublicationNotice(e instanceof Error?e.message:"บันทึกไม่สำเร็จ")}finally{setPublicationBusy(false)}
+  }
+  async function copyPublic(){if(!publication?.url)return;try{await navigator.clipboard.writeText(publication.url);setPublicationNotice("คัดลอกลิงก์แล้ว")}catch{setPublicationNotice(publication.url)}}
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -875,17 +890,13 @@ export default function CustomerCatalogPreview({
               ดูตัวอย่างในมุมมองลูกค้า
             </Link>
           )}
-          <button
-            className="pin-secondary"
-            disabled
-            title="ยังไม่ได้เผยแพร่ลิงก์สาธารณะ"
-          >
-            คัดลอกลิงก์ลูกค้า
-          </button>
+          <button className="pin-secondary" disabled={!publication?.published} onClick={()=>void copyPublic()}>คัดลอกลิงก์ลูกค้า</button>
+          {!full&&publication&&<button className="pin-secondary" disabled={publicationBusy} onClick={()=>void changePublication(!publication.published)}>{publication.published?"หยุดเผยแพร่":"เผยแพร่แค็ตตาล็อกทดสอบ"}</button>}
         </div>
       </header>
       <p className="customer-preview-notice">
-        ตัวอย่างสำหรับ Owner เท่านั้น · ยังไม่เผยแพร่หรือเชื่อม LINE OA จริง
+        {publication?.published&&publication.url?<>เผยแพร่แค็ตตาล็อกทดสอบแล้ว · <a href={publication.url} target="_blank" rel="noreferrer">เปิดลิงก์ลูกค้า</a> · Synapse Test</>:"ตัวอย่างสำหรับ Owner เท่านั้น · ยังไม่เผยแพร่"}
+        {publicationNotice&&<> · {publicationNotice}</>}
       </p>
       {!full && editing && settings && (
         <section className="catalog-panel">

@@ -33,11 +33,12 @@ export default function CatalogHeroField({
     onBusy(true);
     setError("");
     try {
-      const p = await prepareBusinessLogo(file),
+      const p = await prepareBusinessLogo(file,true),
         body = new FormData();
       body.set("original", p.original);
       body.set("small", p.small, "small.webp");
       body.set("display", p.display, "display.webp");
+        if(p.line)body.set("line",p.line,"line.jpg");
       body.set("width", String(p.width));
       body.set("height", String(p.height));
       const res = await fetch(

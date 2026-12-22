@@ -13,7 +13,7 @@ export function hexForColor(name:string,hexes?:ColorHex):string|undefined{
  return hexes&&Object.hasOwn(hexes,name)?hexes[name]:colorPalette.find(([label])=>label===name)?.[1];
 }
 export function validCatalogImages(input:unknown):input is CatalogImage[]{
- return Array.isArray(input)&&input.length<=3&&input.every(x=>x&&typeof x==="object"&&isLogoId(x.id)&&isLogoMime(x.originalMime)&&validLogoDimensions(x.width,x.height))&&new Set(input.map(x=>x.id)).size===input.length;
+ return Array.isArray(input)&&input.length<=3&&input.every(x=>x&&typeof x==="object"&&isLogoId(x.id)&&isLogoMime(x.originalMime)&&validLogoDimensions(x.width,x.height)&&(x.lineReady===undefined||typeof x.lineReady==="boolean"))&&new Set(input.map(x=>x.id)).size===input.length;
 }
 export function validColorHexes(input:unknown,colors:string[]):boolean{
  if(input===undefined)return true;

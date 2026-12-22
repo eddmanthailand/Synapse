@@ -1,3 +1,4 @@
+import {jpegDimensions} from "@/lib/catalog/jpeg";
 import { createClient,hasSupabaseConfig } from "@/lib/supabase/server";
 import { readSandboxTemplate } from "@/lib/business-template-sandbox";
 import { catalogImageBucket } from "@/lib/catalog-media";
@@ -21,12 +22,13 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  const ctx=await context(request);if(!ctx)return Response.json({error:"ไม่มีสิทธิ์ใช้งาน"},{status:403});
  let form:FormData;try{form=await request.formData()}catch{return Response.json({error:"ข้อมูลรูปไม่ถูกต้อง"},{status:400})}
- const original=form.get("original"),small=form.get("small"),display=form.get("display"),width=Number(form.get("width")),height=Number(form.get("height"));
+ const original=form.get("original"),small=form.get("small"),display=form.get("display"),line=form.get("line"),width=Number(form.get("width")),height=Number(form.get("height"));
  if(!(original instanceof File)||!(small instanceof File)||!(display instanceof File)||!isLogoMime(original.type)||small.type!=="image/webp"||display.type!=="image/webp"||!validLogoDimensions(width,height)||[original,small,display].some(f=>!f.size||f.size>maxLogoBytes)||!matchesLogoMagic(new Uint8Array(await original.arrayBuffer()),original.type))return Response.json({error:logoError},{status:400});
  for(const [file,max] of [[small,160],[display,960]] as const){const actual=webpDimensions(new Uint8Array(await file.arrayBuffer())),expected=logoSizeFor(width,height,max);if(!actual||actual.width!==expected.width||actual.height!==expected.height)return Response.json({error:"ขนาดรูป WebP ไม่ตรงตามกำหนด"},{status:400})}
- const asset:LogoAsset={id:crypto.randomUUID(),originalMime:original.type,width,height};
+ if(line!==null){if(!(line instanceof File)||line.type!=="image/jpeg"||line.size>1024*1024*2||!line.size)return Response.json({error:"รูป LINE ไม่ถูกต้อง"},{status:400});const dimensions=jpegDimensions(new Uint8Array(await line.arrayBuffer())),expected=logoSizeFor(width,height,960);if(!dimensions||dimensions.width!==expected.width||dimensions.height!==expected.height)return Response.json({error:"ขนาดภาพ LINE ไม่ถูกต้อง"},{status:400});}
+ const asset:LogoAsset={id:crypto.randomUUID(),originalMime:original.type,width,height,...(line instanceof File?{lineReady:true}:{})};
  const prefix=`${ctx.owner}/${ctx.template}/${asset.id}/`,paths:string[]=[];
- for(const [name,file,type] of [["original",original,original.type==="image/svg+xml"?"application/octet-stream":original.type],["small.webp",small,"image/webp"],["display.webp",display,"image/webp"]] as const){
+ for(const [name,file,type] of [["original",original,original.type==="image/svg+xml"?"application/octet-stream":original.type],["small.webp",small,"image/webp"],["display.webp",display,"image/webp"],...(line instanceof File?[["line.jpg",line,"image/jpeg"] as const]:[])] as const){
   const path=prefix+name;const {error}=await ctx.client.storage.from(catalogImageBucket).upload(path,file,{contentType:type,upsert:false,cacheControl:"0"});
   if(error){if(paths.length)await ctx.client.storage.from(catalogImageBucket).remove(paths);return Response.json({error:"อัปโหลดรูปไม่สำเร็จ"},{status:500})}paths.push(path);
  }
