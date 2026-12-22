@@ -1904,6 +1904,79 @@ a.workspace-nav-link:hover {
   gap: 14px;
 }
 
+.business-sandbox {
+  padding-top: 24px;
+}
+
+.sandbox-section-nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #dfe7df;
+  padding: 0 0 8px;
+}
+
+.sandbox-section-nav a {
+  flex: 0 0 auto;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #53655b;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.sandbox-section-nav a[aria-current="location"] {
+  background: #e5efdf;
+  color: #315e38;
+  font-weight: 700;
+}
+
+.sandbox-section-nav a:focus-visible {
+  outline: 2px solid #53835e;
+  outline-offset: -2px;
+}
+
+.sandbox-section[hidden] {
+  display: none;
+}
+
+.sandbox-section {
+  padding: 24px;
+}
+
+.sandbox-fields {
+  gap: 18px;
+}
+
+.sandbox-fields .profile-field {
+  font-size: 12px;
+}
+
+.sandbox-fields .profile-field input,
+.sandbox-fields .profile-field textarea {
+  font-size: 13px;
+}
+
+.sandbox-field-wide {
+  grid-column: 1 / -1;
+}
+
+.business-sandbox .profile-actions button:not(:disabled) {
+  background: #507b4b;
+  color: #fff;
+  cursor: pointer;
+}
+
+@media (max-width: 650px) {
+  .sandbox-fields {
+    grid-template-columns: 1fr;
+  }
+  .sandbox-section {
+    padding: 18px;
+  }
+}
+
 .business-templates-page {
   display: grid;
   gap: 18px;

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const sections = [
@@ -19,6 +18,17 @@ export default function BusinessSandbox() {
   const [status, setStatus] = useState("กำลังโหลดข้อมูลทดสอบ…");
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState(0);
+  useEffect(() => {
+    const syncSection = () => {
+      const match = /^#section-(\d+)$/.exec(window.location.hash);
+      const index = match ? Number(match[1]) : 0;
+      setSelected(index >= 0 && index < sections.length ? index : 0);
+    };
+    syncSection();
+    window.addEventListener("hashchange", syncSection);
+    return () => window.removeEventListener("hashchange", syncSection);
+  }, []);
   useEffect(() => {
     let active = true;
     fetch("/api/admin/business-sandbox", { cache: "no-store" }).then(async (res) => {
@@ -36,9 +46,21 @@ export default function BusinessSandbox() {
       setStatus("บันทึกข้อมูลทดสอบแล้ว");
     } catch { setStatus("บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { setSaving(false); }
   }
-  return <div className="business-page">
-    <div className="page-heading"><div><h1>ข้อมูลธุรกิจ</h1><p>พื้นที่ทดสอบฟอร์ม Owner</p></div><Link className="back-link" href="/admin/business-forms">← กลับฟอร์มธุรกิจ</Link></div>
-    <div className="business-layout"><nav className="section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">{sections.map((s, i) => <a key={s.title} href={`#section-${i}`}><span>{String(i + 1).padStart(2, "0")}</span>{s.title}</a>)}</nav>
-      <form className="profile-sections" onSubmit={save}>{sections.map((s, i) => <section className="profile-section" id={`section-${i}`} key={s.title}><div className="profile-section-heading"><span>{String(i + 1).padStart(2, "0")}</span><div><h2>{s.title}</h2></div></div><div className="profile-fields">{s.fields.length ? s.fields.map(([key, label]) => <label className="profile-field" key={key}><span>{label}</span><textarea rows={key === "name" ? 1 : 3} maxLength={10000} disabled={!ready || saving} value={values[key] ?? ""} onChange={(event) => setValues({ ...values, [key]: event.target.value })} /></label>) : <p>จัดการสินค้า ราคา และเงื่อนไขในเมนูสินค้าและบริการ</p>}</div></section>)}<div className="profile-actions"><p role="status">{status}</p><button disabled={!ready || saving} type="submit">บันทึกข้อมูล</button></div></form>
-    </div></div>;
+  return <div className="business-page business-sandbox">
+    <nav className="sandbox-section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">
+      {sections.map((section, i) => <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={() => setSelected(i)}>{section.title}</a>)}
+    </nav>
+    <form className="profile-sections" onSubmit={save}>
+      {sections.map((section, i) => <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
+        <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
+        <div className="profile-fields sandbox-fields">{section.fields.length ? section.fields.map(([key, label]) => {
+          const shortField = ["name", "type", "hours"].includes(key);
+          const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", type: "เช่น รับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", location: "เช่น กรุงเทพมหานคร และพื้นที่ใกล้เคียง" };
+          const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues({ ...values, [key]: event.target.value }); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
+          return <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
+        }) : <p>จัดการสินค้า ราคา และเงื่อนไขในเมนูสินค้าและบริการ</p>}</div>
+      </section>)}
+      <div className="profile-actions"><p role="status">{status}</p><button disabled={!ready || saving} type="submit">บันทึกข้อมูล</button></div>
+    </form>
+  </div>;
 }
