@@ -13,6 +13,6 @@ The Google sign-in button remains disabled until all three environment variables
 
 ## OpenRouter for the Super Admin assistant
 
-The Super Admin Connections page checks for the server-only `OPENROUTER_API_KEY` Worker binding and never displays its value. Add the key as a Cloudflare Worker secret for the `synapse` Worker; do not put it in `.env.example`, a `NEXT_PUBLIC_*` variable, or the browser. The page reports whether the Worker runtime can see the secret. The assistant does not send prompts to OpenRouter until its server-side request flow is implemented.
+The Super Admin Connections page verifies `OPENROUTER_API_KEY` against OpenRouter and `THUNDER_API_KEY` against Thunder from the server, then shows online, invalid, restricted, unavailable, or not-configured status without exposing either value. Both are Cloudflare Worker secrets for `synapse`; do not put them in `.env.example`, a `NEXT_PUBLIC_*` variable, or the browser. The status checks do not invoke AI, verify a payment slip, or create a QR/payment.
 
 Only the Supabase URL and publishable key are public. Never add a Supabase secret/service-role key to `NEXT_PUBLIC_*` variables or commit secret values.

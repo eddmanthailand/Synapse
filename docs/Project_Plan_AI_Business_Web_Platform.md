@@ -248,6 +248,7 @@
 - **LINE OA:** webhook รับข้อความเข้าและ API ส่งคำตอบ/สถานะออก โดยระบุ tenant และ channel เสมอ
 - **เมนูการเชื่อมต่อของ Owner ในช่วงแรก:** เน้นตั้งค่า ตรวจสอบสถานะ และทดสอบ webhook ของ LINE OA; AI ผู้ช่วยแนะนำขั้นตอนและช่วยวินิจฉัยจากสถานะที่ไม่เป็นความลับ แต่ไม่เข้า LINE Developers แทน Owner และไม่รับ secret ผ่านแชต; ยังไม่มี Google Drive connector หรือการซิงก์เอกสารจาก Drive จนกว่าจะมีการตัดสินใจเพิ่มใน roadmap
 - **ตรวจสลิป:** เชื่อม Thunder ด้วย API key ของแต่ละธุรกิจ
+- **Thunder ของ Super Admin:** ใช้บัญชีกลางแยกต่างหากสำหรับ QR/ตรวจสลิปการรับชำระค่าสมาชิก Owner; ไม่ใช้แทน API key ของธุรกิจ
 - **Super Admin:** ใช้บทบาทผู้ดูแลที่จำกัดสิทธิ์และมี audit log; Cloudflare Access อาจเป็นด่านเพิ่มสำหรับหน้าภายใน
 
 ภาพรวมข้อมูล:
@@ -411,7 +412,7 @@ flowchart TD
 - ตั้งค่า Google OAuth และ Supabase runtime ใน Cloudflare Workers แล้ว; ผู้ใช้ยืนยันว่าทดสอบ Google sign-in ของ Owner และเข้า Workspace บน Worker ได้
 - OAuth callback บน Cloudflare Worker ต้องเลือก public origin ที่ผ่าน allowlist แทน origin ภายในของ adapter; callback ทั้ง Owner และ Super Admin ต้องกลับไปยัง Worker เดิม และต้องมี redirect URL ของแต่ละ callback ใน Supabase Auth allow list โดยคง Site URL เดิม
 - Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังเป็นหน้าต้นแบบและปุ่มบันทึกยังปิด เพราะยังไม่มีการเชื่อมฐานข้อมูลธุรกิจให้บันทึกจริง
-- Super Admin มีเมนูการเชื่อมต่อ และ OpenRouter key ถูกติดตั้งเป็น Cloudflare Worker Secret บน Production Worker `synapse` แล้ว; key จำกัด $100 ต่อเดือนและไม่มีวันหมดอายุ. แผง AI ผู้ช่วยยังไม่ส่งคำถามไป OpenRouter เพราะ server-side request flow ยังต้องทำและ deploy แยก
+- Super Admin มีเมนูการเชื่อมต่อที่ตรวจ OpenRouter ผ่าน `/api/v1/key` และ Thunder ผ่าน `/v1/me`; ทั้งสอง key ถูกติดตั้งเป็น Cloudflare Worker Secrets บน Production Worker `synapse` แล้วโดยไม่แสดงค่า. OpenRouter จำกัด $100 ต่อเดือนและไม่มีวันหมดอายุ; Thunder เป็น key บัญชีกลางสำหรับค่าสมาชิก Owner. แผง AI ยังไม่ส่งคำถามไป OpenRouter และระบบยังไม่สร้าง QR/ตรวจสลิปจนกว่าจะทำ flow เหล่านั้นแยก
 - เมนูอื่นใน Workspace ส่วนใหญ่ยังเป็นตัวอย่างและยังไม่เปิดใช้งาน; ยังไม่มี flow สมัครธุรกิจแบบ self-service และให้คงการสมัครทั่วไปปิดไว้จนกว่า first-owner flow และ tenant/RLS พร้อมทดสอบ end-to-end
 - ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไปเมนูอื่น
 

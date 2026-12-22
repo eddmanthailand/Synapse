@@ -475,6 +475,18 @@ a {
   line-height: 1.8;
 }
 
+.connections-list {
+  display: grid;
+  gap: 14px;
+}
+
+.connections-footnote {
+  margin: 17px 0 0;
+  color: #79857e;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
 .connection-card {
   border: 1px solid var(--line);
   border-radius: 16px;
