@@ -55,6 +55,10 @@ async function getCloudflareUsage(): Promise<UsageResult> {
       signal: controller.signal,
     });
     if (!response.ok) {
+      if (response.status === 403 || response.status === 404) {
+        const legacy = await getLegacyCloudflareUsage(token, accountId);
+        if (legacy.status === "online" || legacy.status === "restricted" || legacy.status === "invalid") return legacy;
+      }
       return { status: statusForResponse(response.status), items: [], note: "อ่านข้อมูล usage จาก Cloudflare ไม่สำเร็จ" };
     }
 
@@ -95,6 +99,50 @@ async function getCloudflareUsage(): Promise<UsageResult> {
   }
 }
 
+async function getLegacyCloudflareUsage(token: string, accountId: string): Promise<UsageResult> {
+  const url = new URL(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/billing/usage`);
+  url.searchParams.set("metrics", "workersRequests,workersKVReads");
+  url.searchParams.set("since", `${monthStart()}T00:00:00Z`);
+  url.searchParams.set("until", `${today()}T23:59:59Z`);
+  url.searchParams.set("time_delta", "day");
+  url.searchParams.set("limit", "1000");
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    return { status: statusForResponse(response.status), items: [], note: "Cloudflare ปฏิเสธทั้ง API usage ปัจจุบันและ fallback แบบอ่านอย่างเดียว" };
+  }
+
+  const payload = asRecord(await response.json());
+  if (payload?.success !== true || !Array.isArray(payload.result)) {
+    return { status: "unavailable", items: [], note: "รูปแบบข้อมูล fallback จาก Cloudflare ไม่ตรงตามที่คาดไว้" };
+  }
+  const rows: unknown[] = payload.result;
+
+  const metrics = [
+    { key: "workersRequests", label: "Workers requests", unit: "requests" },
+    { key: "workersKVReads", label: "Workers KV reads", unit: "reads" },
+  ] as const;
+  const items = metrics.flatMap(({ key, label, unit }) => {
+    const values = rows
+      .map(asRecord)
+      .map((row) => row?.[key])
+      .filter((value): value is number => typeof value === "number");
+    return values.length > 0
+      ? [{ label, quantity: values.reduce((total, value) => total + value, 0), unit, costUsd: null }]
+      : [];
+  });
+
+  return {
+    status: "online",
+    items,
+    note: "แสดง Workers requests และ KV reads จาก Cloudflare billing usage endpoint รุ่นเดิม (deprecated); ไม่มีข้อมูลค่าใช้จ่ายหรือโควตาแพ็กเกจในผลลัพธ์นี้",
+  };
+}
+
 async function getSupabaseUsage(): Promise<UsageResult> {
   const token = process.env.SUPABASE_MANAGEMENT_API_TOKEN?.trim();
   const organization = process.env.SUPABASE_ORGANIZATION_SLUG?.trim();
@@ -123,8 +171,9 @@ async function getSupabaseUsage(): Promise<UsageResult> {
     const catalogPayload = asRecord(await catalogResponse.json());
     const catalogRows = Array.isArray(catalogPayload?.data) ? catalogPayload.data : [];
     const wanted = new Set([
-      "compute_hours", "database_size", "egress", "monthly_active_users", "storage_size",
-      "edge_function_invocations", "realtime_message_count", "realtime_peak_connections",
+      "compute_hours", "replica_compute_hours", "branching_compute_hours", "active_compute_minutes",
+      "database_size", "storage_size", "egress", "monthly_active_users", "function_invocations",
+      "realtime_messages", "realtime_peak_connections",
     ]);
     const meters = catalogRows
       .map((value) => asRecord(value))
@@ -132,38 +181,61 @@ async function getSupabaseUsage(): Promise<UsageResult> {
 
     const startAt = `${monthStart()}T00:00:00+00:00`;
     const endAt = `${today()}T23:59:59+00:00`;
-    const results: Array<UsageItem | null> = await Promise.all(meters.map(async (meter): Promise<UsageItem | null> => {
+    const results = await Promise.all(meters.map(async (meter): Promise<{ item: UsageItem | null; status: number }> => {
       const meterId = meter.id as string;
       const url = new URL(`https://api.supabase.com/v2/organizations/${encodeURIComponent(organization)}/usage/meters/${encodeURIComponent(meterId)}`);
       url.searchParams.set("start_at", startAt);
       url.searchParams.set("end_at", endAt);
       try {
         const response = await fetch(url, { headers, cache: "no-store", signal: controller.signal });
-        if (!response.ok) return null;
+        if (!response.ok) return { item: null, status: response.status };
         const payload = asRecord(await response.json());
         const data = asRecord(payload?.data);
         const attributes = asRecord(data?.attributes);
         const summary = asRecord(attributes?.summary);
         const quantity = typeof summary?.quantity === "number" ? summary.quantity : null;
         const meterAttributes = asRecord(meter.attributes);
-        if (quantity === null) return null;
-        return {
-          label: typeof meterAttributes?.display_name === "string" ? meterAttributes.display_name : meterId,
-          quantity,
-          unit: typeof meterAttributes?.display_unit === "string"
-            ? meterAttributes.display_unit
-            : typeof meterAttributes?.unit === "string" ? meterAttributes.unit : "หน่วย",
-          costUsd: null,
-        } satisfies UsageItem;
+        if (quantity === null) return { item: null, status: 200 };
+        return { item: {
+            label: typeof meterAttributes?.display_name === "string" ? meterAttributes.display_name : meterId,
+            quantity,
+            unit: typeof meterAttributes?.display_unit === "string"
+              ? meterAttributes.display_unit
+              : typeof meterAttributes?.unit === "string" ? meterAttributes.unit : "หน่วย",
+            costUsd: null,
+          } satisfies UsageItem,
+          status: 200,
+        };
       } catch {
-        return null;
+        return { item: null, status: 0 };
       }
     }));
 
+    const items = results.flatMap((result) => result.item ? [result.item] : []);
+    const failedStatuses = results.filter((result) => result.item === null).map((result) => result.status);
+    const successCount = results.length - failedStatuses.length;
+    if (items.length === 0 && meters.length === 0) {
+      return { status: "unavailable", items: [], note: "แค็ตตาล็อก Supabase ไม่พบ meter ที่ระบบรองรับ" };
+    }
+    if (items.length === 0 && failedStatuses.length > 0) {
+      if (failedStatuses.every((status) => status === 401)) {
+        return { status: "invalid", items: [], note: "Supabase ปฏิเสธ token สำหรับ endpoint usage meter" };
+      }
+      if (failedStatuses.every((status) => status === 403)) {
+        return { status: "restricted", items: [], note: "Supabase ปฏิเสธสิทธิ์อ่าน usage meter แม้อ่านแค็ตตาล็อกได้" };
+      }
+      if (failedStatuses.some((status) => status === 429)) {
+        return { status: "unavailable", items: [], note: "Supabase จำกัดอัตราการอ่าน usage meter ชั่วคราว" };
+      }
+      return { status: "unavailable", items: [], note: "Supabase ไม่ส่งข้อมูล usage meter ที่อ่านได้; ตรวจ organization slug และสิทธิ์ของ token" };
+    }
+
     return {
       status: "online",
-      items: results.filter((item): item is UsageItem => item !== null),
-      note: "ยอดตาม usage meters ตั้งแต่ต้นรอบเดือน; API ยังอยู่ช่วง Alpha และไม่ได้ส่งโควตาแพ็กเกจมาด้วย",
+      items,
+      note: successCount < results.length
+        ? "ยอดตาม usage meters ตั้งแต่ต้นรอบเดือน; บาง meter อ่านไม่ได้ API ยังอยู่ช่วง Alpha และไม่ได้ส่งโควตาแพ็กเกจมาด้วย"
+        : "ยอดตาม usage meters ตั้งแต่ต้นรอบเดือน; API ยังอยู่ช่วง Alpha และไม่ได้ส่งโควตาแพ็กเกจมาด้วย",
     };
   } catch {
     return { status: "unavailable", items: [], note: "เชื่อมต่อข้อมูล usage ของ Supabase ไม่สำเร็จ" };
