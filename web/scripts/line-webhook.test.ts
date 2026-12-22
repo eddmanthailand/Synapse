@@ -95,3 +95,28 @@ test("webhook handler rejects tamper, accepts verification, persists only the sc
     }
   }
 });
+
+test("backend verifies token belongs specifically to test OA", async () => {
+  const savedFetch = globalThis.fetch;
+  const previous = process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN;
+  process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN = "fictional-token";
+  const { resolveTestDestination } = await import("../src/lib/line/test-account");
+  let basicId = "@other-account";
+  globalThis.fetch = async (input, init) => {
+    assert.equal(String(input), "https://api.line.me/v2/bot/info");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer " + process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN);
+    return Response.json({ basicId, userId: destination });
+  };
+  try {
+    assert.equal(await resolveTestDestination(), null);
+    basicId = "@381nncre";
+    assert.equal(await resolveTestDestination(), destination);
+    process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN = "rotated-fictional-token";
+    basicId = "@other-account";
+    assert.equal(await resolveTestDestination(), null);
+  } finally {
+    globalThis.fetch = savedFetch;
+    if (previous === undefined) delete process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN;
+    else process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN = previous;
+  }
+});

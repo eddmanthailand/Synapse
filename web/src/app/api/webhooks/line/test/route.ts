@@ -1,14 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
-import { isLineUserId, parseTestWebhook, validSignature } from "@/lib/line/webhook";
+import { parseTestWebhook, validSignature } from "@/lib/line/webhook";
+import { resolveTestDestination } from "@/lib/line/test-account";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const secret = process.env.SYNAPSE_LINE_TEST_CHANNEL_SECRET;
-  const destination = process.env.SYNAPSE_LINE_TEST_DESTINATION;
   const owner = process.env.SYNAPSE_LINE_TEST_OWNER_ID;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY;
-  if (!secret || !isLineUserId(destination) || !owner || !url || !key)
+  if (!secret || !owner || !url || !key)
     return new Response("Test integration not configured", { status: 503 });
   const maxSize = 1_000_000;
   if (Number(request.headers.get("content-length") || 0) > maxSize)
@@ -19,6 +19,8 @@ export async function POST(request: Request) {
   if (raw.length > maxSize) return new Response("Too large", { status: 413 });
   if (!validSignature(raw, request.headers.get("x-line-signature"), secret))
     return new Response("Invalid signature", { status: 401 });
+  const destination = await resolveTestDestination();
+  if (!destination) return new Response("Test bot identity not configured", { status: 503 });
   const entries = parseTestWebhook(raw, destination);
   if (!entries) return new Response("Invalid webhook or destination", { status: 400 });
   // LINE sends a signed events: [] verification request. No DB writes for verification.
