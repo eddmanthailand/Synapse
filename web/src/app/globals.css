@@ -603,28 +603,51 @@ a {
 .ai-model-page {
   width: min(100%, 1040px);
   margin: 0 auto;
-  padding-top: 34px;
+  border-radius: 20px;
+  padding: 28px 26px 1px;
+  background: #f7f5ed;
 }
 
 .ai-model-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 21px;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.ai-model-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .ai-model-heading h1 {
   margin: 0;
-  font-size: clamp(27px, 4vw, 36px);
-  letter-spacing: -0.045em;
+  color: #2d4334;
+  font-size: 25px;
+  letter-spacing: -0.035em;
 }
 
-.ai-model-heading p:last-child {
-  margin: 8px 0 0;
-  color: #75837b;
-  font-size: 12px;
-  line-height: 1.7;
+.ai-model-refresh-button {
+  min-height: 35px;
+  border: 1px solid #cddbc9;
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #fffefa;
+  color: #365b40;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-model-refresh-button:hover:not(:disabled) {
+  background: #edf4e9;
+}
+
+.ai-model-refresh-button:disabled {
+  color: #849087;
+  cursor: wait;
 }
 
 .ai-model-preview-pill {
@@ -750,50 +773,26 @@ a {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 14px;
+  gap: 16px;
 }
 
 .ai-model-profile {
   min-width: 0;
-  border: 1px solid #e2e9e3;
-  border-radius: 15px;
-  padding: 19px;
-  background: #fff;
-  box-shadow: 0 8px 28px rgba(22, 43, 39, 0.035);
+  border: 1px solid #e4e3d9;
+  border-radius: 16px;
+  padding: 20px;
+  background: #fffefa;
+  box-shadow: 0 8px 24px rgba(52, 65, 45, 0.045);
 }
 
 .ai-model-profile-super_admin_ai_admin {
-  border-color: #dedfec;
+  border-color: #e4e3d9;
 }
 
 .ai-model-profile-heading {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.ai-model-profile-number {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 9px;
-  background: #edf6ef;
-  color: #437854;
-  font: 700 10px Arial, sans-serif;
-}
-
-.ai-model-profile-super_admin_ai_admin .ai-model-profile-number {
-  background: #f0f0f8;
-  color: #5d628d;
-}
-
-.ai-model-profile-eyebrow {
-  margin: 0 0 3px;
-  color: #8b9891;
-  font: 700 8px Arial, sans-serif;
-  letter-spacing: 0.1em;
 }
 
 .ai-model-profile-heading h2 {
@@ -820,14 +819,6 @@ a {
   color: #26734b;
 }
 
-.ai-model-profile-description {
-  min-height: 51px;
-  margin: 15px 0;
-  color: #69766e;
-  font-size: 11px;
-  line-height: 1.75;
-}
-
 .ai-model-field {
   display: grid;
   gap: 7px;
@@ -839,13 +830,36 @@ a {
 .ai-model-field select {
   width: 100%;
   min-height: 39px;
-  border: 1px solid #dfe7e1;
-  border-radius: 8px;
+  border: 1px solid #e0e3d9;
+  border-radius: 9px;
   padding: 0 11px;
-  background: #f8faf8;
-  color: #4b5d52;
+  background: #fff;
+  color: #405346;
   font: inherit;
   font-size: 11px;
+}
+
+.ai-model-search {
+  width: 100%;
+  min-height: 37px;
+  border: 1px solid #e0e3d9;
+  border-radius: 9px;
+  padding: 0 11px;
+  background: #fff;
+  color: #405346;
+  font: inherit;
+  font-size: 11px;
+}
+
+.ai-model-search:focus-visible,
+.ai-model-field select:focus-visible {
+  outline: 3px solid rgba(83, 125, 74, 0.16);
+}
+
+.ai-model-no-results {
+  margin: 8px 0 0;
+  color: #75816f;
+  font-size: 10px;
 }
 
 .ai-model-field select:disabled {
@@ -948,7 +962,7 @@ a {
 }
 
 .ai-model-profile-super_admin_ai_admin .ai-model-billing-note {
-  background: #f6f6fa;
+  background: #f4f5ed;
 }
 
 .ai-model-billing-icon {
@@ -965,8 +979,8 @@ a {
 }
 
 .ai-model-profile-super_admin_ai_admin .ai-model-billing-icon {
-  background: #e8e9f3;
-  color: #5b6286;
+  background: #e9eee0;
+  color: #55744a;
 }
 
 .ai-model-billing-note strong {
@@ -1091,6 +1105,25 @@ a {
   color: #829087;
   font-size: 10px;
   line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .ai-model-page {
+    padding: 20px 15px 1px;
+  }
+
+  .ai-model-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ai-model-heading-actions {
+    flex-wrap: wrap;
+  }
+
+  .ai-model-profiles {
+    grid-template-columns: 1fr;
+  }
 }
 
 

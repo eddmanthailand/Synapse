@@ -12,46 +12,33 @@ type Model = {
 
 type Setting = {
   profile: string;
-  model_id: string;
+  model_id: string | null;
+  backup_model_id: string | null;
   markup_multiplier: number | null;
   updated_at: string;
 };
 
 type Profile = {
   key: "owner_ai_admin" | "super_admin_ai_admin";
-  number: string;
-  eyebrow: string;
   title: string;
-  description: string;
   billingTitle: string;
   billingDescription: string;
-  features: string[];
   hasMarkup: boolean;
 };
 
 const profiles: Profile[] = [
   {
     key: "owner_ai_admin",
-    number: "01",
-    eyebrow: "OWNER CUSTOMER EXPERIENCE",
-    title: "AI Admin ของ Owner",
-    description:
-      "ตอบคำถามลูกค้าบน Landing Page โดยใช้ข้อมูลของ Owner และเครื่องมือที่จำกัดอยู่ในธุรกิจนั้น",
-    billingTitle: "คิดราคาขายให้ Owner",
-    billingDescription: "ต้นทุน OpenRouter × ตัวคูณ Markup · 1 เครดิต = 1 บาท",
-    features: ["รับภาพ", "Tool Calling", "ข้อมูลแยกตาม Owner"],
+    title: "AI ของ Owner",
+    billingTitle: "คิดค่าบริการ Owner",
+    billingDescription: "ต้นทุน × Markup · 1 เครดิต = 1 บาท",
     hasMarkup: true,
   },
   {
     key: "super_admin_ai_admin",
-    number: "02",
-    eyebrow: "PLATFORM OPERATIONS",
-    title: "AI Admin ของ Super Admin",
-    description:
-      "ใช้ภายในระบบ Super Admin โดยแยกข้อมูลและเครื่องมือออกจากพื้นที่ของ Owner",
-    billingTitle: "ต้นทุนของแพลตฟอร์ม",
-    billingDescription: "บันทึกแยกจากเครดิต Owner ไม่คิดค่าบริการไปยังธุรกิจของ Owner",
-    features: ["รับภาพ", "Tool Calling", "ข้อมูลระดับแพลตฟอร์ม"],
+    title: "AI ของ Super Admin",
+    billingTitle: "ค่าใช้จ่ายระบบ",
+    billingDescription: "แยกจากเครดิตของ Owner",
     hasMarkup: false,
   },
 ];
@@ -73,9 +60,12 @@ export default function AdminAiModelPage() {
   const [models, setModels] = useState<Model[]>([]);
   const [settings, setSettings] = useState<Record<string, Setting>>({});
   const [modelIds, setModelIds] = useState<Record<string, string>>({});
+  const [backupModelIds, setBackupModelIds] = useState<Record<string, string>>({});
+  const [modelSearch, setModelSearch] = useState<Record<string, string>>({});
   const [markups, setMarkups] = useState<Record<string, string>>({});
   const [catalogAvailable, setCatalogAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyProfile, setBusyProfile] = useState<string | null>(null);
   const [pageError, setPageError] = useState("");
   const [notice, setNotice] = useState("");
@@ -96,7 +86,14 @@ export default function AdminAiModelPage() {
         setModels(payload.models as Model[]);
         setSettings(saved);
         setModelIds(Object.fromEntries(
-          Object.values(saved).map((setting) => [setting.profile, setting.model_id]),
+          Object.values(saved)
+            .filter((setting) => setting.model_id)
+            .map((setting) => [setting.profile, setting.model_id as string]),
+        ));
+        setBackupModelIds(Object.fromEntries(
+          Object.values(saved)
+            .filter((setting) => setting.backup_model_id)
+            .map((setting) => [setting.profile, setting.backup_model_id as string]),
         ));
         setMarkups(Object.fromEntries(
           Object.values(saved)
@@ -125,15 +122,49 @@ export default function AdminAiModelPage() {
     [models],
   );
 
+  async function refreshModels() {
+    if (refreshing) return;
+
+    setRefreshing(true);
+    setPageError("");
+    setNotice("");
+
+    try {
+      const response = await fetch("/api/admin/ai-model", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "ดึงรายการโมเดลไม่สำเร็จ");
+      if (payload.catalogAvailable !== true || !Array.isArray(payload.models)) {
+        throw new Error("ดึงรายการโมเดลจาก OpenRouter ไม่สำเร็จ");
+      }
+
+      setModels(payload.models as Model[]);
+      setCatalogAvailable(true);
+      setNotice(`อัปเดตรายการโมเดลแล้ว ${payload.models.length.toLocaleString("th-TH")} รายการ`);
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "ดึงรายการโมเดลไม่สำเร็จ");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   async function saveProfile(profile: Profile) {
     const modelId = modelIds[profile.key];
+    const backupModelId = backupModelIds[profile.key] || null;
     const markupText = markups[profile.key]?.trim() ?? "";
     const markupMultiplier = profile.hasMarkup && markupText !== ""
       ? Number(markupText)
       : null;
 
-    if (!modelId) {
-      setPageError("เลือกโมเดลก่อนบันทึกค่ะ");
+    if (!modelId && (!profile.hasMarkup || markupMultiplier === null)) {
+      setPageError("เลือกโมเดลหรือกรอก Markup ก่อนบันทึกค่ะ");
+      return;
+    }
+    if (backupModelId && !modelId) {
+      setPageError("เลือกโมเดลหลักก่อนตั้งค่าโมเดลสำรองค่ะ");
+      return;
+    }
+    if (backupModelId === modelId) {
+      setPageError("โมเดลสำรองต้องไม่ซ้ำกับโมเดลหลักค่ะ");
       return;
     }
     if (profile.hasMarkup && markupMultiplier !== null && (!Number.isFinite(markupMultiplier) || markupMultiplier < 1)) {
@@ -149,7 +180,7 @@ export default function AdminAiModelPage() {
       const response = await fetch("/api/admin/ai-model", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: profile.key, modelId, markupMultiplier }),
+        body: JSON.stringify({ profile: profile.key, modelId, backupModelId, markupMultiplier }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "บันทึกการตั้งค่าไม่สำเร็จ");
@@ -168,29 +199,23 @@ export default function AdminAiModelPage() {
     <section className="ai-model-page">
       <header className="ai-model-heading">
         <div>
-          <p className="eyebrow dark-eyebrow">SUPER ADMIN · AI CONFIGURATION</p>
+          <p className="eyebrow dark-eyebrow">ตั้งค่า AI</p>
           <h1>AI Model</h1>
-          <p>เลือกโมเดลจริงและบันทึกการตั้งค่าแยกตามบทบาท</p>
         </div>
-        <span className={`ai-model-preview-pill${catalogAvailable ? " is-online" : ""}`}>
-          <span aria-hidden="true" />{catalogAvailable ? "OpenRouter เชื่อมต่อแล้ว" : "กำลังโหลดรายการ"}
-        </span>
+        <div className="ai-model-heading-actions">
+          <button
+            className="ai-model-refresh-button"
+            disabled={loading || refreshing}
+            onClick={() => void refreshModels()}
+            type="button"
+          >
+            {refreshing ? "กำลังดึงรายการ…" : "ดึงรายการโมเดล"}
+          </button>
+          <span className={`ai-model-preview-pill${catalogAvailable ? " is-online" : ""}`}>
+            <span aria-hidden="true" />{catalogAvailable ? "ออนไลน์" : "กำลังโหลด"}
+          </span>
+        </div>
       </header>
-
-      <div className="ai-model-capability-strip" aria-label="เกณฑ์รายการโมเดล">
-        <div>
-          <span className="ai-model-capability-check" aria-hidden="true">✓</span>
-          <span><strong>รับภาพ</strong><small>กรองจาก input modalities</small></span>
-        </div>
-        <div>
-          <span className="ai-model-capability-check" aria-hidden="true">✓</span>
-          <span><strong>Tool Calling</strong><small>กรองจาก supported parameters</small></span>
-        </div>
-        <div>
-          <span className="ai-model-capability-check is-muted" aria-hidden="true">↗</span>
-          <span><strong>การเข้าถึงข้อมูล</strong><small>ผ่านเครื่องมือที่กำหนดสิทธิ์ไว้</small></span>
-        </div>
-      </div>
 
       {pageError && <div className="ai-model-message is-error" role="alert">{pageError}</div>}
       {notice && <div className="ai-model-message is-success" role="status">{notice}</div>}
@@ -202,35 +227,80 @@ export default function AdminAiModelPage() {
           const saved = settings[profile.key];
           const isReady = Boolean(saved?.model_id) &&
             (!profile.hasMarkup || saved?.markup_multiplier !== null);
+          const hasMarkupDraft = profile.hasMarkup &&
+            (markups[profile.key]?.trim() ?? "") !== "";
+          const search = modelSearch[profile.key]?.trim().toLocaleLowerCase() ?? "";
+          const matchingModels = search
+            ? models.filter((model) =>
+                `${model.name} ${model.id}`.toLocaleLowerCase().includes(search),
+              )
+            : models;
+          const primaryModels = matchingModels.filter(
+            (model) => model.id !== backupModelIds[profile.key],
+          );
+          const backupModels = matchingModels.filter(
+            (model) => model.id !== modelIds[profile.key],
+          );
 
           return (
             <article className={`ai-model-profile ai-model-profile-${profile.key}`} key={profile.key}>
               <header className="ai-model-profile-heading">
-                <div className="ai-model-profile-number">{profile.number}</div>
-                <div>
-                  <p className="ai-model-profile-eyebrow">{profile.eyebrow}</p>
-                  <h2>{profile.title}</h2>
-                </div>
+                <h2>{profile.title}</h2>
                 <span className={`ai-model-status${isReady ? " is-ready" : ""}`}>
                   {isReady ? "บันทึกแล้ว" : "ยังตั้งค่าไม่ครบ"}
                 </span>
               </header>
-              <p className="ai-model-profile-description">{profile.description}</p>
 
               <label className="ai-model-field">
-                <span>โมเดล OpenRouter</span>
+                <span>โมเดล</span>
+                <input
+                  aria-label={`ค้นหาโมเดลของ ${profile.title}`}
+                  autoComplete="off"
+                  className="ai-model-search"
+                  disabled={loading || !catalogAvailable}
+                  onChange={(event) => setModelSearch((current) => ({
+                    ...current,
+                    [profile.key]: event.target.value,
+                  }))}
+                  placeholder="ค้นหาชื่อโมเดล"
+                  type="search"
+                  value={modelSearch[profile.key] ?? ""}
+                />
                 <select
+                  aria-label={`เลือกโมเดลสำหรับ ${profile.title}`}
                   value={modelIds[profile.key] ?? ""}
-                  onChange={(event) => setModelIds((current) => ({ ...current, [profile.key]: event.target.value }))}
+                  onChange={(event) => {
+                    setModelIds((current) => ({ ...current, [profile.key]: event.target.value }));
+                    if (event.target.value === backupModelIds[profile.key]) {
+                      setBackupModelIds((current) => ({ ...current, [profile.key]: "" }));
+                    }
+                  }}
                   disabled={loading || !catalogAvailable}
                 >
-                  <option value="">เลือกโมเดลที่รับภาพและเรียกเครื่องมือได้</option>
-                  {models.map((model) => (
+                  <option value="">โมเดลหลัก</option>
+                  {primaryModels.map((model) => (
                     <option key={model.id} value={model.id}>{model.name} · {model.id}</option>
                   ))}
                 </select>
-                <small>รายการมาจาก OpenRouter และกรองตามความสามารถที่ต้องการ</small>
+                <select
+                  aria-label={`เลือกโมเดลสำรองของ ${profile.title}`}
+                  value={backupModelIds[profile.key] ?? ""}
+                  onChange={(event) => setBackupModelIds((current) => ({
+                    ...current,
+                    [profile.key]: event.target.value,
+                  }))}
+                  disabled={loading || !catalogAvailable}
+                >
+                  <option value="">โมเดลสำรอง (ถ้ามี)</option>
+                  {backupModels.map((model) => (
+                    <option key={model.id} value={model.id}>{model.name} · {model.id}</option>
+                  ))}
+                </select>
               </label>
+
+              {search && matchingModels.length === 0 && (
+                <p className="ai-model-no-results">ไม่พบโมเดลที่ค้นหา</p>
+              )}
 
               {selectedModel && (
                 <div className="ai-model-details">
@@ -239,12 +309,6 @@ export default function AdminAiModelPage() {
                   <div><span>Output / 1M tokens</span><strong>{formatTokenPrice(selectedModel.completionPrice)}</strong></div>
                 </div>
               )}
-
-              <div className="ai-model-feature-list">
-                {profile.features.map((feature) => (
-                  <span key={feature}><i aria-hidden="true">✓</i>{feature}</span>
-                ))}
-              </div>
 
               {profile.hasMarkup && (
                 <label className="ai-model-field ai-model-markup-field">
@@ -262,7 +326,6 @@ export default function AdminAiModelPage() {
                     />
                     <span>×</span>
                   </div>
-                  <small>1.00× คือคิดเท่าต้นทุน · 1.50× คือบวกเพิ่ม 50%</small>
                 </label>
               )}
 
@@ -275,7 +338,12 @@ export default function AdminAiModelPage() {
                 {saved && <small>อัปเดต {new Date(saved.updated_at).toLocaleString("th-TH")}</small>}
                 <button
                   className="ai-model-save-button"
-                  disabled={loading || !catalogAvailable || !modelIds[profile.key] || busyProfile !== null}
+                  disabled={
+                    loading ||
+                    busyProfile !== null ||
+                    (Boolean(modelIds[profile.key]) && !catalogAvailable) ||
+                    (!modelIds[profile.key] && !hasMarkupDraft)
+                  }
                   onClick={() => void saveProfile(profile)}
                   type="button"
                 >

@@ -15,7 +15,8 @@ type Model = {
 
 type SavedSetting = {
   profile: string;
-  model_id: string;
+  model_id: string | null;
+  backup_model_id: string | null;
   markup_multiplier: number | null;
   updated_at: string;
 };
@@ -110,7 +111,7 @@ export async function GET() {
   const [{ data, error }, models] = await Promise.all([
     admin.supabase
       .from("platform_ai_model_settings")
-      .select("profile, model_id, markup_multiplier, updated_at"),
+      .select("profile, model_id, backup_model_id, markup_multiplier, updated_at"),
     getModels(),
   ]);
 
@@ -138,16 +139,23 @@ export async function PUT(request: Request) {
 
   const payload = asRecord(body);
   const profile = payload?.profile;
-  const modelId = payload?.modelId;
+  const modelId = typeof payload?.modelId === "string" && payload.modelId.trim()
+    ? payload.modelId.trim()
+    : null;
+  const backupModelId = typeof payload?.backupModelId === "string" && payload.backupModelId.trim()
+    ? payload.backupModelId.trim()
+    : null;
   const markupInput = payload?.markupMultiplier;
 
   if (
     typeof profile !== "string" ||
     !profileKeys.has(profile) ||
-    typeof modelId !== "string" ||
-    !modelId.trim()
+    (profile === "super_admin_ai_admin" && modelId === null) ||
+    (backupModelId !== null && modelId === null) ||
+    (profile === "owner_ai_admin" && modelId === null &&
+      (typeof markupInput !== "number" || !Number.isFinite(markupInput)))
   ) {
-    return Response.json({ error: "เลือกรูปแบบ AI และโมเดลให้ครบ" }, { status: 400 });
+    return Response.json({ error: "ตั้งค่าโมเดลหลักหรือ Markup ให้ครบ" }, { status: 400 });
   }
 
   let markupMultiplier: number | null = null;
@@ -166,12 +174,20 @@ export async function PUT(request: Request) {
     }
   }
 
-  const models = await getModels();
-  if (!models) {
-    return Response.json({ error: "โหลดรายการโมเดลจาก OpenRouter ไม่สำเร็จ" }, { status: 503 });
-  }
-  if (!models.some((model) => model.id === modelId)) {
-    return Response.json({ error: "โมเดลนี้ไม่อยู่ในรายการที่รองรับภาพและเครื่องมือแล้ว" }, { status: 400 });
+  if (modelId !== null || backupModelId !== null) {
+    const models = await getModels();
+    if (!models) {
+      return Response.json({ error: "โหลดรายการโมเดลจาก OpenRouter ไม่สำเร็จ" }, { status: 503 });
+    }
+    if (modelId !== null && !models.some((model) => model.id === modelId)) {
+      return Response.json({ error: "โมเดลหลักไม่อยู่ในรายการที่รองรับแล้ว" }, { status: 400 });
+    }
+    if (backupModelId !== null && !models.some((model) => model.id === backupModelId)) {
+      return Response.json({ error: "โมเดลสำรองไม่อยู่ในรายการที่รองรับแล้ว" }, { status: 400 });
+    }
+    if (backupModelId === modelId) {
+      return Response.json({ error: "โมเดลสำรองต้องไม่ซ้ำกับโมเดลหลัก" }, { status: 400 });
+    }
   }
 
   const { data, error } = await admin.supabase
@@ -179,11 +195,12 @@ export async function PUT(request: Request) {
     .upsert({
       profile,
       model_id: modelId,
+      backup_model_id: backupModelId,
       markup_multiplier: markupMultiplier,
       updated_by: admin.userId,
       updated_at: new Date().toISOString(),
     }, { onConflict: "profile" })
-    .select("profile, model_id, markup_multiplier, updated_at")
+    .select("profile, model_id, backup_model_id, markup_multiplier, updated_at")
     .single();
 
   if (error || !data) {
