@@ -2700,3 +2700,56 @@ a.workspace-nav-link:hover {
 .holiday-footer > span { margin-right: auto; color: #53655b; font-size: 12px; }
 @media(max-width: 900px) { .holiday-months { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width: 560px) { .holiday-months { grid-template-columns: 1fr; } .holiday-footer { bottom: -18px; } }
+
+/* Annual calendar: Synapse forest-green, mint and warm reference accent. */
+.holiday-calendar {
+  padding: 0; background: var(--canvas); color: var(--ink); border: 0;
+  border-radius: 22px; box-shadow: 0 24px 90px #183b3460;
+}
+.holiday-hero { display: flex; align-items: center; gap: 24px; position: relative; padding: 28px 42px 28px 28px; color: #fff; background: linear-gradient(115deg,var(--green-dark),var(--green)); }
+.holiday-hero-kicker { color: #b7e0d3; font-size: 10px; letter-spacing: .14em; font-weight: 700; }
+.holiday-hero h2 { margin: 8px 0; font-size: clamp(21px, 2.8vw, 30px); letter-spacing: -.02em; }
+.holiday-hero p { color: #d4eee7; margin: 0; font-size: 13px; line-height: 1.6; }
+.holiday-hero-right { margin-left: auto; text-align: right; display: grid; justify-items: end; flex: none; gap: 3px; }
+.holiday-hero-year { font-size: clamp(32px,4vw,53px); line-height: 1; letter-spacing: -.035em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.holiday-hero-right > span:last-child { border-radius: 30px; padding: 4px 9px; font-size: 10px; background: #ffffff23; }
+.holiday-close { position:absolute; top:10px; right:12px; color:#fff; background:transparent; border:0; cursor:pointer; font:inherit; padding:4px 7px; font-size:22px; }
+.holiday-overview { display:grid; grid-template-columns: minmax(135px, .8fr) repeat(2,minmax(150px,1fr)) minmax(185px,1fr); gap:12px; padding:18px 22px 0; align-items:stretch; }
+.holiday-year-control, .holiday-metric, .holiday-overview .holiday-legend { border:1px solid var(--line); background:var(--paper); border-radius:12px; padding:12px; }
+.holiday-year-control { display:grid; gap:6px; font-size:11px; color:var(--muted); }
+.holiday-year-control select { width:100%; border:1px solid #cbded7; background:#f8fcfa; border-radius:8px; padding:7px 10px; font:inherit; font-size:16px; font-weight:700; color:var(--green-dark); }
+.holiday-metric { display:flex; align-items:center; gap:9px; color:var(--muted); }
+.holiday-metric div { display:grid; gap:4px; font-size:11px; }
+.holiday-metric strong { font-size:25px; color:var(--green-dark); line-height:1; font-variant-numeric:tabular-nums; }
+.holiday-metric small { font-size:12px; font-weight:400; }
+.holiday-overview .holiday-legend { display:grid; align-content:center; gap:6px; font-size:11px; }
+.holiday-selected-dot { background:var(--green); border-color:var(--green); }
+.holiday-calendar > .holiday-source, .holiday-calendar > .holiday-warning { margin:12px 22px 0; }
+.holiday-quarters { display:grid; gap:22px; padding:20px 22px 26px; }
+.holiday-quarter { min-width:0; }
+.holiday-quarter-heading { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #d9e7e2; padding-bottom:10px; margin-bottom:12px; gap:8px; }
+.holiday-quarter-heading > div { display:flex; align-items:center; gap:9px; min-width:0; }
+.holiday-quarter-heading > div > span { display:grid; place-items:center; flex:none; border-radius:9px; width:36px; height:30px; background:var(--mint); color:var(--green-dark); font-size:12px; font-weight:700; }
+.holiday-quarter-heading h3 { font-size:14px; font-weight:650; margin:0; }
+.holiday-quarter-count { border:1px solid #d8e6df; border-radius:20px; padding:4px 9px; color:var(--green-dark); background:#f8fcfa; font-size:11px; white-space:nowrap; }
+.holiday-months { gap:14px; }
+.holiday-month { background:var(--paper); border:1px solid var(--line); border-radius:15px; padding:13px; box-shadow:0 2px 7px #102e2610; }
+.holiday-month-heading { display:flex; align-items:center; gap:8px; margin-bottom:10px; min-height:29px; }
+.holiday-month-heading > span { width:27px; height:27px; flex:none; display:grid; place-items:center; background:var(--mint); color:var(--green); font-size:11px; font-weight:750; border-radius:9px; }
+.holiday-month-heading h4 { font-size:14px; margin:0; font-weight:700; }
+.holiday-month-heading small { margin-left:auto; padding:3px 7px; white-space:nowrap; background:var(--mint); color:var(--green-dark); border-radius:15px; font-size:10px; }
+.holiday-grid { gap:4px; }
+.holiday-weekday { padding:5px 0; color:var(--muted); font-weight:600; }
+.holiday-date { min-height:34px; border-radius:9px; color:var(--ink); font-variant-numeric:tabular-nums; transition:background .15s,border-color .15s; }
+.holiday-date:not(:disabled):hover { background:var(--mint); color:var(--green-dark); border-color:#94cbbb; }
+.holiday-date.is-reference { background:#fff3d9; color:#78520a; }
+.holiday-date.is-selected, .holiday-date.is-selected:not(:disabled):hover { background:var(--green); color:#fff; font-weight:700; border-color:var(--green); }
+.holiday-date.is-selected i { background:#f5cb77; }
+.holiday-date:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+.holiday-notes { padding:8px 9px 0; margin:8px 0 0; border-top:1px solid var(--line); list-style:none; color:#735819; font-size:11px; line-height:1.6; }
+.holiday-calendar .holiday-footer { bottom:0; margin:0; border-top:1px solid var(--line); background:var(--paper); padding:13px 22px; box-shadow:0 -5px 16px #0d6b560c; }
+.holiday-calendar .pin-primary { background:var(--green); border-color:var(--green); padding:10px 20px; }
+.holiday-calendar .pin-primary:hover { background:var(--green-dark); }
+@media(max-width:900px) { .holiday-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .holiday-hero { padding:22px 30px 20px 16px; gap:10px; } .holiday-hero p { font-size:11px; } .holiday-overview { padding:12px 12px 0; gap:7px; } .holiday-metric, .holiday-year-control, .holiday-overview .holiday-legend { padding:9px; } .holiday-quarters { padding:16px 12px; } .holiday-calendar > .holiday-warning, .holiday-calendar > .holiday-source { margin:10px 12px 0; } .holiday-calendar .holiday-footer { padding:10px 12px; } }
+@media(prefers-reduced-motion:reduce) { .holiday-date { transition:none; } }
