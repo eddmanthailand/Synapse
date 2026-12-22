@@ -1,10 +1,7 @@
-import { notFound } from "next/navigation";
-import { CustomerCatalogView } from "@/components/customer-catalog-preview";
-import { publishedTestCatalog } from "@/lib/catalog/public-test";
+import {redirect} from "next/navigation";
+import {testCatalogPath} from "@/lib/catalog/public-url";
 export const dynamic="force-dynamic";
-export const metadata={title:"ถุงดี สตูดิโอ · แค็ตตาล็อกสินค้า",robots:{index:false,follow:false}};
-export default async function Page({searchParams}:{searchParams:Promise<{product?:string}>}){
- const ctx=await publishedTestCatalog();if(!ctx)notFound();
+export default async function LegacyCatalogPage({searchParams}:{searchParams:Promise<{product?:string|string[]}>}){
  const query=await searchParams;
- return <main className="customer-preview-full"><CustomerCatalogView catalog={ctx.catalog} lineId="@381nncre" preview={false} initialProductId={query.product}/></main>;
+ redirect(testCatalogPath+(typeof query.product==="string"?"?product="+encodeURIComponent(query.product):""));
 }
