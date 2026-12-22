@@ -1,4 +1,6 @@
 type ConnectionStatus = "not-configured" | "online" | "invalid" | "restricted" | "unavailable";
+type UsageItem = { label: string; quantity: number; unit: string; costUsd: number | null };
+type UsageResult = { status: ConnectionStatus; items: UsageItem[]; note: string };
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +11,166 @@ const statusLabels: Record<ConnectionStatus, string> = {
   restricted: "สิทธิ์หรือแพ็กเกจมีปัญหา",
   unavailable: "ตรวจสอบไม่ได้",
 };
+
+const monthStart = () => {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function statusForResponse(status: number): ConnectionStatus {
+  if (status === 401) return "invalid";
+  if (status === 403) return "restricted";
+  return "unavailable";
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null
+    ? value as Record<string, unknown>
+    : null;
+}
+
+async function getCloudflareUsage(): Promise<UsageResult> {
+  const token = process.env.CLOUDFLARE_USAGE_READ_TOKEN?.trim();
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  if (!token || !accountId) {
+    return {
+      status: "not-configured",
+      items: [],
+      note: "ต้องมี token สิทธิ์อ่าน Billing และ Account ID ก่อนจึงจะดึง usage ได้",
+    };
+  }
+
+  const url = new URL(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/billable/usage`);
+  url.searchParams.set("from", monthStart());
+  url.searchParams.set("to", today());
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { status: statusForResponse(response.status), items: [], note: "อ่านข้อมูล usage จาก Cloudflare ไม่สำเร็จ" };
+    }
+
+    const payload = asRecord(await response.json());
+    if (payload?.success !== true || !Array.isArray(payload.result)) {
+      return { status: "unavailable", items: [], note: "รูปแบบข้อมูล usage จาก Cloudflare ไม่ตรงตามที่คาดไว้" };
+    }
+
+    const totals = new Map<string, UsageItem>();
+    for (const raw of payload.result) {
+      const row = asRecord(raw);
+      const family = typeof row?.x_ProductFamilyName === "string" ? row.x_ProductFamilyName : "";
+      if (!family.toLowerCase().includes("workers")) continue;
+      const label = typeof row?.x_BillableMetricName === "string"
+        ? row.x_BillableMetricName
+        : typeof row?.ChargeDescription === "string" ? row.ChargeDescription : "Workers usage";
+      const quantity = typeof row?.ConsumedQuantity === "number" ? row.ConsumedQuantity : 0;
+      const unit = typeof row?.ConsumedUnit === "string" ? row.ConsumedUnit : "หน่วย";
+      const cost = typeof row?.EffectiveCost === "number" ? row.EffectiveCost : null;
+      const previous = totals.get(label);
+      totals.set(label, {
+        label,
+        quantity: (previous?.quantity ?? 0) + quantity,
+        unit,
+        costUsd: cost === null ? previous?.costUsd ?? null : (previous?.costUsd ?? 0) + cost,
+      });
+    }
+
+    return {
+      status: "online",
+      items: [...totals.values()],
+      note: "ยอดสะสมตั้งแต่ต้นรอบเดือนตามข้อมูลบัญชี Cloudflare; API นี้ไม่ได้ส่งโควตาแพ็กเกจมาด้วย",
+    };
+  } catch {
+    return { status: "unavailable", items: [], note: "เชื่อมต่อข้อมูล usage ของ Cloudflare ไม่สำเร็จ" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function getSupabaseUsage(): Promise<UsageResult> {
+  const token = process.env.SUPABASE_MANAGEMENT_API_TOKEN?.trim();
+  const organization = process.env.SUPABASE_ORGANIZATION_SLUG?.trim();
+  if (!token || !organization) {
+    return {
+      status: "not-configured",
+      items: [],
+      note: "ต้องมี Management API token สิทธิ์อ่าน usage และ Organization slug ก่อน",
+    };
+  }
+
+  const headers = { Authorization: `Bearer ${token}` };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const catalogResponse = await fetch("https://api.supabase.com/v2/public/usage-meter-catalog", {
+      headers,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!catalogResponse.ok) {
+      return { status: statusForResponse(catalogResponse.status), items: [], note: "อ่านรายการ usage ของ Supabase ไม่สำเร็จ" };
+    }
+
+    const catalogPayload = asRecord(await catalogResponse.json());
+    const catalogRows = Array.isArray(catalogPayload?.data) ? catalogPayload.data : [];
+    const wanted = new Set([
+      "compute_hours", "database_size", "egress", "monthly_active_users", "storage_size",
+      "edge_function_invocations", "realtime_message_count", "realtime_peak_connections",
+    ]);
+    const meters = catalogRows
+      .map((value) => asRecord(value))
+      .filter((row): row is Record<string, unknown> => row !== null && typeof row.id === "string" && wanted.has(row.id));
+
+    const startAt = `${monthStart()}T00:00:00+00:00`;
+    const endAt = `${today()}T23:59:59+00:00`;
+    const results: Array<UsageItem | null> = await Promise.all(meters.map(async (meter): Promise<UsageItem | null> => {
+      const meterId = meter.id as string;
+      const url = new URL(`https://api.supabase.com/v2/organizations/${encodeURIComponent(organization)}/usage/meters/${encodeURIComponent(meterId)}`);
+      url.searchParams.set("start_at", startAt);
+      url.searchParams.set("end_at", endAt);
+      try {
+        const response = await fetch(url, { headers, cache: "no-store", signal: controller.signal });
+        if (!response.ok) return null;
+        const payload = asRecord(await response.json());
+        const data = asRecord(payload?.data);
+        const attributes = asRecord(data?.attributes);
+        const summary = asRecord(attributes?.summary);
+        const quantity = typeof summary?.quantity === "number" ? summary.quantity : null;
+        const meterAttributes = asRecord(meter.attributes);
+        if (quantity === null) return null;
+        return {
+          label: typeof meterAttributes?.display_name === "string" ? meterAttributes.display_name : meterId,
+          quantity,
+          unit: typeof meterAttributes?.display_unit === "string"
+            ? meterAttributes.display_unit
+            : typeof meterAttributes?.unit === "string" ? meterAttributes.unit : "หน่วย",
+          costUsd: null,
+        } satisfies UsageItem;
+      } catch {
+        return null;
+      }
+    }));
+
+    return {
+      status: "online",
+      items: results.filter((item): item is UsageItem => item !== null),
+      note: "ยอดตาม usage meters ตั้งแต่ต้นรอบเดือน; API ยังอยู่ช่วง Alpha และไม่ได้ส่งโควตาแพ็กเกจมาด้วย",
+    };
+  } catch {
+    return { status: "unavailable", items: [], note: "เชื่อมต่อข้อมูล usage ของ Supabase ไม่สำเร็จ" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 async function checkConnection(url: string, apiKey: string | undefined): Promise<ConnectionStatus> {
   if (!apiKey?.trim()) return "not-configured";
@@ -78,10 +240,48 @@ function ConnectionCard({
   );
 }
 
+function UsageCard({ name, description, usage }: { name: string; description: string; usage: UsageResult }) {
+  return (
+    <article className="connection-card usage-card">
+      <div className="connection-card-heading">
+        <div>
+          <p className="connection-provider">PLATFORM USAGE</p>
+          <h2>{name}</h2>
+        </div>
+        <span className={`connection-status${usage.status === "online" ? " is-connected" : ""}`}>
+          <span aria-hidden="true" className="connection-status-dot" />
+          {usage.status === "online" ? "เชื่อมต่อได้" : statusLabels[usage.status]}
+        </span>
+      </div>
+      <p className="connection-description">{description}</p>
+      {usage.status === "online" && usage.items.length > 0 ? (
+        <ul className="usage-list">
+          {usage.items.map((item) => (
+            <li key={`${name}-${item.label}`}>
+              <span>{item.label}</span>
+              <strong>
+                {new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 }).format(item.quantity)} {item.unit}
+                {item.costUsd !== null ? ` · $${item.costUsd.toFixed(2)}` : ""}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      ) : usage.status === "online" ? (
+        <div className="connection-safe-note" role="status">เชื่อมต่อสำเร็จ แต่ยังไม่มี usage รายการที่รองรับในรอบนี้</div>
+      ) : (
+        <div className="connection-setup-note" role="status">{usage.note}</div>
+      )}
+      {usage.status === "online" && <p className="usage-note">{usage.note}</p>}
+    </article>
+  );
+}
+
 export default async function AdminConnectionsPage() {
-  const [openRouterStatus, thunderStatus] = await Promise.all([
+  const [openRouterStatus, thunderStatus, cloudflareUsage, supabaseUsage] = await Promise.all([
     checkConnection("https://openrouter.ai/api/v1/key", process.env.OPENROUTER_API_KEY),
     checkConnection("https://api.thunder.in.th/v1/me", process.env.THUNDER_API_KEY),
+    getCloudflareUsage(),
+    getSupabaseUsage(),
   ]);
 
   return (
@@ -106,8 +306,24 @@ export default async function AdminConnectionsPage() {
           status={thunderStatus}
         />
       </div>
+      <div className="usage-section-heading">
+        <h2>การใช้งานแพลตฟอร์ม</h2>
+        <p>ยอดตั้งแต่ต้นรอบเดือน</p>
+      </div>
+      <div className="connections-list">
+        <UsageCard
+          name="Cloudflare"
+          description="การใช้ Workers และค่าใช้จ่ายของบัญชี Cloudflare"
+          usage={cloudflareUsage}
+        />
+        <UsageCard
+          name="Supabase"
+          description="การใช้ทรัพยากรขององค์กร Supabase ตามรายการ usage meters"
+          usage={supabaseUsage}
+        />
+      </div>
       <p className="connections-footnote">
-        การตรวจสถานะยืนยันการเข้าถึง API เท่านั้น ยังไม่ส่งคำถาม AI ตรวจสลิป หรือสร้างรายการชำระเงินจริง
+        การตรวจสถานะยืนยันการเข้าถึง API เท่านั้น ยังไม่ส่งคำถาม AI ตรวจสลิป หรือสร้างรายการชำระเงินจริง ส่วน usage ต้องใช้ token แบบอ่านอย่างเดียว และผู้ให้บริการไม่ส่งโควตาแพ็กเกจครบทุกตัว
       </p>
     </section>
   );
