@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import AdminAssistantWorkspace from "@/components/admin-assistant-workspace";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
@@ -27,13 +28,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <span className="workspace-nav-link is-unavailable">Landing Page</span>
         </nav>
       </aside>
-      <div className="workspace-main">
-        <header className="workspace-topbar">
-          <span className="workspace-topbar-title">ระบบจัดการ Synapse</span>
-          <span className="owner-session">Super Admin</span>
-        </header>
-        <main className="workspace-content">{children}</main>
-      </div>
+      <AdminAssistantWorkspace>{children}</AdminAssistantWorkspace>
     </div>
   );
 }
