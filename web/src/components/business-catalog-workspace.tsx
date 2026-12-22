@@ -32,6 +32,8 @@ import {
   reviewOwnerCatalog,
 } from "@/lib/owner-catalog-harness";
 import { prepareBusinessLogo } from "@/lib/business-logo-client";
+import {useOwnerAssistantBridge} from "@/lib/owner-assistant-bridge";
+import {makeAssistantFields,type AssistantContext} from "@/lib/owner-assistant-context";
 const url = "/api/admin/business-catalog?template=make-to-order";
 type View = "products" | "materials" | "decorations" | "policy";
 export default function BusinessCatalogWorkspace() {
@@ -96,6 +98,15 @@ export default function BusinessCatalogWorkspace() {
   }, []);
   const product = catalog.products.find((p) => p.id === productId);
   const editing = !!product && view === "products";
+  const catalogNotes=JSON.stringify({products:catalog.products.slice(0,25).map(p=>({name:p.name,code:p.code,sizes:p.sizes,materials:p.materialIds})),materials:catalog.materials.slice(0,30).map(m=>({id:m.id,name:m.name,spec:m.spec,colors:m.colors})),decorations:catalog.decorations?.slice(0,20).map(d=>({name:d.name,description:d.description})),review:reviewOwnerCatalog(catalog).slice(0,8)}).slice(0,3500);
+  const assistantContext:AssistantContext=materialDraft?{kind:"material",target:materialDraft.id,title:"วัตถุดิบ · "+(materialDraft.name||"สเปกใหม่"),fields:makeAssistantFields("material",materialDraft),notes:catalogNotes,priority:2}:editing&&product?{kind:"product",target:product.id,title:"สินค้า · "+(product.name||"สินค้าใหม่"),fields:makeAssistantFields("product",product),notes:JSON.stringify({sizes:product.sizes,materials:product.materialIds,offers:product.offers,shipping:product.shippingPolicy}).slice(0,1800)+"\n"+catalogNotes,priority:1}:view==="policy"?{kind:"policy",target:"policy",title:"นโยบายการขาย",fields:makeAssistantFields("policy",catalog.salesPolicy??{}),notes:catalogNotes}: {kind:"catalog",target:"catalog-"+view,title:({products:"รายการสินค้า",materials:"คลังวัตถุดิบ",decorations:"คลังงานตกแต่ง",policy:"นโยบายการขาย"})[view],fields:[],notes:catalogNotes};
+  useOwnerAssistantBridge(ready&&!saving&&!mediaBusy?assistantContext:null,patch=>{
+    if(materialDraft)setMaterialDraft(d=>d?{...d,...patch}:d);
+    else if(editing&&product)setCatalog(c=>({...c,products:c.products.map(p=>p.id===product.id?{...p,...patch}:p)}));
+    else if(view==="policy"&&patch.paymentTerms!==undefined)setCatalog(c=>({...c,salesPolicy:{paymentTerms:patch.paymentTerms}}));
+    setStatus("AI เติมร่างแล้ว กรุณาตรวจและบันทึกข้อมูล");
+  });
+
   useEffect(() => {
     window.dispatchEvent(
       new CustomEvent("owner-product-editing", { detail: editing }),

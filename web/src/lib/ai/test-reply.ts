@@ -1,25 +1,25 @@
 import { createHash } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import {testServer} from "@/lib/ai/test-server";
+export {testServer} from "@/lib/ai/test-server";
+import {recordOwnerNotice} from "@/lib/owner-assistant-notifications";
 import { resolveTestDestination } from "@/lib/line/test-account";
 import { sendTestPushMessages,sendTestReplyMessages } from "@/lib/line/push";
 import { projectCustomerCatalog } from "@/lib/customer-catalog";
 import {buildCatalogFlex,catalogFlexIntro,explicitlyAllProducts,selectCatalogProducts,wantsCatalog,type LineOutboundMessage} from "@/lib/line/catalog-flex";
 import {publishedTestCatalog} from "@/lib/catalog/public-test";
-import { validateCatalog, type Catalog,materialDisplayName } from "@/lib/business-catalog";
+import { validateCatalog, type Catalog,materialDisplayName, shippingPolicyLabels } from "@/lib/business-catalog";
+import {activeAvailability,type AvailabilityOverride} from "@/lib/business-availability";
+import {businessContext} from "@/lib/ai/business-context";
 import {customerKnowledgePolicy,researchPromptSuffix,requiresQuote,explicitlyRequestsHuman,labelGeneralReply,makePublicResearchQuery} from "@/lib/ai/knowledge-policy";
 
-export function testServer() {
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY;
-  return url&&key?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}):null;
-}
 export function aiRequestId(owner:string,destination:string,messageId:string) {
   const h=createHash("sha256").update(JSON.stringify(["line-test-ai",owner,destination,messageId])).digest("hex");
   return h.slice(0,8)+"-"+h.slice(8,12)+"-4"+h.slice(13,16)+"-8"+h.slice(17,20)+"-"+h.slice(20,32);
 }
-export function publicContext(profile:Record<string,string>,catalog:unknown,query="") {
-  const publicKeys=["name","type","service_area","story","workflow","intake","brand_strengths","brand_differentiators"];
-  const business=Object.fromEntries(publicKeys.filter(k=>typeof profile[k]==="string").map(k=>[k,profile[k].slice(0,250)]));
-  if(validateCatalog(catalog))return JSON.stringify({business,products:[],materialLibrary:[],decorationLibrary:[]});
+export function publicContext(profile:Record<string,string>,catalog:unknown,query="",override?:AvailabilityOverride|null) {
+  const invalid=validateCatalog(catalog);
+  const business=businessContext(profile,query,new Date(),invalid?undefined:(catalog as Catalog).salesPolicy?.paymentTerms,override);
+  if(invalid)return JSON.stringify({business,products:[],materialLibrary:[],decorationLibrary:[]});
   const raw=catalog as Catalog;
   const projection=projectCustomerCatalog(raw);
   const normalized=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
@@ -30,11 +30,12 @@ export function publicContext(profile:Record<string,string>,catalog:unknown,quer
     return {score:rank([name,m.name,family?.name??"",m.category,m.spec]),value:{name,spec:m.spec.slice(0,250),colors:m.colors.slice(0,12)}};
   }).sort((a,b)=>b.score-a.score);
   const sortedDecorations=(raw.decorations??[]).filter(d=>d.enabled).map(d=>({score:rank([d.name,d.code,d.description]),value:{name:d.name,description:d.description.slice(0,250),specs:d.rules.slice(0,5).map(r=>({label:r.label,colors:r.colors,maxWidth:r.maxWidth,maxHeight:r.maxHeight}))}})).sort((a,b)=>b.score-a.score);
-  const sortedProducts=projection.products.map(p=>({score:rank([p.name,p.code,...p.materials.map(m=>m.familyName)]),value:{id:p.id,code:p.code,name:p.name,description:p.description.slice(0,110),sizes:p.sizes.map(s=>s.label),materials:p.materials.map(m=>({label:m.label,colors:m.colors.map(c=>c.name)})),decoration:p.decorations.map(d=>d.name)}})).sort((a,b)=>b.score-a.score);
+  const shippingById=new Map(raw.products.map(p=>[p.id,p.shippingPolicy]));
+  const sortedProducts=projection.products.map(p=>({score:rank([p.name,p.code,...p.materials.map(m=>m.familyName)]),value:{id:p.id,code:p.code,name:p.name,description:p.description.slice(0,110),shipping:shippingById.get(p.id)?shippingPolicyLabels[shippingById.get(p.id)!]:undefined,sizes:p.sizes.map(s=>s.label),materials:p.materials.map(m=>({label:m.label,colors:m.colors.map(c=>c.name)})),decoration:p.decorations.map(d=>d.name)}})).sort((a,b)=>b.score-a.score);
   // Public answers receive actual material specs and decoration descriptions. Costs/markup,
   // private records, hidden variants, raw image paths and internal notes are excluded.
   const result={business,products:[] as typeof sortedProducts[number]["value"][],materialLibrary:[] as typeof sortedMaterials[number]["value"][],decorationLibrary:[] as typeof sortedDecorations[number]["value"][]};
-  const budget=5200;
+  const budget=6800;
   // Ensure relevant descriptions survive a large catalog. Give each class a bounded opportunity.
   for(let i=0;i<Math.max(sortedMaterials.length,sortedDecorations.length,sortedProducts.length)&&i<15;i++){
     const entries:[[typeof result.materialLibrary,typeof sortedMaterials[number]["value"]|undefined],[typeof result.decorationLibrary,typeof sortedDecorations[number]["value"]|undefined],[typeof result.products,typeof sortedProducts[number]["value"]|undefined]]=[
@@ -62,15 +63,16 @@ export async function runTestAi(owner:string,destination:string,messageId:string
     const changed=await db.from("line_test_ai_control").update({waiting:true,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).select("line_user_id");
     if(!changed.error&&!changed.data?.length)await db.from("line_test_ai_control").upsert({owner_id:owner,destination,line_user_id:userId,enabled:false,waiting:true},{onConflict:"owner_id,destination,line_user_id",ignoreDuplicates:true});
   };
-  const [settings,rule,profile,catalog,inHistory,outHistory]=await Promise.all([
+  const [settings,rule,profile,catalog,inHistory,availability,outHistory]=await Promise.all([
     db.from("platform_ai_model_settings").select("model_id,markup_multiplier").eq("profile","owner_ai_admin").single(),
     db.from("ai_credit_test_rules").select("enabled,thb_per_usd").eq("feature","chat_reply").maybeSingle(),
     db.from("business_form_template_sandbox").select("data").eq("owner_id",owner).eq("template_id","make-to-order").maybeSingle(),
     db.from("business_catalog_template_sandbox").select("data").eq("owner_id",owner).eq("template_id","make-to-order").maybeSingle(),
     db.from("line_test_inbox").select("line_message_id,body,occurred_at,message_type").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).order("occurred_at",{ascending:false}).limit(12),
+    db.from("business_availability_override").select("mode,until_at").eq("owner_id",owner).eq("template_id","make-to-order").maybeSingle(),
     db.from("line_test_outbox").select("body,created_at,author,status").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).eq("status","accepted").order("created_at",{ascending:false}).limit(12),
   ]);
-  if([settings,rule,profile,catalog,inHistory,outHistory].some(x=>x.error)||!rule.data?.enabled||!settings.data?.model_id)return "rule_disabled";
+  if([settings,rule,profile,catalog,inHistory,availability,outHistory].some(x=>x.error)||!rule.data?.enabled||!settings.data?.model_id)return "rule_disabled";
   const multiplier=Number(settings.data.markup_multiplier),rate=Number(rule.data.thb_per_usd);
   if(!Number.isFinite(multiplier)||multiplier<1||multiplier>1000||!Number.isFinite(rate)||rate<=0)return "rule_disabled";
   // Mirror the saved Super Admin multiplier for this capped first-owner test, not a separate selling price.
@@ -90,11 +92,11 @@ export async function runTestAi(owner:string,destination:string,messageId:string
     }
   }
   const prompt=customerKnowledgePolicy+"\n"+researchPromptSuffix;
-  const input={latest:inbound.body.slice(0,1000),mustHandoff:handoff,richCatalogAvailable:!!catalogSource,catalog:publicContext(profile.data?.data??{},catalog.data?.data,inbound.body),history:[...history]};
+  const input={latest:inbound.body.slice(0,1000),mustHandoff:handoff,richCatalogAvailable:!!catalogSource,catalog:publicContext(profile.data?.data??{},catalog.data?.data,inbound.body,activeAvailability(availability.data)),history:[...history]};
   while(input.history.length&&JSON.stringify(input).length>7000)input.history.shift();
   const user=JSON.stringify(input);
   // Provider price cap is per million tokens; no tools, fallback, or media. Byte count bounds ordinary text token count.
-  const maxTokens=384,capPrompt=1,capCompletion=2;
+  const maxTokens=1024,capPrompt=1,capCompletion=2;
   const reserve=Math.ceil((Buffer.byteLength(prompt+user,"utf8")+1024)*capPrompt*rate*multiplier+maxTokens*capCompletion*rate*multiplier);
   if(reserve>10_000_000||reserve<=0)return "cap_exceeded";
   const reservation=await db.rpc("reserve_ai_credit_test",{p_owner:owner,p_request:requestId,p_feature:"chat_reply",p_model:settings.data.model_id,p_max_microthb:reserve});
@@ -115,13 +117,13 @@ export async function runTestAi(owner:string,destination:string,messageId:string
   const settled=await settle(usage);
   if(settled.error||settled.data!=="settled"){await markWaiting();return "credit_review";}
   let answer:{reply?:unknown;handoff?:unknown;knowledgeScope?:unknown;research?:unknown;catalogMode?:unknown;catalogProductIds?:unknown};
-  try{answer=JSON.parse((result as {choices:{message:{content:string}}[]}).choices[0].message.content);}
-  catch{await markWaiting();return "invalid_reply";}
-  const showCatalog=catalogSource&&(answer.catalogMode!=="none"||explicitlyAllProducts(inbound.body)||selectCatalogProducts(catalogSource.catalog,inbound.body).length>0||/ขอดู|มีรูป|ดูรูป|แค[็ตต]+ต?าล็อก|catalog/i.test(inbound.body));
+  try{answer=JSON.parse((result as {choices:{message:{content:string}}[]}).choices[0].message.content);if(!answer||typeof answer!=="object"||Array.isArray(answer)||typeof answer.reply!=="string"||typeof answer.handoff!=="boolean")throw new Error("invalid reply");}
+  catch{answer={reply:"",handoff:true,knowledgeScope:"shop",catalogMode:"none",research:null};}
+  const showCatalog=answer.handoff!==true&&catalogSource&&(answer.catalogMode!=="none"||explicitlyAllProducts(inbound.body)||selectCatalogProducts(catalogSource.catalog,inbound.body).length>0||/ขอดู|มีรูป|ดูรูป|แค[็ตต]+ต?าล็อก|catalog/i.test(inbound.body));
   const flex=showCatalog&&catalogSource?buildCatalogFlex(catalogSource.catalog,catalogSource.legacyReady,inbound.body,{mode:answer.catalogMode,productIds:answer.catalogProductIds}):null;
   let reply=typeof answer.reply==="string"?labelGeneralReply(answer.reply,answer.knowledgeScope).slice(0,1800):"";
   if(answer.knowledgeScope==="general"||answer.knowledgeScope==="mixed")reply=reply.replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/gi,"$1").replace(/https?:\/\/\S+/gi,"").trim();
-  const needsHuman=handoff||answer.handoff===true||/\d[\d,.]*\s*(?:บาท|฿|THB|USD|ดอลลาร์)|[฿$]\s*\d/i.test(reply);
+  let needsHuman=handoff||answer.handoff===true||/\d[\d,.]*\s*(?:บาท|฿|THB|USD|ดอลลาร์)|[฿$]\s*\d/i.test(reply);
   let researchReview=false;
   if(!needsHuman&&!flex&&(answer.knowledgeScope==="general"||answer.knowledgeScope==="mixed")&&answer.research!==null&&answer.research!==undefined){
     const query=makePublicResearchQuery(answer.research);
@@ -136,8 +138,8 @@ export async function runTestAi(owner:string,destination:string,messageId:string
   }
   if(needsHuman)reply="รับทราบค่ะ เดี๋ยวให้แอดมินตรวจสอบรายละเอียดและตอบกลับให้นะคะ";
   else if(flex)reply=catalogFlexIntro(flex);
+  if(!reply){needsHuman=true;reply="ขอให้แอดมินตรวจสอบรายละเอียดและตอบกลับให้นะคะ";}
   const messages:LineOutboundMessage[]= [{type:"text",text:reply},...(!needsHuman&&flex?[flex]:[])];
-  if(!reply){await markWaiting();return "empty_reply";}
   const [current,latest]=await Promise.all([controlQuery(),db.from("line_test_inbox").select("line_message_id,message_type").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).order("occurred_at",{ascending:false}).limit(1).maybeSingle()]);
   if(current.error||latest.error||latest.data?.line_message_id!==messageId||latest.data?.message_type!=="text"||(!manual&&(!current.data?.enabled||current.data.waiting||Date.parse(current.data.human_until??"")>Date.now()||current.data.updated_at!==control?.updated_at)))return "superseded";
   // Store before LINE, never retry with a new UUID and never send if a row already exists.
@@ -146,5 +148,6 @@ export async function runTestAi(owner:string,destination:string,messageId:string
   const delivery=manual?await sendTestPushMessages(requestId,userId,messages,token):await sendTestReplyMessages(replyToken!,messages,token);
   const update=await db.from("line_test_outbox").update({status:delivery.status,line_request_id:delivery.lineRequestId,line_message_id:delivery.lineMessageId,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("request_id",requestId);
   if(needsHuman||researchReview||delivery.status!=="accepted"||update.error)await markWaiting();
+  if(needsHuman)await recordOwnerNotice(owner,requestId,"มีลูกค้าต้องการให้แอดมินช่วยตรวจสอบรายละเอียดหรือตอบราคา กรุณาเปิด Chat เพื่อดูบริบทจริงค่ะ"+(delivery.status!=="accepted"||update.error?" (ยังยืนยันการส่งข้อความตอบลูกค้าไม่ได้)":"") ,"/admin/customer-chat-preview",true);
   return update.error?"delivery_unknown":delivery.status;
 }

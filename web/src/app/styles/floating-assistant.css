@@ -83,3 +83,34 @@
     height: 56px;
   }
 }
+.owner-preview-shell .owner-floating-assistant:not(.is-minimized){height:min(560px,calc(100dvh - 16px));width:min(390px,calc(100vw - 16px));display:flex;flex-direction:column}
+.owner-floating-assistant .admin-assistant-body{display:flex;flex-direction:column;flex:1;overflow:hidden;padding:10px;gap:8px}
+.owner-assistant-chat{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
+.owner-assistant-thread{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:3px}
+.owner-assistant-bubble{max-width:95%;border-radius:12px;background:#e9f2e9;padding:10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.owner-assistant-bubble.user{align-self:flex-end;background:#d7efdd}
+.owner-assistant-bubble p{margin:4px 0;font-size:14px;line-height:1.5}
+.owner-assistant-bubble small,.owner-assistant-compose small{font-size:11px;color:#627269}
+.owner-assistant-file{display:block}.owner-assistant-compose{display:flex;flex-direction:column;gap:6px;flex:none}
+.owner-assistant-compose textarea{resize:vertical;max-height:100px;min-height:50px;border:1px solid #afc9b5;border-radius:8px;padding:8px;font:inherit;width:100%;box-sizing:border-box;background:white;color:#183d2a}
+.owner-assistant-compose-actions{display:flex;gap:6px;align-items:center}
+.owner-assistant-compose-actions button,.owner-assistant-proposal button,.owner-assistant-thread button{border:1px solid #b7cdbf;border-radius:8px;padding:6px 9px;background:#f9fcf9;color:#234d35;font:inherit;cursor:pointer}
+.owner-assistant-compose-actions button[type=submit]{margin-left:auto;background:#276943;color:white}
+.owner-assistant-compose-actions button:disabled,.owner-assistant-proposal button:disabled{opacity:.5;cursor:not-allowed}
+.owner-assistant-proposal{background:#fff;border:1px solid #b7cdbf;border-radius:8px;padding:8px;margin-top:6px}
+.owner-assistant-proposal div{display:grid;gap:3px;margin:8px 0;font-size:12px}
+.owner-assistant-proposal del{color:#8c5555}.owner-assistant-proposal span{color:#245a3d}
+.owner-assistant-proposal small{display:block;margin-top:4px}
+.owner-assistant-files{display:flex;flex-wrap:wrap;gap:4px}.owner-assistant-files span{display:flex;align-items:center;gap:5px;font-size:12px;background:#e9f1eb;border-radius:5px;padding:3px 6px;max-width:100%;overflow-wrap:anywhere}.owner-assistant-files button{border:0;background:none;cursor:pointer}
+.owner-assistant-error{font-size:12px;color:#a12c20;margin:2px}
+.owner-assistant-mobile-link{font-size:12px;color:#276943;text-decoration:underline;flex:none}
+.owner-mobile-assistant{height:100dvh;max-width:760px;margin:auto;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);background:#f2f7f3;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;color:#183d2a}
+.owner-mobile-head{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #cddfd1}
+.owner-mobile-head .synapse-logo{max-width:112px}.owner-mobile-head>span{font-weight:700}.owner-mobile-head>a{margin-left:auto;font-size:13px;color:#276943}
+.owner-mobile-controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.owner-mobile-controls button{font:inherit;font-size:12px;border:1px solid #adc9b5;color:#276943;background:white;border-radius:8px;padding:8px}
+.owner-mobile-controls small{width:100%;color:#52735c}
+.owner-mobile-assistant .owner-assistant-thread{background:white;border:1px solid #d8e7dc;border-radius:12px;padding:12px}
+.owner-mobile-assistant .owner-assistant-compose{padding:4px 0 10px}
+.owner-mobile-assistant .owner-assistant-bubble.notice{background:#fff4d9;border:1px solid #ebd8a3}
+.owner-assistant-bubble.notice a{font-weight:600;color:#276943}

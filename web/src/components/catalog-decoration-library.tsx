@@ -1,6 +1,8 @@
 "use client";
 import { useConfirmAction } from "@/components/confirm-action";
 import { useState } from "react";
+import {useOwnerAssistantBridge} from "@/lib/owner-assistant-bridge";
+import {makeAssistantFields} from "@/lib/owner-assistant-context";
 import type { Catalog, Product } from "@/lib/business-catalog";
 import {
   type Decoration,
@@ -48,6 +50,7 @@ export default function CatalogDecorationLibrary({
   const [search, setSearch] = useState(""),
     [draft, setDraft] = useState<Decoration | null>(null),
     [error, setError] = useState("");
+  useOwnerAssistantBridge(draft?{kind:"decoration",target:draft.id,title:"งานตกแต่ง · "+(draft.name||"งานใหม่"),fields:makeAssistantFields("decoration",draft),notes:JSON.stringify(draft.rules).slice(0,3500),priority:3}:null,patch=>{setDraft(d=>d?{...d,...patch}:d);setError("");onStatus("AI เติมร่างแล้ว กรุณาตรวจและบันทึกข้อมูล");});
   const decorations = catalog.decorations ?? [];
   const filtered = decorations.filter((d) =>
     [d.name, d.code, d.description, ...d.rules.map(decorationRuleLabel)]

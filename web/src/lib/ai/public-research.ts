@@ -52,7 +52,7 @@ export async function runPublicKnowledgeResearch(args:{db:SupabaseClient;owner:s
  try{
   const response=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({
     model,messages:[{role:"system",content:researchSystem},{role:"user",content:query}],
-    tools:[publicSearchTool],max_tool_calls:1,max_tokens:320,plugins:[{id:"web",enabled:false}],provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:1,completion:2}}
+    tools:[publicSearchTool],max_tool_calls:1,max_tokens:768,plugins:[{id:"web",enabled:false}],provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:1,completion:2}}
   }),signal:AbortSignal.timeout(9000)});
   if(!response.ok){await settle(null);return {status:"review"};}
   result=await response.json();

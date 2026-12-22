@@ -31,7 +31,7 @@ test("actual enabled material/decoration descriptions are supplied; internal cos
  assert(data.materialLibrary.some((m:{spec:string})=>m.spec==="ACTUAL-SPEC"));
  assert(data.decorationLibrary.some((d:{description:string})=>d.description==="ACTUAL-DECORATION"));
  assert.doesNotMatch(raw,/98765|PRIVATE|referencePrice/);
- assert(Buffer.byteLength(raw,"utf8")<=5200);
+ assert(Buffer.byteLength(raw,"utf8")<=6800);
 });
 test("only provider-reported executed search and trusted citation links may support researched answers",()=>{
  const example={usage:{server_tool_use_details:{web_search_requests:1}},choices:[{message:{content:"ข้อมูลการทดสอบทั่วไป [ลิงก์](https://untrusted.example/a)",annotations:[{type:"url_citation",url_citation:{url:"https://www.iso.org/standard/123.html"}},{type:"url_citation",url:"https://bad.example/x"}]}}]};

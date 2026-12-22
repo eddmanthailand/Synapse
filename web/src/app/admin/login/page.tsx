@@ -3,7 +3,7 @@ import SynapseLogo from "@/components/synapse-logo";
 import { headers } from "next/headers";
 import { getPublicAppOrigin } from "@/lib/public-app-origin";
 
-type PageProps = { searchParams: Promise<{ error?: string }> };
+type PageProps = { searchParams: Promise<{ error?: string; next?:string }> };
 
 const errorMessages: Record<string, string> = {
   "admin-only": "บัญชีนี้ไม่มีสิทธิ์เข้าใช้งาน Super Admin",
@@ -14,7 +14,7 @@ const errorMessages: Record<string, string> = {
 };
 
 export default async function AdminLogin({ searchParams }: PageProps) {
-  const { error } = await searchParams;
+  const { error,next } = await searchParams;
   const redirectOrigin = getPublicAppOrigin(await headers());
   const ready = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -42,7 +42,7 @@ export default async function AdminLogin({ searchParams }: PageProps) {
           ) : null}
           <GoogleSignInButton
             enabled={ready}
-            callbackPath="/auth/callback?as=admin"
+            callbackPath={next==="assistant"?"/auth/callback?as=admin&next=assistant":"/auth/callback?as=admin"}
             redirectOrigin={redirectOrigin}
           />
         </div>

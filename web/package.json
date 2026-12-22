@@ -11,10 +11,13 @@
     "deploy:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0",
     "@opennextjs/cloudflare": "^1.21.2",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.1",
+    "fflate": "^0.8.4",
     "next": "16.5.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

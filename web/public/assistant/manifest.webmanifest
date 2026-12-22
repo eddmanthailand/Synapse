@@ -1,0 +1,16 @@
+{
+ "id": "/admin/owner-assistant-mobile",
+ "name": "Synapse · AI ผู้ช่วย",
+ "short_name": "AI ผู้ช่วย",
+ "description": "ผู้ช่วยส่วนตัวสำหรับบริหารร้าน",
+ "start_url": "/admin/owner-assistant-mobile",
+ "scope": "/admin/owner-assistant-mobile",
+ "display": "standalone",
+ "background_color": "#f2f7f3",
+ "theme_color": "#0d6b56",
+ "lang": "th",
+ "icons": [
+  {"src":"/assistant/icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/assistant/icon-512.png","sizes":"512x512","type":"image/png"}
+ ]
+}

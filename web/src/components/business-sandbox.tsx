@@ -7,12 +7,17 @@ import BusinessBrandFields from "@/components/business-brand-fields";
 import BusinessLogoField from "@/components/business-logo-field";
 import { parseLogoAsset, type PreparedLogo } from "@/lib/business-logo";
 import { parseAnnualHolidays } from "@/lib/business-holidays";
+import BusinessAvailabilityCard from "@/components/business-availability-card";
 import BusinessHoursFields from "@/components/business-hours-fields";
 import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import BusinessContactFields from "@/components/business-contact-fields";
 import { contactFields, contactLink } from "@/lib/business-contact";
 import BusinessPinPicker from "@/components/business-pin-picker";
 import { businessPinHref, parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
+
+import {useOwnerAssistantBridge} from "@/lib/owner-assistant-bridge";
+import {makeAssistantFields,profileLabels} from "@/lib/owner-assistant-context";
+import {brandFieldKeys} from "@/lib/business-brand";
 
 const sections = [
   { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งผลิต"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "รายละเอียดเวลาเพิ่มเติม (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
@@ -38,6 +43,9 @@ export default function BusinessSandbox() {
   const [logoBusy, setLogoBusy] = useState(false);
   const [selected, setSelected] = useState(0);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
+  const section=sections[selected]??sections[0];
+  const sectionKeys=[...section.fields.map(f=>f[0]),...(selected===0?contactFields.map(f=>f.key):[]),...(selected===1?brandFieldKeys:[])];
+  useOwnerAssistantBridge(ready&&!saving?{kind:"profile",target:"profile-"+selected,title:section.title,fields:makeAssistantFields("profile",values,sectionKeys),notes:JSON.stringify(Object.fromEntries(Object.keys(profileLabels).filter(k=>!sectionKeys.includes(k)&&values[k]).map(k=>[k,values[k].slice(0,250)]))).slice(0,3500)}:null,patch=>{setValues(v=>({...v,...patch}));setStatus("AI เติมร่างแล้ว กรุณาตรวจและกดบันทึกข้อมูล");});
   const pin = parseBusinessPin(values.location_latitude ?? "", values.location_longitude ?? "");
   function setPin(next: BusinessPin | null) {
     setValues(current => ({ ...current, location_latitude: next?.latitude ?? "", location_longitude: next?.longitude ?? "" }));
@@ -125,6 +133,7 @@ export default function BusinessSandbox() {
           const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{i===1 ? label+" (ข้อมูลเดิม)" : label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
           if (key === "location") return <div key={key} className="sandbox-field-wide contact-fields-stack business-legacy-location"><small>เก็บข้อมูลเดิมไว้เพื่ออ้างอิง กรุณาระบุที่อยู่จริงและพื้นที่บริการแยกในช่องใหม่</small>{input}</div>;
           if (key === "hours") return <div key={key} className="sandbox-field-wide contact-fields-stack">
+            <BusinessAvailabilityCard disabled={!ready||saving}/>
             <BusinessHoursFields value={values.hours_weekly ?? ""} holidays={values.holiday_calendar ?? ""} disabled={!ready || saving} onHolidaysChange={value => { setValues(current => ({ ...current, holiday_calendar: value })); setStatus("เลือกวันหยุดแล้ว กรุณากดบันทึกข้อมูล"); }} onChange={value => {
               setValues(current => ({ ...current, hours_weekly: value }));
               setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");

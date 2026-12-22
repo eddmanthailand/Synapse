@@ -8,6 +8,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
+import OwnerAssistantChat from "@/components/owner-assistant-chat";
+
 type FloatingPosition = { x: number; y: number };
 export default function FloatingOwnerAssistant({
   screen,
@@ -147,23 +149,8 @@ export default function FloatingOwnerAssistant({
               ? "แค็ตตาล็อกสินค้า"
               : "ข้อมูลธุรกิจ"}
         </div>
-        <div className="admin-assistant-intro">
-          <span className="admin-assistant-mark" aria-hidden="true">
-            S
-          </span>
-          <h3>ผู้ช่วยในการตั้งค่าร้าน</h3>
-          <p>
-            {screen === "catalog"
-              ? "ช่วยแนะนำการสร้างสินค้า ไซซ์ สเปกวัตถุดิบ งานตกแต่ง และตรวจเงื่อนไขราคา"
-              : screen === "showcase"
-                ? "ช่วยแนะนำข้อความแค็ตตาล็อก"
-                : "ช่วยตรวจข้อมูลธุรกิจตามแม่แบบ"}
-          </p>
-        </div>
-        <div className="admin-assistant-notice" role="status">
-          <strong>พื้นที่ทดสอบผู้ช่วย</strong>
-          <span>ยังไม่เชื่อมโมเดลจริงและไม่แก้ไขข้อมูลอัตโนมัติ</span>
-        </div>
+        <a className="owner-assistant-mobile-link" href="/admin/owner-assistant-mobile">เปิดผู้ช่วยเต็มจอ / ติดตั้งบนมือถือ ↗</a>
+        <OwnerAssistantChat screen={screen} />
       </div>
     </aside>
   );
