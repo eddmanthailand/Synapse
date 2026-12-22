@@ -34,7 +34,7 @@
 
 ## Coordination with other AI tools
 
-- Keep the Cloud repository checkout as the sole source of truth for project code and commits. If the user runs Codex Desktop, Hermes, Zcode, or another AI on a separate computer, that AI must not edit or commit this repository; use it only for settings and actions that the Cloud environment cannot perform.
+- Cloud and Codex Desktop may both edit and commit project code, one environment at a time. Before starting, fetch and reconcile the selected checkout with the shared Git branch; after finishing, push the reviewed in-scope work so the other environment can continue. Preserve unrelated changes and do not run concurrent writers.
 - When blocked by Cloud capabilities such as browser control, network policy, or access to a service dashboard, continue any independent Cloud work and prepare a copyable, tightly scoped prompt for the user's chosen AI. Include the exact goal, target account/project, permitted settings, steps to verify completion, and the non-secret result the user should bring back.
 - Keep delegated work within the specific settings task. Do not ask the other AI to change code, run database migrations, or alter unrelated configuration unless the user separately authorizes that work.
 - Secrets must be entered directly in the target provider's dashboard or approved vault. Never put secret values into the delegation prompt or ask the user to paste them back into chat. Ask for a masked status or redacted screenshot instead.
