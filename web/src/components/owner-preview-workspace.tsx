@@ -7,7 +7,7 @@ import ConfirmActionProvider from "@/components/confirm-action";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
-import CustomerChatWorkspace from "@/components/customer-chat/chat-workspace";
+import { LineTestInbox } from "@/components/customer-chat/line-test-inbox";
 import BusinessSandbox from "@/components/business-sandbox";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
@@ -232,7 +232,7 @@ export default function OwnerPreviewWorkspace({
               ) : screen === "showcase" ? (
                 <CustomerCatalogPreview />
               ) : (
-                <CustomerChatWorkspace />
+                <LineTestInbox />
               )}
             </main>
             {assistantOpen && (

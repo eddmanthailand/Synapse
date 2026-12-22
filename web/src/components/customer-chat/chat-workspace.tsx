@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { LineTestInbox } from "./line-test-inbox";
 import {
   demoCustomers,
   channelLabel,
@@ -141,7 +140,6 @@ function Profile({
   );
 }
 export default function CustomerChatWorkspace() {
-  const [liveTest, setLiveTest] = useState(false);
   const [customers, setCustomers] = useState(demoCustomers),
     [view, setView] = useState<View>("chat"),
     [filter, setFilter] = useState<Filter>("all"),
@@ -238,7 +236,6 @@ export default function CustomerChatWorkspace() {
     setSearch("");
     setMobilePane(next === "chat" ? "chat" : "list");
   }
-  if (liveTest) return <LineTestInbox onBack={() => setLiveTest(false)} />;
   return (
     <div className="customer-chat-workspace">
       <header className="chat-workspace-heading">
@@ -249,7 +246,6 @@ export default function CustomerChatWorkspace() {
         <span className="chat-demo-status">
           <i /> ยังไม่เชื่อม LINE OA หรือ AI จริง
         </span>
-        <button className="chat-text-button" onClick={() => setLiveTest(true)}>LINE OA ทดสอบจริง</button>
       </header>
       <div className="chat-workspace-tabs">
         <nav aria-label="เมนูลูกค้าและ Chat">

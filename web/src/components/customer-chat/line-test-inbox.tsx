@@ -24,13 +24,19 @@ const displayText = (m: LineMessage) => m.message_type === "unsent" ?
 const displayTime = (time: string) => new Date(time).toLocaleString("th-TH", {
   timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short",
 });
-export function LineTestInbox({ onBack }: { onBack(): void }) {
+export function LineTestInbox() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState("");
   const [sending, setSending] = useState(false);
+  const [view, setView] = useState<"chat" | "customers">("chat");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [profileOpen, setProfileOpen] = useState(true);
+  const [mobilePane, setMobilePane] = useState<"list" | "chat" | "profile">("list");
+  const [profiles, setProfiles] = useState<Record<string,string | null>>({});
   const [drafts, setDrafts] = useState<Record<string,Draft>>({});
   const sendingLock = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -57,7 +63,22 @@ export function LineTestInbox({ onBack }: { onBack(): void }) {
 
   const rows = inbox?.messages ?? [];
   const senders = [...new Set(rows.map(m => m.line_user_id))];
-  const active = senders.includes(selected) ? selected : senders[0];
+  const name = (id: string) => profiles[id] || "LINE · " + id.slice(-8);
+  const filtered = senders.filter(id => (filter === "all" || filter === "human") &&
+    [name(id), displayText(rows.find(m => m.line_user_id === id)!)].join(" ").toLowerCase().includes(query.toLowerCase()));
+  const active = filtered.includes(selected) ? selected : filtered[0];
+  const profileLoaded = active ? Object.prototype.hasOwnProperty.call(profiles, active) : false;
+  useEffect(() => {
+    if (!active || profileLoaded) return;
+    const controller = new AbortController();
+    fetch("/api/admin/line-test-inbox/profile?userId=" + encodeURIComponent(active), { cache: "no-store", signal:controller.signal })
+      .then(r => r.ok ? r.json() : null)
+      .then(result => { if (!controller.signal.aborted) setProfiles(prev => ({...prev,[active]:result?.profile?.displayName ?? null})); })
+      .catch(() => { if (!controller.signal.aborted) setProfiles(prev => ({...prev,[active]:null})); });
+    return () => controller.abort();
+  }, [active, profileLoaded]);
+  function select(id: string) { setSelected(id); setNotice(""); setProfileOpen(true); setMobilePane("chat"); }
+  function openView(next: "chat" | "customers") { setView(next); setQuery(""); setFilter("all"); setMobilePane("list"); }
   const thread = rows.filter(m => m.line_user_id === active).reverse();
   const draft = (active ? drafts[active] : undefined) ?? { text: "" };
   useEffect(() => {
@@ -95,73 +116,91 @@ export function LineTestInbox({ onBack }: { onBack(): void }) {
     }
   }
 
+  const customerProfile = active ? (
+    <aside className="chat-profile" aria-label="ข้อมูลลูกค้า">
+      <div className="chat-panel-heading"><h2>ข้อมูลลูกค้า</h2><span className="chat-channel line">LINE OA</span></div>
+      <div className="chat-profile-person"><span className="chat-avatar">{name(active).slice(0,1)}</span><div><strong>{name(active)}</strong><small>ข้อมูลจาก LINE</small></div></div>
+      <section className="chat-info-section"><small>บัญชีลูกค้า</small><p>LINE · {active.slice(-8)}</p>
+        {!profileLoaded && <p className="chat-muted">กำลังโหลดชื่อจาก LINE</p>}
+        {profileLoaded && !profiles[active] && <p className="chat-muted">LINE ไม่ส่งชื่อกลับมา</p>}
+      </section>
+      <section className="chat-info-section"><small>ช่องทางที่ติดต่อ</small><p>LINE OA · Synapse Test</p><span className="chat-care-badge human">แอดมินดูแล</span></section>
+      <section className="chat-info-section"><small>ข้อความล่าสุดที่โหลด</small><p>{thread.length ? displayTime(thread[thread.length-1].occurred_at) : "ยังไม่มี"}</p></section>
+      <section className="chat-info-section"><small>ข้อมูลติดต่อ / บริษัท</small><p className="chat-muted">ยังไม่มีข้อมูลที่บันทึก</p></section>
+      <section className="chat-info-section"><small>สรุปจาก AI</small><p className="chat-muted">ยังไม่เปิดการสรุปอัตโนมัติ</p></section>
+      <section className="chat-info-section"><small>รายการงานและใบเสนอราคา</small><p className="chat-muted">ยังไม่ได้เชื่อมระบบงาน</p></section>
+    </aside>
+  ) : <aside className="chat-profile"><h2>ข้อมูลลูกค้า</h2><p className="chat-muted">เลือกลูกค้าเพื่อดูข้อมูล</p></aside>;
+  const customerList = <div className="chat-inbox-items">{filtered.map(id => {
+    const last = rows.find(m => m.line_user_id === id)!;
+    return <button key={id} className="chat-inbox-item" aria-pressed={active === id} onClick={() => select(id)}>
+      <span className="chat-avatar">{name(id).slice(0,1)}</span>
+      <span className="chat-inbox-copy"><span className="chat-inbox-name">{name(id)}</span>
+      <span className="chat-inbox-last">{displayText(last)}</span>
+      <span className="chat-inbox-meta"><span className="chat-channel line">LINE OA</span><span className="chat-care-badge human">แอดมินดูแล</span></span></span>
+    </button>;
+  })}{!filtered.length && <p className="chat-empty">{senders.length ? "ไม่พบรายการ" : "ยังไม่มีข้อความจริง"}</p>}</div>;
+
   return (
-    <div className="customer-chat-workspace">
+    <div className="customer-chat-workspace live-customer-chat">
       <header className="chat-workspace-heading">
-        <div><h1>ลูกค้าและ Chat</h1><span className="chat-demo-label">LINE OA ทดสอบจริง</span></div>
-        <button className="chat-text-button" onClick={onBack}>กลับ Mockup</button>
+        <div><h1>ลูกค้าและ Chat</h1><span className="chat-demo-label">Synapse Test · @381nncre</span></div>
+        <button className="chat-text-button" disabled={loading} onClick={() => void refresh()}>{loading ? "กำลังโหลด…" : "↻ รีเฟรช"}</button>
       </header>
       <div className="chat-workspace-tabs">
-        <span>Synapse Test · @381nncre</span>
-        <button className="pin-primary" disabled={loading} onClick={() => void refresh()}>
-          {loading ? "กำลังโหลด…" : "รีเฟรชข้อความ"}
-        </button>
+        <nav aria-label="เมนูลูกค้าและ Chat"><button aria-pressed={view==="chat"} onClick={()=>openView("chat")}>Chat</button><button aria-pressed={view==="customers"} onClick={()=>openView("customers")}>ลูกค้า</button></nav>
+        <div className="chat-totals"><span><strong>{senders.length}</strong> ลูกค้าในประวัติที่โหลด</span><span>{inbox?.configured ? "● LINE เชื่อมต่อแล้ว" : inbox ? "ยังไม่ได้เชื่อมต่อ" : "กำลังตรวจการเชื่อมต่อ"}</span></div>
       </div>
-      <p className="chat-notice" role="status">
-        {error || notice || (inbox?.configured ? "เชื่อมต่อ LINE OA แล้ว · แอดมินตอบได้" :
-          "ยังไม่ได้ตั้งค่าการเชื่อมต่อครบ")}
-      </p>
-      <div className="chat-layout profile-hidden line-test-layout" data-mobile-pane="chat">
-        <aside className="chat-inbox" aria-label="ลูกค้า LINE ทดสอบ">
-          <div className="chat-inbox-toolbar"><h2>กล่องข้อความ LINE</h2></div>
-          <div className="chat-inbox-items">{senders.map(id => (
-            <button key={id} className="chat-inbox-item" aria-pressed={active === id}
-              onClick={() => {setSelected(id);setNotice("");}}>
-              <span className="chat-avatar">L</span>
-              <span className="chat-inbox-copy"><span className="chat-inbox-name">LINE · {id.slice(-8)}</span>
-              <span className="chat-inbox-last">{displayText(rows.find(m => m.line_user_id===id)!)}</span>
-              <span className="chat-care-badge human">แอดมินดูแล</span></span>
-            </button>
-          ))}
-          {!senders.length && <p className="chat-empty">ยังไม่มีข้อความจริง</p>}</div>
+      {(error || notice) && <p className="chat-notice" role="status">{error || notice}</p>}
+      {view==="customers" ? <div className="chat-crm-layout">
+        <section className="chat-crm-list"><div className="chat-panel-heading"><h2>รายชื่อลูกค้า</h2><span>{filtered.length} ราย</span></div>
+          <input aria-label="ค้นหาลูกค้า" placeholder="ค้นหาลูกค้า…" value={query} onChange={e=>setQuery(e.target.value)}/>{customerList}
+          {active && <button className="chat-text-button" onClick={()=>{setView("chat");setMobilePane("chat")}}>เปิด Chat ↗</button>}
+        </section>{customerProfile}
+      </div> : <div className={"chat-layout live-chat-layout"+(!profileOpen?" profile-hidden":"")} data-mobile-pane={mobilePane}>
+        <aside className="chat-inbox" aria-label="กล่องข้อความ">
+          <div className="chat-inbox-toolbar"><div className="chat-panel-heading"><h2>กล่องข้อความ</h2><span className="chat-tag">{filtered.length} รายการ</span></div>
+            <input aria-label="ค้นหา Chat" placeholder="ค้นหาลูกค้า…" value={query} onChange={e=>setQuery(e.target.value)}/>
+            <div className="chat-filter-row"><button aria-pressed={true} disabled>LINE OA</button><button disabled title="ยังไม่ได้เชื่อมเว็บ AI Admin">Web Chat</button></div>
+            <label className="chat-care-filter"><span>สถานะผู้ดูแล</span><select aria-label="กรองสถานะผู้ดูแล" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">ทั้งหมด</option><option value="human">แอดมินดูแล</option><option value="ai">AI ดูแล</option><option value="waiting">รอแอดมิน</option></select></label>
+          </div>{customerList}
         </aside>
-        <section className="chat-thread" aria-label="ประวัติ LINE ทดสอบ">
-          <header className="chat-thread-heading"><strong>{active ? "LINE · " + active.slice(-8) : "ประวัติข้อความ"}</strong>
-            <div className="chat-thread-controls">
+        <section className="chat-thread" aria-label="ห้อง Chat">
+          <header className="chat-thread-heading">
+            <button className="chat-mobile-back chat-text-button" onClick={()=>setMobilePane("list")}>‹ กล่องข้อความ</button>
+            {active && <span className="chat-avatar">{name(active).slice(0,1)}</span>}
+            <div className="chat-thread-name"><strong>{active ? name(active) : "เลือกห้อง Chat"}</strong><small>LINE OA</small></div>
+            <button className="chat-profile-toggle" aria-pressed={profileOpen} onClick={()=>setProfileOpen(v=>!v)}>ข้อมูลลูกค้า</button>
+            <button className="chat-profile-toggle-mobile chat-text-button" onClick={()=>{setProfileOpen(true);setMobilePane("profile")}}>ข้อมูลลูกค้า</button>
+          </header>
+          <div className="chat-thread-top"><span className="chat-channel line">LINE OA</span><div className="chat-thread-controls">
               <span className="chat-care-badge human">แอดมินดูแล</span>
               <button type="button" className="chat-ai-switch" role="switch" aria-checked={false}
                 aria-label="AI Admin LINE OA" title="รอระบบ AI Credit ก่อนเปิดตอบจริง" disabled>
                 <span>AI Admin</span><i aria-hidden="true"/><span>ปิด</span>
               </button>
-            </div>
-          </header>
+            </div></div>
           <div ref={scrollRef} className="chat-message-area">
             {thread.map(m => <div key={m.line_message_id} className={"chat-message "+(m.from==="owner"?"outgoing":"incoming")}>
-              <div className="chat-message-author">{m.from==="owner"?"Owner":"ลูกค้า"} <span className="chat-channel line">LINE OA</span></div>
+              <div className="chat-message-author">{m.from==="owner"?"Owner":active?name(active):"ลูกค้า"}</div>
               <p>{displayText(m)}</p><small>{displayTime(m.occurred_at)} {m.status && " · " + deliveryLabel[m.status]}</small>
               {m.request_id && m.body && (m.status==="pending"||m.status==="unknown") &&
                 <button className="chat-text-button" disabled={sending || !inbox?.configured}
                   onClick={()=>void send(m.line_user_id,m.body!,m.request_id!,false)}>ตรวจและส่งซ้ำรหัสเดิม</button>}
             </div>)}
-            {!thread.length && <p className="chat-empty">ข้อความเข้า LINE จะปรากฏที่นี่เมื่อเชื่อม Webhook สำเร็จ</p>}
+            {!thread.length && <p className="chat-empty">ยังไม่มีข้อความในห้องนี้</p>}
           </div>
           <form className="chat-composer" onSubmit={e=>{e.preventDefault(); if(active)void send(active,draft.text,draft.requestId??crypto.randomUUID(),true)}}>
-            <div className="chat-compose-top">
-              <span>ตอบผ่าน LINE OA</span>
-              <button className="chat-text-button" type="button" disabled>✦ AI ช่วยร่าง · รอ AI Credit</button>
-            </div>
-            <textarea aria-label="พิมพ์ข้อความจริง" placeholder="พิมพ์ข้อความถึงลูกค้าทดสอบ"
+            <div className="chat-compose-top"><span>ตอบผ่าน LINE OA</span><button className="chat-text-button" type="button" disabled>✦ AI ช่วยร่าง</button></div>
+            <div className="chat-compose-box"><textarea aria-label="พิมพ์ข้อความจริง" placeholder="พิมพ์ข้อความถึงลูกค้า…"
               value={draft.text} maxLength={5000} disabled={!active||sending||!!draft.requestId||!inbox?.configured}
               onChange={e=>{if(active)setDrafts(prev=>({...prev,[active]:{text:e.target.value}}))}}/>
-            <div className="chat-compose-actions">
-              <small>Push Message · ใช้โควตา LINE 1 ข้อความเมื่อส่งสำเร็จ · ไม่หัก AI Credit</small>
-              <button type="submit" className="pin-primary" disabled={!active||sending||!inbox?.configured||!draft.text.trim()}>
-                {sending?"กำลังส่ง…":draft.requestId?"ส่งซ้ำรหัสเดิม":"ส่งข้อความ ↗"}
-              </button>
-            </div>
+              <button type="submit" className="pin-primary" disabled={!active||sending||!inbox?.configured||!draft.text.trim()}>{sending?"กำลังส่ง…":draft.requestId?"ส่งซ้ำรหัสเดิม":"ส่งข้อความ ↗"}</button></div>
+            <small>ใช้โควตา LINE 1 ข้อความเมื่อส่งสำเร็จ · ไม่หัก AI Credit</small>
           </form>
         </section>
-      </div>
+        {profileOpen && <div className="chat-profile-wrap"><button className="chat-mobile-back chat-text-button" onClick={()=>setMobilePane("chat")}>‹ กลับ Chat</button>{customerProfile}</div>}
+      </div>}
     </div>
   );
 }
