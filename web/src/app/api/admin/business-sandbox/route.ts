@@ -2,6 +2,7 @@ import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 import { isLogoMime, logoBucket, logoError, logoSizeFor, webpDimensions, matchesLogoMagic, maxLogoBytes, parseLogoAsset, validLogoDimensions, type LogoAsset } from "@/lib/business-logo";
 import { parseAnnualHolidays } from "@/lib/business-holidays";
 import { hoursError, parseBusinessHours } from "@/lib/business-hours";
+import { readSandboxTemplate } from "@/lib/business-template-sandbox";
 import { brandFieldKeys } from "@/lib/business-brand";
 import { contactFields, contactLink } from "@/lib/business-contact";
 import { businessPinError, parseBusinessPin } from "@/lib/business-pin";
@@ -17,10 +18,12 @@ async function context() {
   return { client, id: data.user.id };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const ctx = await context();
   if (!ctx) return Response.json({ error: "ไม่มีสิทธิ์ใช้งาน" }, { status: 403 });
-  const { data, error } = await ctx.client.from("business_form_sandbox").select("data, updated_at").eq("owner_id", ctx.id).maybeSingle();
+  const template=readSandboxTemplate(request.url);
+  if (!template) return Response.json({error:"ไม่พบแม่แบบธุรกิจ"},{status:400});
+  const { data, error } = await ctx.client.from("business_form_template_sandbox").select("data, updated_at").eq("owner_id", ctx.id).eq("template_id",template).maybeSingle();
   if (error) return Response.json({ error: "โหลดข้อมูลทดสอบไม่สำเร็จ" }, { status: 500 });
   return Response.json({ data: data?.data ?? {}, updatedAt: data?.updated_at ?? null });
 }
@@ -28,6 +31,8 @@ export async function GET() {
 export async function PUT(request: Request) {
   const ctx = await context();
   if (!ctx) return Response.json({ error: "ไม่มีสิทธิ์ใช้งาน" }, { status: 403 });
+  const template=readSandboxTemplate(request.url);
+  if (!template) return Response.json({error:"ไม่พบแม่แบบธุรกิจ"},{status:400});
   let input: unknown;
   let upload: FormData | null = null;
   try {
@@ -58,7 +63,7 @@ export async function PUT(request: Request) {
     values.location_latitude = pin.latitude;
     values.location_longitude = pin.longitude;
   }
-  const {data: previous, error: logoLookupError} = await ctx.client.from("business_form_sandbox").select("data").eq("owner_id",ctx.id).maybeSingle();
+  const {data: previous, error: logoLookupError} = await ctx.client.from("business_form_template_sandbox").select("data").eq("owner_id",ctx.id).eq("template_id",template).maybeSingle();
   if (logoLookupError) return Response.json({error:"ตรวจข้อมูลเดิมไม่สำเร็จ"},{status:500});
   const existingLogo=parseLogoAsset(previous?.data?.logo_asset);
   let savedLogo=source.remove_logo===true ? null : existingLogo;
@@ -92,7 +97,7 @@ export async function PUT(request: Request) {
     savedLogo=asset;
   }
   values.logo_asset=savedLogo?JSON.stringify(savedLogo):"";
-  const { error } = await ctx.client.from("business_form_sandbox").upsert({ owner_id: ctx.id, data: values, updated_at: new Date().toISOString() });
+  const { error } = await ctx.client.from("business_form_template_sandbox").upsert({ owner_id: ctx.id, template_id: template, data: {...(previous?.data??{}), ...values}, updated_at: new Date().toISOString() }, { onConflict:"owner_id,template_id" });
   if (error) {
     if (uploadedPaths.length) await ctx.client.storage.from(logoBucket).remove(uploadedPaths);
     return Response.json({ error: "บันทึกข้อมูลทดสอบไม่สำเร็จ" }, { status: 500 });

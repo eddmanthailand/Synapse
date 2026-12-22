@@ -1,3 +1,4 @@
+import { manufacturingTemplateId, type SandboxTemplateId } from "@/lib/business-template-sandbox";
 export const logoBucket = "business-sandbox-logos";
 export const maxLogoBytes = 5 * 1024 * 1024;
 export const logoSizes = { small: 160, display: 960 } as const;
@@ -22,8 +23,8 @@ export function logoSizeFor(width: number, height: number, max: number) {
   const scale = Math.min(1, max / Math.max(width, height));
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
-export function logoVariantUrl(asset: LogoAsset, variant: keyof typeof logoSizes) {
-  return `/api/admin/business-logo?id=${encodeURIComponent(asset.id)}&variant=${variant}`;
+export function logoVariantUrl(asset: LogoAsset, variant: keyof typeof logoSizes, template: SandboxTemplateId = manufacturingTemplateId) {
+  return `/api/admin/business-logo?id=${encodeURIComponent(asset.id)}&variant=${variant}&template=${encodeURIComponent(template)}`;
 }
 export function matchesLogoMagic(bytes: Uint8Array, mime: LogoMime): boolean {
   const text = (start: number, end: number) => String.fromCharCode(...bytes.slice(start,end));

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sandboxApiUrl } from "@/lib/business-template-sandbox";
 import BusinessBrandFields from "@/components/business-brand-fields";
 import BusinessLogoField from "@/components/business-logo-field";
 import { parseLogoAsset, type PreparedLogo } from "@/lib/business-logo";
@@ -53,7 +54,7 @@ export default function BusinessSandbox() {
   }, []);
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/business-sandbox", { cache: "no-store" }).then(async (res) => {
+    fetch(sandboxApiUrl(), { cache: "no-store" }).then(async (res) => {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
       if (active) { setValues(body.data); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
@@ -79,8 +80,8 @@ export default function BusinessSandbox() {
         body.set("display",logoDraft.display,"display.webp");
         body.set("width",String(logoDraft.width));
         body.set("height",String(logoDraft.height));
-        res=await fetch("/api/admin/business-sandbox",{method:"PUT",body});
-      } else res=await fetch("/api/admin/business-sandbox",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+        res=await fetch(sandboxApiUrl(),{method:"PUT",body});
+      } else res=await fetch(sandboxApiUrl(),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const result=await res.json();
       if (!res.ok) throw new Error(result.error || "บันทึกไม่สำเร็จ");
       setValues(current=>({...current,logo_asset:result.logoAsset??""}));
