@@ -1,7 +1,8 @@
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
+import { businessPinError, parseBusinessPin } from "@/lib/business-pin";
 
 export const dynamic = "force-dynamic";
-const keys = ["name", "type", "contact", "hours", "location", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy"] as const;
+const keys = ["name", "type", "contact", "hours", "location", "location_latitude", "location_longitude", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy"] as const;
 
 async function context() {
   if (!hasSupabaseConfig() || !process.env.SUPER_ADMIN_EMAIL) return null;
@@ -31,6 +32,12 @@ export async function PUT(request: Request) {
     const value = source[key] ?? "";
     if (typeof value !== "string" || value.length > 10000) return Response.json({ error: "ข้อมูลยาวเกินกำหนดหรือไม่ถูกต้อง" }, { status: 400 });
     values[key] = value.trim();
+  }
+  if (values.location_latitude || values.location_longitude) {
+    const pin = parseBusinessPin(values.location_latitude, values.location_longitude);
+    if (!pin) return Response.json({ error: businessPinError }, { status: 400 });
+    values.location_latitude = pin.latitude;
+    values.location_longitude = pin.longitude;
   }
   const { error } = await ctx.client.from("business_form_sandbox").upsert({ owner_id: ctx.id, data: values, updated_at: new Date().toISOString() });
   if (error) return Response.json({ error: "บันทึกข้อมูลทดสอบไม่สำเร็จ" }, { status: 500 });

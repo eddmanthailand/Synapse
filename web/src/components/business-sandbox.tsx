@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BusinessPinPicker from "@/components/business-pin-picker";
+import { businessPinHref, parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
 
 const sections = [
   { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อธุรกิจ"], ["type", "ประเภทธุรกิจ"], ["contact", "ช่องทางติดต่อ"], ["hours", "เวลาให้บริการ"], ["location", "ที่ตั้งหรือพื้นที่ให้บริการ"]] },
@@ -19,6 +21,13 @@ export default function BusinessSandbox() {
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(0);
+  const [pinPickerOpen, setPinPickerOpen] = useState(false);
+  const pin = parseBusinessPin(values.location_latitude ?? "", values.location_longitude ?? "");
+  function setPin(next: BusinessPin | null) {
+    setValues(current => ({ ...current, location_latitude: next?.latitude ?? "", location_longitude: next?.longitude ?? "" }));
+    setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
+    setPinPickerOpen(false);
+  }
   useEffect(() => {
     const syncSection = () => {
       const match = /^#section-(\d+)$/.exec(window.location.hash);
@@ -56,11 +65,25 @@ export default function BusinessSandbox() {
         <div className="profile-fields sandbox-fields">{section.fields.length ? section.fields.map(([key, label]) => {
           const shortField = ["name", "type", "hours"].includes(key);
           const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", type: "เช่น รับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", location: "เช่น กรุงเทพมหานคร และพื้นที่ใกล้เคียง" };
-          const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues({ ...values, [key]: event.target.value }); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
+          const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
           return <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
-        }) : <p>จัดการสินค้า ราคา และเงื่อนไขในเมนูสินค้าและบริการ</p>}</div>
+        }) : <p>จัดการสินค้า ราคา และเงื่อนไขในเมนูสินค้าและบริการ</p>}
+        {i === 0 && <div className="business-pin-card sandbox-field-wide">
+          <span className="pin-card-icon" aria-hidden="true">⌖</span>
+          <div className="business-pin-info">
+            <strong>ตำแหน่งบนแผนที่ <span className="pin-optional">ไม่บังคับ</span></strong>
+            <p>{pin ? `พิกัด ${pin.latitude}, ${pin.longitude}` : "เพิ่มหมุดสถานที่จริง เพื่อให้ลูกค้าเปิดลิงก์นำทางได้"}</p>
+            {pin ? <a href={businessPinHref(pin)} target="_blank" rel="noopener noreferrer">ตรวจสอบบน Google Maps ↗</a> : <small>หากไม่มีหน้าร้าน สามารถเว้นว่างไว้ได้</small>}
+          </div>
+          <div className="business-pin-actions">
+            <button type="button" className="pin-secondary" disabled={!ready || saving} onClick={() => setPinPickerOpen(true)}>{pin ? "แก้ไขตำแหน่ง" : "ค้นหาหรือปักหมุด"}</button>
+            {pin && <button type="button" className="pin-clear" disabled={!ready || saving} onClick={() => setPin(null)}>ไม่ระบุตำแหน่ง</button>}
+          </div>
+        </div>}
+        </div>
       </section>)}
       <div className="profile-actions"><p role="status">{status}</p><button disabled={!ready || saving} type="submit">บันทึกข้อมูล</button></div>
     </form>
+    {pinPickerOpen && <BusinessPinPicker pin={pin} onConfirm={setPin} onClose={() => setPinPickerOpen(false)} />}
   </div>;
 }
