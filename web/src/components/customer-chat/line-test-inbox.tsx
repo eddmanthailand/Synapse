@@ -73,10 +73,10 @@ export function LineTestInbox() {
     [name(id), displayText(rows.find(m => m.line_user_id === id)!)].join(" ").toLowerCase().includes(query.toLowerCase()));
   const active = filtered.includes(selected) ? selected : filtered[0];
   const activeControl=active?controlFor(active):undefined;
-  async function toggleAi(){
+  async function toggleAi(enabled = !activeControl?.enabled){
     if(!active||changingControl)return;
     setChangingControl(true);setNotice("");
-    try{const response=await fetch("/api/admin/line-test-inbox/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:active,enabled:!activeControl?.enabled})});const result=await response.json();if(!response.ok)throw Error(result.error??"บันทึกไม่สำเร็จ");await refresh(true);}
+    try{const response=await fetch("/api/admin/line-test-inbox/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:active,enabled})});const result=await response.json();if(!response.ok)throw Error(result.error??"บันทึกไม่สำเร็จ");await refresh(true);}
     catch(error){setNotice(error instanceof Error?error.message:"บันทึกไม่สำเร็จ");}
     finally{setChangingControl(false);}
   }
@@ -192,6 +192,7 @@ export function LineTestInbox() {
                 aria-label="AI Admin LINE OA" title="เปิดหรือปิดการตอบอัตโนมัติในห้องนี้" disabled={!active||changingControl||!inbox?.configured} onClick={()=>void toggleAi()}>
                 <span>AI Admin</span><i aria-hidden="true"/><span>{activeControl?.enabled?"เปิด":"ปิด"}</span>
               </button>
+              {active && activeControl?.enabled && careFor(active)!=="ai" && <button type="button" className="chat-text-button" disabled={changingControl} onClick={()=>void toggleAi(true)}>ให้ AI รับช่วงต่อ</button>}
             </div></div>
           <div ref={scrollRef} className="chat-message-area">
             {thread.map(m => <div key={m.line_message_id} className={"chat-message "+(m.from==="owner"||m.from==="ai"?"outgoing":"incoming")}>
