@@ -458,6 +458,108 @@ a {
   background: #f5f7f5;
 }
 
+.connections-page {
+  width: min(100%, 860px);
+}
+
+.connections-page h1 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -0.04em;
+}
+
+.connections-intro {
+  margin: 10px 0 28px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.connection-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  background: var(--paper);
+  box-shadow: 0 8px 30px rgba(22, 43, 39, 0.04);
+}
+
+.connection-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.connection-provider {
+  margin: 0 0 5px;
+  color: #8b9891;
+  font: 700 9px Arial, sans-serif;
+  letter-spacing: 0.14em;
+}
+
+.connection-card h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #f1e3c5;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #fffaf0;
+  color: #8a6722;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.connection-status.is-connected {
+  border-color: #cce8d8;
+  background: #eff9f3;
+  color: #26734b;
+}
+
+.connection-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.connection-description {
+  margin: 18px 0;
+  color: #64736b;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.connection-setup-note,
+.connection-safe-note {
+  display: grid;
+  gap: 5px;
+  border-radius: 10px;
+  padding: 13px 15px;
+  background: #f5f8f6;
+  color: #65736c;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.connection-setup-note strong {
+  color: #344b40;
+  font-size: 13px;
+}
+
+.connection-setup-note code {
+  border-radius: 4px;
+  padding: 1px 4px;
+  background: #e8efeb;
+  color: #254b39;
+  font-size: 11px;
+}
+
 .workspace-sidebar {
   position: sticky;
   top: 0;

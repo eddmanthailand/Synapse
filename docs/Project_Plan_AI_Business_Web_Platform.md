@@ -411,7 +411,7 @@ flowchart TD
 - ตั้งค่า Google OAuth และ Supabase runtime ใน Cloudflare Workers แล้ว; ผู้ใช้ยืนยันว่าทดสอบ Google sign-in ของ Owner และเข้า Workspace บน Worker ได้
 - OAuth callback บน Cloudflare Worker ต้องเลือก public origin ที่ผ่าน allowlist แทน origin ภายในของ adapter; callback ทั้ง Owner และ Super Admin ต้องกลับไปยัง Worker เดิม และต้องมี redirect URL ของแต่ละ callback ใน Supabase Auth allow list โดยคง Site URL เดิม
 - Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังเป็นหน้าต้นแบบและปุ่มบันทึกยังปิด เพราะยังไม่มีการเชื่อมฐานข้อมูลธุรกิจให้บันทึกจริง
-- Super Admin มีแผง AI ผู้ช่วยระดับแพลตฟอร์มใน layout แล้ว: เปิด/ปิดได้จากทุกหน้า, ขยายเต็มจอได้, จอใหญ่แบ่งพื้นที่กับหน้าปัจจุบันและมือถือเปิดทับเต็มจอ; ตอนนี้ยังเป็นเปลือก UI และยังไม่ส่งคำถามไป AI หรืออ่าน/แก้ข้อมูลจริง
+- Super Admin มีเมนูการเชื่อมต่อและสถานะตรวจพบ `OPENROUTER_API_KEY` ฝั่ง Worker แล้ว; ต้องตั้งค่า key เป็น Cloudflare Worker Secret ก่อน ส่วนแผง AI ผู้ช่วยระดับแพลตฟอร์มยังไม่ส่งคำถามไป OpenRouter หรืออ่าน/แก้ข้อมูลจริง
 - เมนูอื่นใน Workspace ส่วนใหญ่ยังเป็นตัวอย่างและยังไม่เปิดใช้งาน; ยังไม่มี flow สมัครธุรกิจแบบ self-service และให้คงการสมัครทั่วไปปิดไว้จนกว่า first-owner flow และ tenant/RLS พร้อมทดสอบ end-to-end
 - ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไปเมนูอื่น
 
