@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect,useRef,useState } from "react";
+import { useEffect,useRef,useState,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import ConfirmActionProvider from "@/components/confirm-action";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
@@ -27,10 +27,51 @@ function MenuIcon({ path }: { path: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 
+type FloatingPosition={x:number;y:number};
+function FloatingOwnerAssistant({screen,onClose}:{screen:"profile"|"catalog"|"showcase";onClose:()=>void}){
+  const panel=useRef<HTMLElement>(null);
+  const drag=useRef<{pointer:number;dx:number;dy:number}|null>(null);
+  const [position,setPosition]=useState<FloatingPosition|null>(null),[minimized,setMinimized]=useState(false);
+  function clamp(x:number,y:number){
+    const bounds=panel.current?.getBoundingClientRect();
+    return {x:Math.max(8,Math.min(x,window.innerWidth-(bounds?.width??340)-8)),y:Math.max(8,Math.min(y,window.innerHeight-(bounds?.height??420)-8))};
+  }
+  useEffect(()=>{
+    const repair=()=>{const bounds=panel.current?.getBoundingClientRect();if(bounds)setPosition(old=>old?clamp(old.x,old.y):null)};
+    const observer=new ResizeObserver(repair);if(panel.current)observer.observe(panel.current);
+    window.addEventListener("resize",repair);return()=>{observer.disconnect();window.removeEventListener("resize",repair)};
+  },[]);
+  function startDrag(event:ReactPointerEvent<HTMLButtonElement>){
+    if(event.button!==0)return;
+    const bounds=panel.current?.getBoundingClientRect();if(!bounds)return;
+    drag.current={pointer:event.pointerId,dx:event.clientX-bounds.left,dy:event.clientY-bounds.top};
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setPosition(clamp(bounds.left,bounds.top));
+  }
+  function moveDrag(event:ReactPointerEvent<HTMLButtonElement>){
+    if(drag.current?.pointer===event.pointerId)setPosition(clamp(event.clientX-drag.current.dx,event.clientY-drag.current.dy));
+  }
+  function stopDrag(){drag.current=null}
+  function moveKeys(event:ReactKeyboardEvent<HTMLButtonElement>){
+    const step=event.shiftKey?60:20;
+    const delta:Record<string,[number,number]>={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+    if(!delta[event.key])return;
+    event.preventDefault();const bounds=panel.current?.getBoundingClientRect();if(bounds)setPosition(clamp(bounds.left+delta[event.key][0],bounds.top+delta[event.key][1]));
+  }
+  return <aside ref={panel} className={"admin-assistant-panel owner-floating-assistant"+(minimized?" is-minimized":"")} aria-label="AI ผู้ช่วย Owner" style={position?{left:position.x,top:position.y,right:"auto",bottom:"auto"}:undefined}>
+    <header className="admin-assistant-header">
+      <button type="button" className="owner-assistant-drag" aria-label="ลากย้าย AI ผู้ช่วย (ใช้ปุ่มลูกศรได้)" title="ลากเพื่อย้ายตำแหน่ง" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag} onKeyDown={moveKeys}><span aria-hidden="true" className="owner-assistant-grip">⠿</span><span>✦ AI ผู้ช่วย</span></button>
+      <div className="admin-assistant-controls"><button type="button" aria-label={minimized?"ขยาย AI ผู้ช่วย":"ย่อ AI ผู้ช่วย"} aria-expanded={!minimized} className="assistant-icon-button" onClick={()=>setMinimized(v=>!v)}>{minimized?"▢":"−"}</button><button type="button" aria-label="ปิด AI ผู้ช่วย" className="assistant-icon-button" onClick={onClose}>×</button></div>
+    </header>
+    <div className="admin-assistant-body" hidden={minimized}><div className="admin-assistant-scope">ขอบเขต: {screen==="catalog"?"สินค้าและวัตถุดิบ":screen==="showcase"?"แค็ตตาล็อกสินค้า":"ข้อมูลธุรกิจ"}</div><div className="admin-assistant-intro"><span className="admin-assistant-mark" aria-hidden="true">S</span><h3>ผู้ช่วยในการตั้งค่าร้าน</h3><p>{screen==="catalog"?"ช่วยแนะนำการสร้างสินค้า ไซซ์ สเปกวัตถุดิบ งานตกแต่ง และตรวจเงื่อนไขราคา":screen==="showcase"?"ช่วยแนะนำข้อความแค็ตตาล็อก":"ช่วยตรวจข้อมูลธุรกิจตามแม่แบบ"}</p></div><div className="admin-assistant-notice" role="status"><strong>พื้นที่ทดสอบผู้ช่วย</strong><span>ยังไม่เชื่อมโมเดลจริงและไม่แก้ไขข้อมูลอัตโนมัติ</span></div></div>
+  </aside>
+}
+
 export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profile"|"catalog"|"showcase"}) {
   const [manualCollapsed,setCollapsed]=useState(false);
-  const [assistantOpen,setAssistantOpen]=useState(false),[colorOpen,setColorOpen]=useState(false),[expanded,setExpanded]=useState(false);
-  const collapsed=manualCollapsed||assistantOpen||colorOpen;
+  const [assistantOpen,setAssistantOpen]=useState(false),[colorOpen,setColorOpen]=useState(false);
+  const [productEditing,setProductEditing]=useState(false),[productOverride,setProductOverride]=useState<boolean|null>(null);
+  const collapsed=colorOpen||(productEditing?(productOverride??true):manualCollapsed);
   const shellRef=useRef<HTMLDivElement>(null),topbarRef=useRef<HTMLElement>(null);
   useEffect(()=>{
     const shell=shellRef.current,bar=topbarRef.current;
@@ -39,15 +80,18 @@ export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profi
     sync();const resize=new ResizeObserver(sync);resize.observe(bar);return()=>resize.disconnect();
   },[]);
   useEffect(()=>{
-    const listener=(event:Event)=>{const open=(event as CustomEvent<boolean>).detail;setColorOpen(open);if(open){setAssistantOpen(false);setExpanded(false)}};
-    window.addEventListener("owner-color-helper",listener);return()=>window.removeEventListener("owner-color-helper",listener);
+    const listener=(event:Event)=>{const open=(event as CustomEvent<boolean>).detail;setColorOpen(open);if(open){setAssistantOpen(false)}};
+    const productListener=(event:Event)=>{setProductEditing((event as CustomEvent<boolean>).detail);setProductOverride(null)};
+    window.addEventListener("owner-color-helper",listener);window.addEventListener("owner-product-editing",productListener);
+    return()=>{window.removeEventListener("owner-color-helper",listener);window.removeEventListener("owner-product-editing",productListener)};
+
   },[]);
-  function toggleAssistant(){if(colorOpen){window.dispatchEvent(new Event("owner-color-helper-close"));return;}setAssistantOpen(open=>!open);setExpanded(false);}
+  function toggleAssistant(){if(colorOpen){window.dispatchEvent(new Event("owner-color-helper-close"));return;}setAssistantOpen(open=>!open);}
 
   return (
     <ConfirmActionProvider><div ref={shellRef} className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}`}>
       <aside id="owner-preview-sidebar" className="workspace-sidebar owner-preview-sidebar">
-        <WorkspaceSidebarToggle collapsed={collapsed} disabled={assistantOpen||colorOpen} controls="owner-preview-sidebar" onToggle={()=>setCollapsed(v=>!v)}/>
+        <WorkspaceSidebarToggle collapsed={collapsed} disabled={colorOpen} controls="owner-preview-sidebar" onToggle={()=>productEditing?setProductOverride(!collapsed):setCollapsed(v=>!v)}/>
         <div className="workspace-brand">{collapsed ? <SynapseMark className="owner-preview-compact-logo"/> : <SynapseLogo />}</div>
         {!collapsed && <p className="workspace-label">พื้นที่ทดสอบ OWNER</p>}
         <nav className="workspace-nav" aria-label="เมนู Owner">
@@ -64,13 +108,13 @@ export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profi
           })}
         </nav>
       </aside>
-      <div className={"workspace-main admin-workspace-main"+(assistantOpen?" is-assistant-open":"")}>
+      <div className="workspace-main admin-workspace-main">
         <header ref={topbarRef} className="workspace-topbar owner-preview-topbar">
           <div className="owner-preview-topbar-start"><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span></div>
           <div className="admin-topbar-actions"><button type="button" className={"assistant-launcher"+(assistantOpen||colorOpen?" is-active":"")} aria-expanded={assistantOpen||colorOpen} onClick={toggleAssistant}><span aria-hidden="true">✦</span> AI ผู้ช่วย</button><Link href="/admin/business-forms">กลับ Super Admin</Link></div>
         </header>
         <div className="admin-workspace-row"><main className="workspace-content admin-workspace-content">{screen==="profile"?<BusinessSandbox />:screen==="catalog"?<BusinessCatalogWorkspace/>:<CustomerCatalogPreview/>}</main>
-        {assistantOpen&&<aside className={"admin-assistant-panel"+(expanded?" is-expanded":"")} aria-label="AI ผู้ช่วย Owner"><header className="admin-assistant-header"><div><p className="admin-assistant-eyebrow">ผู้ช่วยของ Owner</p><h2>✦ AI ผู้ช่วย</h2></div><div className="admin-assistant-controls"><button type="button" aria-label={expanded?"ยุบแผง AI ผู้ช่วย":"ขยาย AI ผู้ช่วยเต็มหน้าจอ"} className="assistant-icon-button" onClick={()=>setExpanded(v=>!v)}>{expanded?"↙":"⛶"}</button><button type="button" aria-label="ปิด AI ผู้ช่วย" className="assistant-icon-button" onClick={()=>{setAssistantOpen(false);setExpanded(false)}}>×</button></div></header><div className="admin-assistant-body"><div className="admin-assistant-scope">ขอบเขต: {screen==="catalog"?"สินค้าและวัตถุดิบ":"ข้อมูลธุรกิจ"}</div><div className="admin-assistant-intro"><span className="admin-assistant-mark" aria-hidden="true">S</span><h3>ผู้ช่วยในการตั้งค่าร้าน</h3><p>{screen==="catalog"?"ช่วยแนะนำการสร้างสินค้า ไซซ์ สเปกวัตถุดิบ งานตกแต่ง และตรวจเงื่อนไขราคา":"ช่วยตรวจข้อมูลธุรกิจตามแม่แบบ"}</p></div><div className="admin-assistant-notice" role="status"><strong>พื้นที่ทดสอบผู้ช่วย</strong><span>ยังไม่เชื่อมโมเดลจริงและไม่แก้ไขข้อมูลอัตโนมัติ</span></div></div></aside>}</div>
+        {assistantOpen&&<FloatingOwnerAssistant screen={screen} onClose={()=>setAssistantOpen(false)}/>}</div>
       </div>
     </div></ConfirmActionProvider>
   );
