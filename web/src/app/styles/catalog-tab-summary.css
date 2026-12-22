@@ -1,0 +1,61 @@
+/* Tabs and catalog totals share one compact horizontal toolbar. */
+.catalog-tab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 12px;
+  flex-wrap: wrap;
+}
+.catalog-tab-bar .catalog-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.catalog-tab-bar .catalog-summary {
+  margin: 0 0 0 auto;
+  padding: 5px 8px;
+  gap: 5px 12px;
+  border: 0;
+  border-radius: 7px;
+  white-space: nowrap;
+  background: #e9f0e8;
+}
+.catalog-tab-bar .catalog-summary span {
+  font-size: 11px;
+}
+.catalog-tab-bar .catalog-summary strong {
+  font-size: 14px;
+}
+.catalog-save-status {
+  margin: 0 0 0 auto;
+  font-size: 11px;
+  color: #557160;
+  line-height: 1.4;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 230px;
+}
+@container (max-width:690px) {
+  .catalog-sticky-heading {
+    flex-wrap: wrap !important;
+  }
+  .catalog-save-status {
+    order: 2;
+    max-width: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+  .catalog-tab-bar {
+    gap: 6px;
+  }
+  .catalog-tab-bar .catalog-summary {
+    margin-left: auto;
+    white-space: normal;
+  }
+}

@@ -1,0 +1,103 @@
+/* Owner preview: a compact icon rail frees working width without changing the active form. */
+.owner-preview-shell {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+.owner-preview-shell.is-sidebar-collapsed {
+  grid-template-columns: 68px minmax(0, 1fr);
+}
+.owner-preview-sidebar .workspace-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.owner-preview-sidebar .workspace-nav-link svg,
+.owner-sidebar-toggle svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.owner-preview-topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.owner-sidebar-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--green-dark);
+  cursor: pointer;
+}
+.owner-sidebar-toggle:hover {
+  background: var(--mint);
+}
+.owner-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.owner-preview-topbar > a {
+  color: var(--green-dark);
+  text-decoration: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.owner-preview-shell.is-sidebar-collapsed .owner-preview-sidebar {
+  padding: 16px 10px;
+}
+.owner-preview-shell.is-sidebar-collapsed .workspace-brand {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 24px;
+}
+.owner-preview-compact-logo {
+  width: 34px;
+  height: 34px;
+  color: var(--green-dark);
+}
+.owner-preview-shell.is-sidebar-collapsed .workspace-nav-link {
+  justify-content: center;
+  min-height: 42px;
+  padding: 0;
+}
+.owner-preview-shell.is-sidebar-collapsed .owner-preview-menu-label {
+  display: none;
+}
+@media (max-width: 700px) {
+  .owner-preview-shell,
+  .owner-preview-shell.is-sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-preview-sidebar {
+    min-width: 0;
+  }
+  .owner-preview-shell.is-sidebar-collapsed .owner-preview-sidebar {
+    padding: 8px 12px;
+  }
+  .owner-preview-shell.is-sidebar-collapsed .workspace-brand {
+    display: none;
+  }
+  .owner-preview-sidebar .workspace-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .owner-preview-shell.is-sidebar-collapsed .workspace-nav-link {
+    width: 34px;
+    min-height: 34px;
+  }
+  .owner-preview-shell .profile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-preview-shell .sandbox-section,
+  .owner-preview-shell .sandbox-fields > * {
+    min-width: 0;
+  }
+  .owner-preview-shell .hours-range {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,104 @@
+/* Product editor uses more width, with a pane switch when the AI panel narrows the work area. */
+.catalog-workspace {
+  container-type: inline-size;
+}
+.catalog-editor-panes {
+  display: none;
+}
+.catalog-product-editor .catalog-split {
+  grid-template-columns: minmax(0, 1.25fr) minmax(290px, 1fr);
+}
+.catalog-library .catalog-library-variant {
+  display: block;
+  padding: 10px 0;
+}
+.catalog-library .catalog-library-variant-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+.catalog-library .catalog-library-variant-head .catalog-thumb,
+.catalog-library .catalog-library-variant-head .catalog-thumb img {
+  width: 40px;
+  height: 40px;
+}
+.catalog-library .catalog-library-variant-head button {
+  white-space: nowrap;
+  padding: 7px 8px;
+  font-size: 11px;
+}
+.catalog-library .catalog-library-variant-spec {
+  margin: 6px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #435a4c;
+  overflow-wrap: anywhere;
+}
+.catalog-library .catalog-library-variant .catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0;
+}
+.catalog-library .catalog-library-variant .catalog-chips span {
+  font-size: 12px;
+  padding: 3px 6px;
+}
+@container (max-width:790px) {
+  .catalog-editor-panes {
+    display: flex;
+    gap: 6px;
+    position: sticky;
+    top: calc(
+      var(--owner-topbar-height, 70px) + var(--catalog-header-height, 56px)
+    );
+    z-index: 22;
+    background: #f3f6f2;
+    padding: 8px 0;
+    border-bottom: 1px solid #dfe7df;
+  }
+  .catalog-editor-panes button {
+    flex: 1;
+    padding: 10px 8px;
+    border: 1px solid #d8e6d9;
+    border-radius: 8px;
+    background: #fff;
+    color: #33583b;
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .catalog-editor-panes button[aria-pressed="true"] {
+    background: #dfeee0;
+    border-color: #8db697;
+  }
+  .catalog-product-editor .catalog-split {
+    display: block;
+  }
+  .catalog-product-editor .catalog-split[data-pane="form"] .catalog-library,
+  .catalog-product-editor .catalog-split[data-pane="library"] .catalog-main {
+    display: none;
+  }
+  .catalog-product-editor .catalog-split .catalog-library {
+    position: static;
+    max-height: none;
+  }
+  .catalog-product-editor .catalog-library .catalog-library-variant-head {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+}
+
+.catalog-product-editor .catalog-image-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 420px;
+}
+.catalog-product-editor .catalog-image-card img {
+  height: 98px;
+}
+
+@container (max-width:480px) {
+  .catalog-product-editor .catalog-image-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,59 @@
+/* Sidebar collapse control sits on the edge it changes. */
+.owner-preview-sidebar,
+.admin-preview-sidebar {
+  z-index: 26;
+}
+.workspace-sidebar-edge-toggle {
+  position: absolute;
+  top: 24px;
+  right: -15px;
+  z-index: 28;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #c7dcd0;
+  background: #fff;
+  color: #426b51;
+  box-shadow: 0 2px 7px #274d3d18;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.workspace-sidebar-edge-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+.workspace-sidebar-edge-toggle:hover:not(:disabled) {
+  background: #e1f0e3;
+  color: #285846;
+  border-color: #83ae8c;
+}
+.workspace-sidebar-edge-toggle:focus-visible {
+  outline: 2px solid #43745a;
+  outline-offset: 3px;
+}
+.workspace-sidebar-edge-toggle:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.is-sidebar-collapsed .workspace-sidebar-edge-toggle {
+  background: #eff6ef;
+}
+@media (max-width: 700px) {
+  .owner-preview-sidebar,
+  .admin-preview-sidebar {
+    position: relative;
+    z-index: 26;
+    padding-right: 44px !important;
+  }
+  .workspace-sidebar-edge-toggle {
+    top: 10px;
+    right: 9px;
+    width: 34px;
+    height: 34px;
+  }
+}

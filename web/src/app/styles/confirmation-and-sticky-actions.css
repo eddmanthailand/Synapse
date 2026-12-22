@@ -1,0 +1,84 @@
+.workspace-confirm-dialog {
+  width: min(92vw, 420px);
+  border: 1px solid #d8e4d9;
+  border-radius: 16px;
+  padding: 24px;
+  background: #fff;
+  color: #243b31;
+  box-shadow: 0 20px 55px #173b3240;
+  max-height: 90dvh;
+}
+.workspace-confirm-dialog::backdrop {
+  background: #18372b64;
+}
+.workspace-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #fae8e6;
+  color: #b7443c;
+  font-size: 22px;
+  font-weight: 700;
+}
+.workspace-confirm-dialog h2 {
+  font-size: 18px;
+  margin: 12px 0 8px;
+}
+.workspace-confirm-dialog p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 20px;
+}
+.workspace-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.workspace-confirm-danger {
+  border: 1px solid #b7443c;
+  border-radius: 9px;
+  background: #b7443c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.workspace-confirm-danger:hover {
+  background: #9d352f;
+}
+.workspace-confirm-actions button:focus-visible {
+  outline: 2px solid #43745a;
+  outline-offset: 3px;
+}
+
+.admin-preview-shell .admin-workspace-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: #fff;
+}
+.owner-preview-shell .business-sandbox .profile-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 21;
+  background: #fff;
+  box-shadow: 0 -3px 12px #34463a12;
+}
+.catalog-library-tabs button {
+  color: #53655b;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+.catalog-library-tabs button[aria-pressed="true"] {
+  color: var(--green-dark);
+  font-weight: 700;
+  background: var(--mint);
+}

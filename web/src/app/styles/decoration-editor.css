@@ -1,0 +1,88 @@
+.catalog-decoration-rule .decoration-price-basis {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.decoration-price-basis select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #cfddd2;
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.decoration-price-basis select:focus-visible {
+  outline: 2px solid #43745a;
+  outline-offset: 2px;
+}
+
+.catalog-decoration-library {
+  container-type: inline-size;
+}
+.decoration-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.decoration-editor-heading h3 {
+  margin: 0;
+}
+.decoration-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  align-items: end;
+  margin: 5px 0;
+}
+.catalog-decoration-rule .decoration-form-grid .catalog-field,
+.catalog-decoration-library .decoration-form-grid .catalog-field {
+  margin: 0;
+}
+.catalog-decoration-library .catalog-material-editor .profile-field {
+  margin: 6px 0;
+}
+.catalog-decoration-library .decoration-form-grid .profile-field {
+  margin: 0;
+}
+.catalog-decoration-library .decoration-pricing-grid {
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  align-items: end;
+}
+.catalog-decoration-rule .decoration-pricing-grid .decoration-price-basis {
+  margin: 0;
+}
+.catalog-decoration-library .catalog-material-editor .profile-field input,
+.catalog-decoration-library .catalog-material-editor .profile-field textarea {
+  font-size: 13px;
+  min-width: 0;
+}
+.catalog-decoration-library .catalog-material-editor .profile-field input {
+  min-height: 40px;
+}
+.catalog-decoration-rule .decoration-price-basis select {
+  min-height: 40px;
+}
+@container (max-width:500px) {
+  .decoration-form-grid,
+  .catalog-decoration-library .decoration-pricing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .decoration-form-grid:has(input[aria-label="กว้างสูงสุด (ซม.)"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-decoration-rule .decoration-price-basis {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
