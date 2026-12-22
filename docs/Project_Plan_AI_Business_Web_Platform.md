@@ -409,6 +409,7 @@ flowchart TD
 - สร้างโปรเจค Supabase `Synapse` ใน organization `Synapsecore` สำเร็จแล้ว: project ref `cjjudxeubfhfcslzavds`, region `ap-southeast-1` (Singapore), Postgres 17.12, สถานะ `ACTIVE_HEALTHY`; ขณะตรวจสอบยังไม่มีตารางใน schema `public`
 - `web/.env.example` ระบุ project URL แล้ว โดยเก็บ publishable key เป็น placeholder และไม่เก็บ key จริงหรือ secret ใน repository
 - ตั้งค่า Google OAuth และ Supabase runtime ใน Cloudflare Workers แล้ว; ผู้ใช้ยืนยันว่าทดสอบ Google sign-in ของ Owner และเข้า Workspace บน Worker ได้
+- OAuth callback บน Cloudflare Worker ต้องเลือก public origin ที่ผ่าน allowlist แทน origin ภายในของ adapter; callback ทั้ง Owner และ Super Admin ต้องกลับไปยัง Worker เดิม และต้องมี redirect URL ของแต่ละ callback ใน Supabase Auth allow list โดยคง Site URL เดิม
 - Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังเป็นหน้าต้นแบบและปุ่มบันทึกยังปิด เพราะยังไม่มีการเชื่อมฐานข้อมูลธุรกิจให้บันทึกจริง
 - Super Admin มีแผง AI ผู้ช่วยระดับแพลตฟอร์มใน layout แล้ว: เปิด/ปิดได้จากทุกหน้า, ขยายเต็มจอได้, จอใหญ่แบ่งพื้นที่กับหน้าปัจจุบันและมือถือเปิดทับเต็มจอ; ตอนนี้ยังเป็นเปลือก UI และยังไม่ส่งคำถามไป AI หรืออ่าน/แก้ข้อมูลจริง
 - เมนูอื่นใน Workspace ส่วนใหญ่ยังเป็นตัวอย่างและยังไม่เปิดใช้งาน; ยังไม่มี flow สมัครธุรกิจแบบ self-service และให้คงการสมัครทั่วไปปิดไว้จนกว่า first-owner flow และ tenant/RLS พร้อมทดสอบ end-to-end
