@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import AdminNavigation from "@/components/admin-navigation";
+import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
 export default function AdminAssistantWorkspace({
   children,
@@ -9,6 +12,8 @@ export default function AdminAssistantWorkspace({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [manualCollapsed,setManualCollapsed] = useState(false);
+  const collapsed=manualCollapsed||isOpen;
 
   function closeAssistant() {
     setIsOpen(false);
@@ -16,9 +21,17 @@ export default function AdminAssistantWorkspace({
   }
 
   return (
-    <div className={`admin-workspace-main${isOpen ? " is-assistant-open" : ""}`}>
+    <div className={`workspace-shell admin-preview-shell${collapsed?" is-sidebar-collapsed":""}`}>
+      <aside id="admin-preview-sidebar" className="workspace-sidebar admin-preview-sidebar">
+        <Link aria-label="Synapse Admin" className="workspace-brand" href="/admin">
+          {collapsed?<SynapseMark className="owner-preview-compact-logo"/>:<><SynapseLogo/><span className="workspace-brand-role">ADMIN</span></>}
+        </Link>
+        {!collapsed&&<p className="workspace-label">SUPER ADMIN</p>}
+        <AdminNavigation collapsed={collapsed}/>
+      </aside>
+      <div className={`admin-workspace-main${isOpen ? " is-assistant-open" : ""}`}>
       <header className="workspace-topbar admin-workspace-topbar">
-        <span className="workspace-topbar-title">ระบบจัดการ Synapse</span>
+        <button type="button" className="owner-sidebar-toggle" aria-label={collapsed?"ขยายไซด์บาร์":"ยุบไซด์บาร์"} title={collapsed?"ขยายไซด์บาร์":"ยุบไซด์บาร์"} aria-expanded={!collapsed} aria-controls="admin-preview-sidebar" disabled={isOpen} onClick={()=>setManualCollapsed(v=>!v)}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={collapsed?"M3 4h18v16H3z M9 4v16 M13 9l4 3-4 3":"M3 4h18v16H3z M9 4v16 M17 9l-4 3 4 3"}/></svg></button>
         <div className="admin-topbar-actions">
           <button
             aria-expanded={isOpen}
@@ -102,6 +115,7 @@ export default function AdminAssistantWorkspace({
           </aside>
         )}
       </div>
+    </div>
     </div>
   );
 }
