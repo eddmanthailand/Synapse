@@ -9,7 +9,7 @@ const navigation = [
   { label: "ภาพรวม", path: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
   { label: "AI Admin", path: "M12 3v3 M8 8h8a4 4 0 0 1 4 4v5H4v-5a4 4 0 0 1 4-4z M9 12h.01 M15 12h.01 M8 21v-4 M16 21v-4" },
   { label: "ข้อมูลธุรกิจ", path: "M4 21V5h16v16 M2 21h20 M8 9h2 M14 9h2 M8 13h2 M14 13h2 M10 21v-4h4v4" },
-  { label: "สินค้าและบริการ", path: "M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11 M7 5l10 4" },
+  { label: "สินค้าและวัสดุ", path: "M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11 M7 5l10 4" },
   { label: "หน้าร้านและลิงก์", path: "M4 10v11h16V10 M3 10l2-6h14l2 6z M9 21v-7h6v7" },
   { label: "ลูกค้าและบทสนทนา", path: "M4 5h16v13H9l-5 4z M8 10h8 M8 14h5" },
   { label: "รายการงานและใบเสนอราคา", path: "M6 3h8l4 4v14H6z M14 3v5h5 M9 12h6 M9 16h6" },

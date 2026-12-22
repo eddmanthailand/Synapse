@@ -124,7 +124,7 @@ export default function BusinessSandbox() {
             }} />
             {input}
           </div>;
-        }) : <p>จัดการสินค้า ราคา และเงื่อนไขในเมนูสินค้าและบริการ</p>}
+        }) : <p>จัดการตัวอย่างสินค้า วัสดุ อุปกรณ์ ราคา และเงื่อนไขในเมนูสินค้าและวัสดุ</p>}
         {i === 0 && <div className="business-pin-card sandbox-field-wide">
           <span className="pin-card-icon" aria-hidden="true">⌖</span>
           <div className="business-pin-info">
