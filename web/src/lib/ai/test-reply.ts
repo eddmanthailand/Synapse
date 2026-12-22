@@ -81,7 +81,7 @@ export async function runTestAi(owner:string,destination:string,messageId:string
     const response=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({
       model:settings.data.model_id,messages:[{role:"system",content:prompt},{role:"user",content:user}],max_tokens:maxTokens,
       response_format:{type:"json_object"},provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:capPrompt,completion:capCompletion}}
-    }),signal:AbortSignal.timeout(25000)});
+    }),signal:AbortSignal.timeout(15000)});
     if(!response.ok){await settle(null);await markWaiting();return "provider_error_"+response.status;}
     result=await response.json();
   }catch{await settle(null);await markWaiting();return "provider_unknown";}
