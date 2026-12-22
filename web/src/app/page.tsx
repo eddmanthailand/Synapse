@@ -1,4 +1,5 @@
 import GoogleSignInButton from "@/components/google-sign-in-button";
+import SynapseLogo from "@/components/synapse-logo";
 import { headers } from "next/headers";
 import { getPublicAppOrigin } from "@/lib/public-app-origin";
 
@@ -27,9 +28,7 @@ export default async function Home({ searchParams }: PageProps) {
   return (
     <main className="auth-shell">
       <section className="brand-panel" aria-labelledby="brand-title">
-        <div className="brand-mark" aria-hidden="true">
-          S
-        </div>
+        <SynapseLogo className="auth-brand" />
         <div className="brand-copy">
           <p className="eyebrow">SYNAPSE BUSINESS PLATFORM</p>
           <h1 id="brand-title">
@@ -54,10 +53,7 @@ export default async function Home({ searchParams }: PageProps) {
       <section className="login-panel" aria-labelledby="login-title">
         <div className="login-card">
           <div className="mobile-brand">
-            <span className="brand-mark small" aria-hidden="true">
-              S
-            </span>
-            <span>Synapse</span>
+            <SynapseLogo />
           </div>
           <p className="eyebrow dark-eyebrow">OWNER WORKSPACE</p>
           <h2 id="login-title">ยินดีต้อนรับ</h2>

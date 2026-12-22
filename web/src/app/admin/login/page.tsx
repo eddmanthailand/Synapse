@@ -1,4 +1,5 @@
 import GoogleSignInButton from "@/components/google-sign-in-button";
+import SynapseLogo from "@/components/synapse-logo";
 import { headers } from "next/headers";
 import { getPublicAppOrigin } from "@/lib/public-app-origin";
 
@@ -25,6 +26,7 @@ export default async function AdminLogin({ searchParams }: PageProps) {
     <main className="auth-shell">
       <section className="login-panel" aria-labelledby="admin-login-title">
         <div className="login-card">
+          <SynapseLogo className="auth-login-brand" />
           <p className="eyebrow dark-eyebrow">SYNAPSE ADMINISTRATION</p>
           <h1 id="admin-login-title">เข้าสู่ระบบ Super Admin</h1>
           <p className="login-description">สำหรับดูแลระบบและบริการของ Synapse</p>

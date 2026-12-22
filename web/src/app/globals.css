@@ -60,21 +60,49 @@ a {
   isolation: isolate;
 }
 
-.brand-mark {
+.synapse-logo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--green-dark);
+  line-height: 1;
+}
+
+.synapse-logo-symbol {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+}
+
+.synapse-logo-wordmark {
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.auth-brand {
   position: relative;
   z-index: 1;
-  display: grid;
+  gap: 11px;
+  color: #f5fbf8;
+  --synapse-accent: #a5d66b;
+}
+
+.auth-brand .synapse-logo-symbol {
   width: 46px;
   height: 46px;
-  place-items: center;
-  border: 1px solid rgba(242, 255, 249, 0.24);
-  border-radius: 15px;
-  background: rgba(238, 255, 248, 0.12);
-  color: #fff;
-  font-family: Georgia, serif;
-  font-size: 27px;
-  font-weight: 600;
-  line-height: 1;
+}
+
+.auth-brand .synapse-logo-wordmark {
+  font-size: 20px;
+  letter-spacing: 0.12em;
+}
+
+.auth-login-brand {
+  margin-bottom: 26px;
 }
 
 .brand-copy {
@@ -347,13 +375,13 @@ a {
   text-decoration: none;
 }
 
-.brand-mark.small {
+.owner-brand .synapse-logo-symbol {
   width: 36px;
   height: 36px;
-  border-color: #cde0d6;
-  border-radius: 11px;
-  background: var(--green);
-  font-size: 21px;
+}
+
+.owner-brand .synapse-logo-wordmark {
+  font-size: 14px;
 }
 
 .owner-session {
@@ -1088,10 +1116,24 @@ a {
   text-decoration: none;
 }
 
-.workspace-brand .brand-mark.small {
+.workspace-brand .synapse-logo-symbol {
   width: 34px;
   height: 34px;
-  font-size: 20px;
+}
+
+.workspace-brand .synapse-logo-wordmark {
+  font-size: 12px;
+}
+
+.workspace-brand-role {
+  align-self: center;
+  border-left: 1px solid #dce6df;
+  padding-left: 8px;
+  color: #829087;
+  font-family: Arial, sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
 }
 
 .workspace-label {

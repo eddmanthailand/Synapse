@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import SynapseLogo from "@/components/synapse-logo";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 
 const navigation = [
@@ -42,10 +43,7 @@ export default async function OwnerLayout({
     <div className="workspace-shell">
       <aside className="workspace-sidebar">
         <Link className="workspace-brand" href="/owner" aria-label="Synapse ภาพรวม">
-          <span className="brand-mark small" aria-hidden="true">
-            S
-          </span>
-          <span>Synapse</span>
+          <SynapseLogo />
         </Link>
 
         <p className="workspace-label">WORKSPACE</p>
