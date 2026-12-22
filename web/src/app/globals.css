@@ -1394,6 +1394,16 @@ a.workspace-nav-link:hover {
   cursor: default;
 }
 
+.owner-preview-sidebar .workspace-nav {
+  overflow-y: auto;
+}
+
+.owner-preview-sidebar .owner-preview-current {
+  background: #e5efdf;
+  color: #315e38;
+  font-weight: 700;
+}
+
 .nav-soon {
   color: #98a59d;
   font-size: 9px;

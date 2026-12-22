@@ -10,5 +10,24 @@ export default async function Page() {
   const client = await createClient();
   const { data, error } = await client.auth.getUser();
   if (error || !data.user || data.user.email?.trim().toLowerCase() !== process.env.SUPER_ADMIN_EMAIL.trim().toLowerCase()) redirect("/admin/login");
-  return <div className="workspace-shell"><aside className="workspace-sidebar"><Link className="workspace-brand" href="/admin/business-forms"><SynapseLogo /></Link><p className="workspace-label">พื้นที่ทดสอบ OWNER</p><nav className="workspace-nav" aria-label="เมนู Owner"><span className="workspace-nav-link is-unavailable">ภาพรวม</span><span className="workspace-nav-link">ข้อมูลธุรกิจ</span><span className="workspace-nav-link is-unavailable">สินค้าและบริการ</span><span className="workspace-nav-link is-unavailable">AI Admin</span><span className="workspace-nav-link is-unavailable">ลูกค้าและบทสนทนา</span><span className="workspace-nav-link is-unavailable">รายการงานและใบเสนอราคา</span><span className="workspace-nav-link is-unavailable">การเชื่อมต่อ</span></nav></aside><div className="workspace-main"><header className="workspace-topbar"><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span><Link href="/admin/business-forms">กลับ Super Admin</Link></header><main className="workspace-content"><BusinessSandbox /></main></div></div>;
+  const navigation = ["ภาพรวม", "AI Admin", "ข้อมูลธุรกิจ", "สินค้าและบริการ", "หน้าร้านและลิงก์", "ลูกค้าและบทสนทนา", "รายการงานและใบเสนอราคา", "ติดตามหลังการขาย", "การเชื่อมต่อ", "AI Credit", "แพ็กสมาชิกและการชำระเงิน", "พนักงานและสิทธิ์"];
+  return (
+    <div className="workspace-shell">
+      <aside className="workspace-sidebar owner-preview-sidebar">
+        <div className="workspace-brand"><SynapseLogo /></div>
+        <p className="workspace-label">พื้นที่ทดสอบ OWNER</p>
+        <nav className="workspace-nav" aria-label="เมนู Owner">
+          {navigation.map((label) => label === "ข้อมูลธุรกิจ" ? (
+            <Link aria-current="page" className="workspace-nav-link owner-preview-current" href="/admin/business-form-preview" key={label}>{label}</Link>
+          ) : (
+            <span aria-disabled="true" className="workspace-nav-link is-unavailable" key={label} title="เมนูนี้ยังไม่เปิดใช้งาน">{label}</span>
+          ))}
+        </nav>
+      </aside>
+      <div className="workspace-main">
+        <header className="workspace-topbar"><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span><Link href="/admin/business-forms">กลับ Super Admin</Link></header>
+        <main className="workspace-content"><BusinessSandbox /></main>
+      </div>
+    </div>
+  );
 }
