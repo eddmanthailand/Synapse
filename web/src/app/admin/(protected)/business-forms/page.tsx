@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const businessTypes = [
   { key: "make-to-order", label: "สั่งผลิตสินค้า", state: "เริ่มก่อน" },
   { key: "projects", label: "งานโครงการ", state: "ลำดับ 2" },
@@ -66,6 +68,7 @@ export default function AdminBusinessFormsPage() {
       <div className="business-template-note" role="status">
         แม่แบบสั่งผลิตเป็นแบบแรก ส่วนหมวดอื่นจะแสดงเมื่อเริ่มออกแบบตามลำดับงาน
       </div>
+      <p><Link className="back-link" href="/admin/business-form-preview">เปิดพื้นที่ทดสอบข้อมูลธุรกิจ →</Link></p>
 
       <div className="business-template-grid">
         <section className="business-template-card" aria-labelledby="business-profile-sections">

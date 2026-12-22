@@ -1,0 +1,38 @@
+import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+const keys = ["name", "type", "contact", "hours", "location", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy"] as const;
+
+async function context() {
+  if (!hasSupabaseConfig() || !process.env.SUPER_ADMIN_EMAIL) return null;
+  const client = await createClient();
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user || data.user.email?.trim().toLowerCase() !== process.env.SUPER_ADMIN_EMAIL.trim().toLowerCase()) return null;
+  return { client, id: data.user.id };
+}
+
+export async function GET() {
+  const ctx = await context();
+  if (!ctx) return Response.json({ error: "ไม่มีสิทธิ์ใช้งาน" }, { status: 403 });
+  const { data, error } = await ctx.client.from("business_form_sandbox").select("data, updated_at").eq("owner_id", ctx.id).maybeSingle();
+  if (error) return Response.json({ error: "โหลดข้อมูลทดสอบไม่สำเร็จ" }, { status: 500 });
+  return Response.json({ data: data?.data ?? {}, updatedAt: data?.updated_at ?? null });
+}
+
+export async function PUT(request: Request) {
+  const ctx = await context();
+  if (!ctx) return Response.json({ error: "ไม่มีสิทธิ์ใช้งาน" }, { status: 403 });
+  let input: unknown;
+  try { input = await request.json(); } catch { return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 }); }
+  if (!input || typeof input !== "object" || Array.isArray(input)) return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
+  const source = input as Record<string, unknown>;
+  const values: Record<string, string> = {};
+  for (const key of keys) {
+    const value = source[key] ?? "";
+    if (typeof value !== "string" || value.length > 10000) return Response.json({ error: "ข้อมูลยาวเกินกำหนดหรือไม่ถูกต้อง" }, { status: 400 });
+    values[key] = value.trim();
+  }
+  const { error } = await ctx.client.from("business_form_sandbox").upsert({ owner_id: ctx.id, data: values, updated_at: new Date().toISOString() });
+  if (error) return Response.json({ error: "บันทึกข้อมูลทดสอบไม่สำเร็จ" }, { status: 500 });
+  return Response.json({ ok: true });
+}
