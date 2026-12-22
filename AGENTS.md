@@ -14,6 +14,7 @@
 - Finish work sessions with no uncommitted changes. If interrupted mid-task, commit a checkpoint and record the next steps.
 - Track Supabase schema changes as repository migrations.
 - A commit is a development checkpoint; it does not mean the app is open to general owners. Keep general signup closed until the first-owner end-to-end flow is ready.
+- For authorized Cloudflare releases, a missing CLI API token is not by itself a stop condition. Check the available signed-in Cloudflare Dashboard and use computer control or the configured Git integration to deploy the exact reviewed commit, then verify the new build is Ready, active traffic is assigned, and the changed production route loads. Never ask for or expose API tokens in chat. Ask the owner for an action only after the available authorized deployment paths are exhausted or a real provider gate requires their input.
 
 ## First-owner production testing
 
