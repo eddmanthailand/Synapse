@@ -38,7 +38,7 @@ export function buildInquiry(product:CustomerProduct,selection:InquirySelection,
  const quantityValid=/^[1-9]\d{0,8}$/.test(distribution.quantity)&&(!distribution.active||distribution.complete);
  if((!allowIncomplete&&!quantityValid)||selection.notes.length>1500||selection.primaryNotes.length>1000||selection.accessoryNotes.length>500||selection.decorationNotes.length>500)return null;
  const chosenSizeIds=selection.sizeIds?.length?selection.sizeIds:selection.sizeId?[selection.sizeId]:[];
- const chosenSizes=chosenSizeIds.map(id=>id==="custom"?"ขนาดพิเศษตามหมายเหตุ":product.sizes.find(s=>s.id===id)?.label);
+ const chosenSizes=chosenSizeIds.map(id=>id==="custom"?(selection.notes.trim()?"ขนาดพิเศษตามหมายเหตุ":"ขนาดพิเศษ (ยังไม่ระบุขนาด)"):product.sizes.find(s=>s.id===id)?.label);
  if(chosenSizes.some(s=>s===undefined)||new Set(chosenSizeIds).size!==chosenSizeIds.length)return null;
  const material=product.materials.find(m=>m.id===selection.materialId&&m.role==="primary");
  const family=product.materials.find(m=>m.familyId===selection.materialFamilyId&&m.role==="primary");
@@ -89,6 +89,13 @@ export function buildInquiry(product:CustomerProduct,selection:InquirySelection,
   "ความต้องการเพิ่มเติม: "+(selection.notes.trim()||"ไม่มี"),
   "กรุณาตรวจสอบรายละเอียดและประเมินราคา"
  ].join("\n"),needsReview};
+}
+/** A request for assessment is not a confirmed quote. Keep real quantity validation,
+ * allow unknown custom details and flag them honestly for the store to follow up. */
+export function buildInquiryForSend(product:CustomerProduct,selection:InquirySelection){
+ const distribution=sizeQuantitySummary(selection);
+ if(!/^[1-9]\d{0,8}$/.test(distribution.quantity)||(distribution.active&&!distribution.complete))return null;
+ return buildInquiry(product,selection,true);
 }
 /** Official OA deep link only. Never guess a LINE ID from a shortened URL. */
 export function lineInquiryUrl(lineId:string,text=""):string|null{

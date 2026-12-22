@@ -1,11 +1,12 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { publicCatalogImageUrl } from "@/lib/catalog/public-url";
 import Link from "next/link";
 import {
   projectCustomerCatalog,
   emptyInquiry,
   buildInquiry,
+  buildInquiryForSend,
   sizeQuantitySummary,
   lineInquiryUrl,
   type CustomerCatalog,
@@ -235,20 +236,32 @@ function ProductDetail({
     );
     update({ sizeIds, sizeQuantities });
   }
-  const result = buildInquiry(product, selection);
+  const result = buildInquiryForSend(product, selection);
   const summary = buildInquiry(product, selection, true)?.text ?? "";
-  const ready = !!result;
-  const guidance = ready
-    ? result.needsReview
-      ? "ร้านจะตรวจรายละเอียดเพิ่มเติมก่อนเสนอราคา"
-      : "ร้านจะตรวจสอบและยืนยันราคาอีกครั้ง"
-    : "กรุณาระบุจำนวนและหมายเหตุเมื่อเลือกขนาดหรือวัสดุพิเศษ";
+  const summaryRef=useRef<HTMLTextAreaElement>(null);
+  const missingCustomSize=(selection.sizeIds?.includes("custom")||selection.sizeId==="custom")&&!selection.notes.trim();
+  const missingCustomMaterial=selection.materialId==="custom"&&!selection.notes.trim()&&!selection.primaryNotes.trim();
+  const guidance = result
+    ? missingCustomSize || missingCustomMaterial
+      ? "ส่งรายละเอียดเบื้องต้นได้เลย ร้านจะสอบถามขนาดหรือวัสดุพิเศษที่ยังไม่ระบุเพิ่มเติม"
+      : result.needsReview
+        ? "ร้านจะตรวจรายละเอียดเพิ่มเติมก่อนเสนอราคา"
+        : "ร้านจะตรวจสอบและยืนยันราคาอีกครั้ง"
+    : "กรุณากรอกจำนวนให้ครบทุกไซซ์ที่เลือกก่อนส่ง (ยังคัดลอกข้อความได้)";
   async function copy() {
+    if(!summary)return;
     try {
+      if(!navigator.clipboard?.writeText)throw Error("Clipboard unavailable");
       await navigator.clipboard.writeText(summary);
       setMessage("คัดลอกข้อความแล้ว");
+      return;
     } catch {
-      setMessage("เลือกและคัดลอกข้อความด้านล่างได้เลย");
+      const field=summaryRef.current;
+      if(field){
+        field.focus();field.select();field.setSelectionRange(0,field.value.length);
+        try{if(document.execCommand("copy")){setMessage("คัดลอกข้อความแล้ว");return;}}catch{}
+      }
+      setMessage("เลือกข้อความให้แล้ว แตะค้างและกดคัดลอกได้เลย");
     }
   }
   const url = result ? lineInquiryUrl(lineId, result.text) : null;
@@ -525,15 +538,11 @@ function ProductDetail({
             />
           </label>
           <p className="customer-note">{guidance}</p>
-          {message && (
-            <p role="status" className="customer-note">
-              {message}
-            </p>
-          )}
           <section className="customer-summary">
             <h3>ตรวจรายละเอียดก่อนส่ง</h3>
             <small>สรุปอัตโนมัติตามตัวเลือกที่คุณกรอก</small>
             <textarea
+              ref={summaryRef}
               readOnly
               rows={10}
               value={summary}
@@ -542,7 +551,7 @@ function ProductDetail({
             <div className="customer-send-actions">
               <button
                 className="customer-secondary"
-                disabled={!ready}
+                disabled={!summary.trim()}
                 onClick={() => void copy()}
               >
                 คัดลอกข้อความ
@@ -557,6 +566,7 @@ function ProductDetail({
                 </button>
               )}
             </div>
+            {message && <p role="status" className="customer-note">{message}</p>}
             <small>
               {preview
                 ? "พื้นที่ทดสอบ: ยังไม่เชื่อม LINE OA จริง"
