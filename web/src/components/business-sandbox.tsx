@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BusinessContactFields from "@/components/business-contact-fields";
+import { contactFields, contactLink } from "@/lib/business-contact";
 import BusinessPinPicker from "@/components/business-pin-picker";
 import { businessPinHref, parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
 
 const sections = [
-  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อธุรกิจ"], ["type", "ประเภทธุรกิจ"], ["contact", "ช่องทางติดต่อ"], ["hours", "เวลาให้บริการ"], ["location", "ที่ตั้งหรือพื้นที่ให้บริการ"]] },
+  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อธุรกิจ"], ["type", "ประเภทธุรกิจ"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "เวลาให้บริการ"], ["location", "ที่ตั้งหรือพื้นที่ให้บริการ"]] },
   { title: "แบรนด์และเรื่องราว", fields: [["story", "เรื่องราว วิสัยทัศน์ และพันธกิจ"], ["brand", "จุดเด่นและกลุ่มลูกค้า"]] },
   { title: "รายการธุรกิจ", fields: [] },
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
@@ -48,7 +50,10 @@ export default function BusinessSandbox() {
     return () => { active = false; };
   }, []);
   async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setStatus("กำลังบันทึก…");
+    event.preventDefault();
+    const invalid = contactFields.find(field => values[field.key]?.trim() && !contactLink(field.key, values[field.key]));
+    if (invalid) { setSelected(0); window.location.hash = "section-0"; setStatus(`กรุณาตรวจสอบ ${invalid.label}`); return; }
+    setSaving(true); setStatus("กำลังบันทึก…");
     try {
       const res = await fetch("/api/admin/business-sandbox", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
       if (!res.ok) throw new Error();
@@ -66,7 +71,15 @@ export default function BusinessSandbox() {
           const shortField = ["name", "type", "hours"].includes(key);
           const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", type: "เช่น รับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", location: "เช่น กรุงเทพมหานคร และพื้นที่ใกล้เคียง" };
           const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
-          return <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
+          const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
+          if (key !== "contact") return input;
+          return <div key={key} className="sandbox-field-wide contact-fields-stack">
+            <BusinessContactFields values={values} disabled={!ready || saving} onChange={(field, value) => {
+              setValues(current => ({ ...current, [field]: value }));
+              setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
+            }} />
+            {input}
+          </div>;
         }) : <p>จัดการสินค้า ราคา และเงื่อนไขในเมนูสินค้าและบริการ</p>}
         {i === 0 && <div className="business-pin-card sandbox-field-wide">
           <span className="pin-card-icon" aria-hidden="true">⌖</span>
