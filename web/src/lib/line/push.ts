@@ -39,3 +39,18 @@ export async function sendTestPush(input: { requestId: string; userId: string; t
     return outcome(response.status >= 500 || response.status === 429 || response.status === 409 ? "unknown" : "failed");
   } catch { return outcome("unknown"); }
 }
+
+/** A verified webhook reply token is ephemeral. Never persist it, never retry an
+ * ambiguous reply, and never fall back to push automatically (could duplicate). */
+export async function sendTestReply(replyToken:string,text:string,token:string):Promise<PushOutcome>{
+  if(!/^[0-9a-zA-Z_-]{16,128}$/.test(replyToken)||!text.trim()||text.length>5000||!token)return outcome("failed");
+  try{
+    const response=await fetch("https://api.line.me/v2/bot/message/reply",{
+      method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({replyToken,messages:[{type:"text",text}]}),signal:AbortSignal.timeout(8000)
+    });
+    if(!response.ok)return outcome(response.status>=500||response.status===429?"unknown":"failed");
+    const result=await response.json().catch(()=>({}));
+    return {status:"accepted",lineRequestId:response.headers.get("x-line-request-id"),lineMessageId:typeof result?.sentMessages?.[0]?.id==="string"?result.sentMessages[0].id:null};
+  }catch{return outcome("unknown");}
+}

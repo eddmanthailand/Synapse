@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { runTestAi } from "@/lib/ai/test-reply";
 import { createClient } from "@supabase/supabase-js";
 import { parseTestWebhook, validSignature } from "@/lib/line/webhook";
 import { resolveTestDestination } from "@/lib/line/test-account";
@@ -35,5 +37,15 @@ export async function POST(request: Request) {
     );
     if (error) return new Response("Unable to persist event", { status: 503 });
   }
+  const latestByUser=new Map<string,typeof entries[number]>();
+  for(const entry of entries) if(entry.message_type==="text"&&(!latestByUser.has(entry.line_user_id)||entry.occurred_at>latestByUser.get(entry.line_user_id)!.occurred_at)) latestByUser.set(entry.line_user_id,entry);
+  // Only use the short-lived reply token from the verified raw webhook, never persist it.
+  const tokens=new Map<string,string>();
+  for(const event of JSON.parse(raw.toString("utf8")).events) {
+    if(event.type==="message"&&event.source?.type==="user"&&typeof event.message?.id==="string"&&typeof event.replyToken==="string"&&/^[0-9a-zA-Z_-]{16,128}$/.test(event.replyToken))tokens.set(event.message.id,event.replyToken);
+  }
+  if(latestByUser.size&&tokens.size&&process.env.OPENROUTER_API_KEY)after(async()=>{
+    await Promise.all([...latestByUser.values()].filter(entry=>tokens.has(entry.line_message_id)).map(entry=>runTestAi(owner,destination,entry.line_message_id,false,tokens.get(entry.line_message_id)).catch(()=>undefined)));
+  });
   return new Response("OK");
 }

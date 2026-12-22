@@ -7,7 +7,7 @@ type CreditData = {
   usage:{request_id:string;feature:string;model:string;input_tokens:number|null;output_tokens:number|null;charged_microthb:Amount|null;status:string;created_at:string}[];
 };
 const features:Record<string,string>={chat_reply:"AI ตอบ Chat",chat_draft:"AI ร่างคำตอบ",chat_summary:"AI สรุป Chat",owner_assistant:"AI ผู้ช่วย",image:"สร้างภาพ"};
-const kinds:Record<string,string>={subscription:"เครดิตสมาชิก",topup:"เติมเครดิต",adjustment:"ปรับยอด",usage:"ใช้ AI"};
+const kinds:Record<string,string>={subscription:"เครดิตสมาชิก",topup:"เติมเครดิต",adjustment:"ปรับยอด",test_allowance:"วงเงินทดสอบ (ไม่ใช่การเติมเงินจริง)",usage:"ใช้ AI"};
 const statuses:Record<string,string>={reserved:"กันวงเงิน",review:"รอตรวจสอบ",settled:"บันทึกแล้ว",released:"คืนวงเงิน"};
 const money=(micro:Amount)=>new Intl.NumberFormat("th-TH",{minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(micro)/1000000);
 const date=(time:string)=>new Date(time).toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"short",timeStyle:"short"});

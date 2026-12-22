@@ -27,18 +27,23 @@ export async function POST(request: Request) {
   if (!inbound) return Response.json({ error: "ไม่พบผู้รับในกล่องข้อความทดสอบ" }, { status: 404 });
 
   const server = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  // A manual reply takes over this room temporarily, without disabling the Owner's AI preference.
+  const humanUntil=new Date(Date.now()+600000).toISOString();
+  const pause=await server.from("line_test_ai_control").update({human_until:humanUntil,waiting:false,updated_at:new Date().toISOString()}).eq("owner_id",ctx.owner).eq("destination",destination).eq("line_user_id",input.userId).select("line_user_id");
+  if(pause.error)return Response.json({error:"พัก AI ก่อนส่งไม่สำเร็จ"},{status:503});
+  if(!pause.data?.length){const inserted=await server.from("line_test_ai_control").upsert({owner_id:ctx.owner,destination,line_user_id:input.userId,enabled:false,human_until:humanUntil},{onConflict:"owner_id,destination,line_user_id",ignoreDuplicates:true});if(inserted.error)return Response.json({error:"พัก AI ก่อนส่งไม่สำเร็จ"},{status:503});}
   const row = { owner_id: ctx.owner, destination, line_user_id: input.userId,
-    request_id: input.requestId, body: input.text };
+    request_id: input.requestId, body: input.text, author: "owner" };
   const { error: insert } = await server.from("line_test_outbox").upsert(row, {
     onConflict: "owner_id,destination,request_id", ignoreDuplicates: true,
   });
   if (insert) return Response.json({ error: "บันทึกร่างก่อนส่งไม่สำเร็จ" }, { status: 503 });
   const scoped = () => server.from("line_test_outbox")
-    .select("line_user_id,body,status,created_at")
+    .select("line_user_id,body,status,created_at,author")
     .eq("owner_id", ctx.owner).eq("destination", destination).eq("request_id", input.requestId).single();
   const { data: saved, error: read } = await scoped();
   if (read || !saved) return Response.json({ error: "ตรวจประวัติการส่งไม่สำเร็จ" }, { status: 503 });
-  if (saved.line_user_id !== input.userId || saved.body !== input.text)
+  if (saved.author !== "owner" || saved.line_user_id !== input.userId || saved.body !== input.text)
     return Response.json({ error: "รหัสข้อความนี้ถูกใช้กับข้อความอื่นแล้ว" }, { status: 409 });
   if (saved.status === "accepted" || saved.status === "failed")
     return Response.json({ status: saved.status });

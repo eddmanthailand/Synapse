@@ -8,11 +8,12 @@ type LineMessage = {
   message_type: string;
   body: string | null;
   occurred_at: string;
-  from?: "customer" | "owner";
+  from?: "customer" | "owner" | "ai";
   request_id?: string;
   status?: Delivery;
 };
-type Inbox = { configured: boolean; messages: LineMessage[] };
+type Control={line_user_id:string;enabled:boolean;waiting:boolean;human_until:string|null};
+type Inbox = { configured: boolean; messages: LineMessage[]; controls?:Control[] };
 type Draft = { text: string; requestId?: string };
 const deliveryLabel: Record<Delivery,string> = {
   pending: "กำลังส่ง / รอตรวจสอบ", accepted: "LINE รับคำขอแล้ว",
@@ -31,6 +32,7 @@ export function LineTestInbox() {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState("");
   const [sending, setSending] = useState(false);
+  const [changingControl,setChangingControl]=useState(false);
   const [view, setView] = useState<"chat" | "customers">("chat");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -64,9 +66,20 @@ export function LineTestInbox() {
   const rows = inbox?.messages ?? [];
   const senders = [...new Set(rows.map(m => m.line_user_id))];
   const name = (id: string) => profiles[id] || "LINE · " + id.slice(-8);
-  const filtered = senders.filter(id => (filter === "all" || filter === "human") &&
+  const controlFor=(id:string)=>inbox?.controls?.find(c=>c.line_user_id===id);
+  const careFor=(id:string)=>{const c=controlFor(id);return c?.waiting?"waiting":c?.enabled&&!(Date.parse(c.human_until??"")>Date.now())?"ai":"human"};
+  const careLabel=(id:string)=>({ai:"AI ดูแล",human:"แอดมินดูแล",waiting:"รอแอดมิน"}[careFor(id)]);
+  const filtered = senders.filter(id => (filter === "all" || filter === careFor(id)) &&
     [name(id), displayText(rows.find(m => m.line_user_id === id)!)].join(" ").toLowerCase().includes(query.toLowerCase()));
   const active = filtered.includes(selected) ? selected : filtered[0];
+  const activeControl=active?controlFor(active):undefined;
+  async function toggleAi(){
+    if(!active||changingControl)return;
+    setChangingControl(true);setNotice("");
+    try{const response=await fetch("/api/admin/line-test-inbox/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:active,enabled:!activeControl?.enabled})});const result=await response.json();if(!response.ok)throw Error(result.error??"บันทึกไม่สำเร็จ");await refresh(true);}
+    catch(error){setNotice(error instanceof Error?error.message:"บันทึกไม่สำเร็จ");}
+    finally{setChangingControl(false);}
+  }
   const profileLoaded = active ? Object.prototype.hasOwnProperty.call(profiles, active) : false;
   useEffect(() => {
     if (!active || profileLoaded) return;
@@ -124,7 +137,7 @@ export function LineTestInbox() {
         {!profileLoaded && <p className="chat-muted">กำลังโหลดชื่อจาก LINE</p>}
         {profileLoaded && !profiles[active] && <p className="chat-muted">LINE ไม่ส่งชื่อกลับมา</p>}
       </section>
-      <section className="chat-info-section"><small>ช่องทางที่ติดต่อ</small><p>LINE OA · Synapse Test</p><span className="chat-care-badge human">แอดมินดูแล</span></section>
+      <section className="chat-info-section"><small>ช่องทางที่ติดต่อ</small><p>LINE OA · Synapse Test</p><span className={"chat-care-badge "+careFor(active)}>{careLabel(active)}</span></section>
       <section className="chat-info-section"><small>ข้อความล่าสุดที่โหลด</small><p>{thread.length ? displayTime(thread[thread.length-1].occurred_at) : "ยังไม่มี"}</p></section>
       <section className="chat-info-section"><small>ข้อมูลติดต่อ / บริษัท</small><p className="chat-muted">ยังไม่มีข้อมูลที่บันทึก</p></section>
       <section className="chat-info-section"><small>สรุปจาก AI</small><p className="chat-muted">ยังไม่เปิดการสรุปอัตโนมัติ</p></section>
@@ -137,7 +150,7 @@ export function LineTestInbox() {
       <span className="chat-avatar">{name(id).slice(0,1)}</span>
       <span className="chat-inbox-copy"><span className="chat-inbox-name">{name(id)}</span>
       <span className="chat-inbox-last">{displayText(last)}</span>
-      <span className="chat-inbox-meta"><span className="chat-channel line">LINE OA</span><span className="chat-care-badge human">แอดมินดูแล</span></span></span>
+      <span className="chat-inbox-meta"><span className="chat-channel line">LINE OA</span><span className={"chat-care-badge "+careFor(id)}>{careLabel(id)}</span></span></span>
     </button>;
   })}{!filtered.length && <p className="chat-empty">{senders.length ? "ไม่พบรายการ" : "ยังไม่มีข้อความจริง"}</p>}</div>;
 
@@ -174,17 +187,17 @@ export function LineTestInbox() {
             <button className="chat-profile-toggle-mobile chat-text-button" onClick={()=>{setProfileOpen(true);setMobilePane("profile")}}>ข้อมูลลูกค้า</button>
           </header>
           <div className="chat-thread-top"><span className="chat-channel line">LINE OA</span><div className="chat-thread-controls">
-              <span className="chat-care-badge human">แอดมินดูแล</span>
-              <button type="button" className="chat-ai-switch" role="switch" aria-checked={false}
-                aria-label="AI Admin LINE OA" title="รอระบบ AI Credit ก่อนเปิดตอบจริง" disabled>
-                <span>AI Admin</span><i aria-hidden="true"/><span>ปิด</span>
+              <span className={"chat-care-badge "+(active?careFor(active):"human")}>{active?careLabel(active):"—"}</span>
+              <button type="button" className="chat-ai-switch" role="switch" aria-checked={!!activeControl?.enabled}
+                aria-label="AI Admin LINE OA" title="เปิดหรือปิดการตอบอัตโนมัติในห้องนี้" disabled={!active||changingControl||!inbox?.configured} onClick={()=>void toggleAi()}>
+                <span>AI Admin</span><i aria-hidden="true"/><span>{activeControl?.enabled?"เปิด":"ปิด"}</span>
               </button>
             </div></div>
           <div ref={scrollRef} className="chat-message-area">
-            {thread.map(m => <div key={m.line_message_id} className={"chat-message "+(m.from==="owner"?"outgoing":"incoming")}>
-              <div className="chat-message-author">{m.from==="owner"?"Owner":active?name(active):"ลูกค้า"}</div>
+            {thread.map(m => <div key={m.line_message_id} className={"chat-message "+(m.from==="owner"||m.from==="ai"?"outgoing":"incoming")}>
+              <div className="chat-message-author">{m.from==="owner"?"Owner":m.from==="ai"?"✦ AI Admin":active?name(active):"ลูกค้า"}</div>
               <p>{displayText(m)}</p><small>{displayTime(m.occurred_at)} {m.status && " · " + deliveryLabel[m.status]}</small>
-              {m.request_id && m.body && (m.status==="pending"||m.status==="unknown") &&
+              {m.from==="owner" && m.request_id && m.body && (m.status==="pending"||m.status==="unknown") &&
                 <button className="chat-text-button" disabled={sending || !inbox?.configured}
                   onClick={()=>void send(m.line_user_id,m.body!,m.request_id!,false)}>ตรวจและส่งซ้ำรหัสเดิม</button>}
             </div>)}
