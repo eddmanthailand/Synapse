@@ -7,6 +7,7 @@ import ConfirmActionProvider from "@/components/confirm-action";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
+import CustomerChatWorkspace from "@/components/customer-chat/chat-workspace";
 import BusinessSandbox from "@/components/business-sandbox";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
@@ -27,7 +28,7 @@ const navigation = [
     label: "แค็ตตาล็อกสินค้า",
     path: "M4 10v11h16V10 M3 10l2-6h14l2 6z M9 21v-7h6v7",
   },
-  { label: "ลูกค้าและบทสนทนา", path: "M4 5h16v13H9l-5 4z M8 10h8 M8 14h5" },
+  { label: "ลูกค้าและ Chat", path: "M4 5h16v13H9l-5 4z M8 10h8 M8 14h5" },
   {
     label: "รายการงานและใบเสนอราคา",
     path: "M6 3h8l4 4v14H6z M14 3v5h5 M9 12h6 M9 16h6",
@@ -67,9 +68,9 @@ function MenuIcon({ path }: { path: string }) {
 export default function OwnerPreviewWorkspace({
   screen = "profile",
 }: {
-  screen?: "profile" | "catalog" | "showcase";
+  screen?: "profile" | "catalog" | "showcase" | "customers";
 }) {
-  const [manualCollapsed, setCollapsed] = useState(false);
+  const [manualCollapsed, setCollapsed] = useState(screen === "customers");
   const [assistantOpen, setAssistantOpen] = useState(false),
     [colorOpen, setColorOpen] = useState(false);
   const [productEditing, setProductEditing] = useState(false),
@@ -160,13 +161,17 @@ export default function OwnerPreviewWorkspace({
                     ? "/admin/business-catalog-preview"
                     : label === "แค็ตตาล็อกสินค้า"
                       ? "/admin/business-showcase-preview"
-                      : null;
+                      : label === "ลูกค้าและ Chat"
+                        ? "/admin/customer-chat-preview"
+                        : null;
               const current =
                 screen === "profile"
                   ? label === "ข้อมูลธุรกิจ"
                   : screen === "catalog"
                     ? label === "สินค้าและวัตถุดิบ"
-                    : label === "แค็ตตาล็อกสินค้า";
+                    : screen === "showcase"
+                      ? label === "แค็ตตาล็อกสินค้า"
+                      : label === "ลูกค้าและ Chat";
               return href ? (
                 <Link
                   aria-label={label}
@@ -224,13 +229,15 @@ export default function OwnerPreviewWorkspace({
                 <BusinessSandbox />
               ) : screen === "catalog" ? (
                 <BusinessCatalogWorkspace />
-              ) : (
+              ) : screen === "showcase" ? (
                 <CustomerCatalogPreview />
+              ) : (
+                <CustomerChatWorkspace />
               )}
             </main>
             {assistantOpen && (
               <FloatingOwnerAssistant
-                screen={screen}
+                screen={screen === "customers" ? "profile" : screen}
                 onClose={() => setAssistantOpen(false)}
               />
             )}
