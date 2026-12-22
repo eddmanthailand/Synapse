@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import AdminNavigation from "@/components/admin-navigation";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
@@ -23,6 +24,7 @@ export default function AdminAssistantWorkspace({
   return (
     <div className={`workspace-shell admin-preview-shell${collapsed?" is-sidebar-collapsed":""}`}>
       <aside id="admin-preview-sidebar" className="workspace-sidebar admin-preview-sidebar">
+        <WorkspaceSidebarToggle collapsed={collapsed} disabled={isOpen} controls="admin-preview-sidebar" onToggle={()=>setManualCollapsed(v=>!v)}/>
         <Link aria-label="Synapse Admin" className="workspace-brand" href="/admin">
           {collapsed?<SynapseMark className="owner-preview-compact-logo"/>:<><SynapseLogo/><span className="workspace-brand-role">ADMIN</span></>}
         </Link>
@@ -31,7 +33,7 @@ export default function AdminAssistantWorkspace({
       </aside>
       <div className={`admin-workspace-main${isOpen ? " is-assistant-open" : ""}`}>
       <header className="workspace-topbar admin-workspace-topbar">
-        <button type="button" className="owner-sidebar-toggle" aria-label={collapsed?"ขยายไซด์บาร์":"ยุบไซด์บาร์"} title={collapsed?"ขยายไซด์บาร์":"ยุบไซด์บาร์"} aria-expanded={!collapsed} aria-controls="admin-preview-sidebar" disabled={isOpen} onClick={()=>setManualCollapsed(v=>!v)}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={collapsed?"M3 4h18v16H3z M9 4v16 M13 9l4 3-4 3":"M3 4h18v16H3z M9 4v16 M17 9l-4 3 4 3"}/></svg></button>
+        
         <div className="admin-topbar-actions">
           <button
             aria-expanded={isOpen}

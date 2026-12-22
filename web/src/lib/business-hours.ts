@@ -4,7 +4,7 @@ export type HourMode = typeof hourModes[number];
 export type TimeRange = { start: string; end: string };
 export type DayHours = { mode: HourMode; ranges: TimeRange[] };
 export type BusinessHours = { timezone: "Asia/Bangkok"; days: DayHours[]; exceptions: { date: string; hours: DayHours }[] };
-export const hoursError = "กรุณาตรวจสอบเวลาเปิด-ปิด ช่วงเวลาที่ซ้ำกัน และวันที่พิเศษ";
+export const hoursError = "กรุณาตรวจสอบเวลาเปิด-ปิด ช่วงเวลาที่ซ้ำกัน และวันที่ปรับเวลาทำการ";
 
 export function emptyBusinessHours(): BusinessHours {
   return { timezone: "Asia/Bangkok", days: weekdays.map(() => ({ mode: "unset", ranges: [] })), exceptions: [] };

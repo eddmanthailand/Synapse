@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import {useConfirmAction} from "@/components/confirm-action";
 import { sandboxApiUrl } from "@/lib/business-template-sandbox";
 import BusinessBrandFields from "@/components/business-brand-fields";
 import BusinessLogoField from "@/components/business-logo-field";
@@ -25,6 +26,7 @@ const sections = [
 ];
 
 export default function BusinessSandbox() {
+  const confirm=useConfirmAction();
   const [values, setValues] = useState<Record<string, string>>({});
   const [status, setStatus] = useState("กำลังโหลดข้อมูลทดสอบ…");
   const [ready, setReady] = useState(false);
@@ -42,15 +44,28 @@ export default function BusinessSandbox() {
     setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
     setPinPickerOpen(false);
   }
+  function selectSection(index:number,updateHistory=true) {
+    setSelected(index);
+    const hash="#section-"+index;
+    if(updateHistory&&window.location.hash!==hash)window.history.pushState(null,"",hash);
+    window.scrollTo({top:0,behavior:"instant"});
+  }
+  function onSectionLink(event:MouseEvent<HTMLAnchorElement>,index:number){
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
+    event.preventDefault();
+    selectSection(index);
+  }
   useEffect(() => {
     const syncSection = () => {
       const match = /^#section-(\d+)$/.exec(window.location.hash);
       const index = match ? Number(match[1]) : 0;
       setSelected(index >= 0 && index < sections.length ? index : 0);
+      window.scrollTo({top:0,behavior:"instant"});
     };
     syncSection();
     window.addEventListener("hashchange", syncSection);
-    return () => window.removeEventListener("hashchange", syncSection);
+    window.addEventListener("popstate", syncSection);
+    return () => {window.removeEventListener("hashchange", syncSection);window.removeEventListener("popstate", syncSection);};
   }, []);
   useEffect(() => {
     let active = true;
@@ -65,9 +80,9 @@ export default function BusinessSandbox() {
     event.preventDefault();
     if (logoBusy) return;
     const invalid = contactFields.find(field => values[field.key]?.trim() && !contactLink(field.key, values[field.key]));
-    if (invalid) { setSelected(0); window.location.hash = "section-0"; setStatus(`กรุณาตรวจสอบ ${invalid.label}`); return; }
-    if (!parseAnnualHolidays(values.holiday_calendar ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus("กรุณาตรวจสอบปฏิทินวันหยุด"); return; }
-    if (!parseBusinessHours(values.hours_weekly ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus(hoursError); return; }
+    if (invalid) { selectSection(0); setStatus(`กรุณาตรวจสอบ ${invalid.label}`); return; }
+    if (!parseAnnualHolidays(values.holiday_calendar ?? "")) { selectSection(0); setStatus("กรุณาตรวจสอบปฏิทินวันหยุด"); return; }
+    if (!parseBusinessHours(values.hours_weekly ?? "")) { selectSection(0); setStatus(hoursError); return; }
     setSaving(true); setStatus("กำลังบันทึก…");
     try {
       const payload={...values, remove_logo: removeLogo};
@@ -91,7 +106,7 @@ export default function BusinessSandbox() {
   }
   return <div className="business-page business-sandbox">
     <nav className="sandbox-section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">
-      {sections.map((section, i) => <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={() => setSelected(i)}>{section.title}</a>)}
+      {sections.map((section, i) => <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={event => onSectionLink(event,i)}>{section.title}</a>)}
     </nav>
     <form className="profile-sections" onSubmit={save}>
       {sections.map((section, i) => <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
@@ -134,7 +149,7 @@ export default function BusinessSandbox() {
           </div>
           <div className="business-pin-actions">
             <button type="button" className="pin-secondary" disabled={!ready || saving} onClick={() => setPinPickerOpen(true)}>{pin ? "แก้ไขตำแหน่ง" : "ค้นหาหรือปักหมุด"}</button>
-            {pin && <button type="button" className="pin-clear" disabled={!ready || saving} onClick={() => setPin(null)}>ไม่ระบุตำแหน่ง</button>}
+            {pin && <button type="button" className="pin-clear" disabled={!ready || saving} onClick={()=>confirm("เอาตำแหน่งบนแผนที่ออกจากข้อมูลธุรกิจหรือไม่?",()=>setPin(null))}>ไม่ระบุตำแหน่ง</button>}
           </div>
         </div>}
         </div>

@@ -1,9 +1,11 @@
+import {useConfirmAction} from "@/components/confirm-action";
 import { useState } from "react";
 import { contactFields, contactLink, type ContactKey } from "@/lib/business-contact";
 
 type Props = { values: Record<string, string>; disabled: boolean; onChange: (key: ContactKey, value: string) => void };
 
 export default function BusinessContactFields({ values, disabled, onChange }: Props) {
+  const confirm=useConfirmAction();
   const [added, setAdded] = useState<ContactKey[]>([]);
   const [selection, setSelection] = useState<ContactKey | "">("");
   const shown = contactFields.filter(({ key }) => added.includes(key) || !!values[key]?.trim());
@@ -18,7 +20,7 @@ export default function BusinessContactFields({ values, disabled, onChange }: Pr
         <label className="profile-field"><span>{field.label}</span><input type={field.type === "email" ? "text" : field.type} inputMode={field.type === "email" ? "email" : field.type === "tel" ? "tel" : "url"} value={value} placeholder={field.placeholder} disabled={disabled} maxLength={2048} aria-invalid={!!value.trim() && !href} onChange={event => onChange(field.key, event.target.value)} /></label>
         <div className="contact-channel-actions">
           {href && <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">ตรวจสอบ ↗</a>}
-          <button type="button" className="pin-clear" disabled={disabled} aria-label={`เอา ${field.label} ออก`} onClick={() => { onChange(field.key, ""); setAdded(current => current.filter(key => key !== field.key)); }}>เอาออก</button>
+          <button type="button" className="pin-clear" disabled={disabled} aria-label={`เอา ${field.label} ออก`} onClick={() => confirm("เอาช่องทาง "+field.label+" ออกจากข้อมูลธุรกิจหรือไม่?",()=>{onChange(field.key, "");setAdded(current=>current.filter(key=>key!==field.key));})}>เอาออก</button>
         </div>
         {!!value.trim() && !href && <small className="pin-error">กรุณาระบุ {field.label} ในรูปแบบที่ถูกต้อง</small>}
       </div>;

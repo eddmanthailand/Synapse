@@ -1,9 +1,11 @@
 "use client";
+import {useConfirmAction} from "@/components/confirm-action";
 import { useEffect,useRef,useState } from "react";
 import { prepareBusinessLogo } from "@/lib/business-logo-client";
 import { logoMimeTypes } from "@/lib/business-logo";
 import { catalogImageUrl,colorPalette,hexForColor,validHex,type CatalogImage,type ColorHex } from "@/lib/catalog-media";
 export function CatalogImagesField({images,onChange,onBusy}:{images:CatalogImage[];onChange:(images:CatalogImage[])=>void;onBusy:(busy:boolean)=>void}){
+ const confirm=useConfirmAction();
  const [busy,setBusy]=useState(false),[error,setError]=useState("");const input=useRef<HTMLInputElement>(null);
  async function upload(files:FileList|null){
   if(!files?.length)return;if(images.length+files.length>3){setError("เพิ่มได้สูงสุด 3 ภาพต่อรายการ");return;}
@@ -15,10 +17,11 @@ export function CatalogImagesField({images,onChange,onBusy}:{images:CatalogImage
  }
  return <div className="catalog-image-field"><div className="catalog-panel-title"><div><strong>รูปภาพ · {images.length}/3</strong><p>ภาพแรกเป็นปก สามารถเลือกภาพปกใหม่ได้</p></div><input ref={input} hidden type="file" multiple accept={logoMimeTypes.join(",")} onChange={e=>void upload(e.target.files)}/><button className="pin-secondary" disabled={busy||images.length===3} onClick={()=>input.current?.click()}>{busy?"กำลังเตรียมภาพ…":"+ เพิ่มรูป"}</button></div><div className="catalog-image-grid">{images.map((asset,index)=><div key={asset.id} className="catalog-image-card">
  {/* eslint-disable-next-line @next/next/no-img-element -- authenticated private asset */}
- <img src={catalogImageUrl(asset.id,"display")} alt={`รูปที่ ${index+1}`}/><div>{index===0?<span className="catalog-pill">ภาพปก</span>:<button type="button" className="pin-secondary" disabled={busy} onClick={()=>onChange([asset,...images.filter(x=>x.id!==asset.id)])}>เป็นภาพปก</button>}<button type="button" className="pin-clear" disabled={busy} onClick={()=>onChange(images.filter(x=>x.id!==asset.id))}>เอาออก</button></div></div>)}</div>{error&&<p role="status" className="pin-error">{error}</p>}<small>PNG · JPG · WebP · SVG สูงสุด 5 MB ต่อไฟล์; เตรียม WebP สำหรับแสดงผล</small></div>
+ <img src={catalogImageUrl(asset.id,"display")} alt={`รูปที่ ${index+1}`}/><div>{index===0?<span className="catalog-pill">ภาพปก</span>:<button type="button" className="pin-secondary" disabled={busy} onClick={()=>onChange([asset,...images.filter(x=>x.id!==asset.id)])}>เป็นภาพปก</button>}<button type="button" className="pin-clear" disabled={busy} onClick={()=>confirm("เอารูปที่ "+(index+1)+" ออกจากรายการนี้หรือไม่?",()=>onChange(images.filter(x=>x.id!==asset.id)))}>เอาออก</button></div></div>)}</div>{error&&<p role="status" className="pin-error">{error}</p>}<small>PNG · JPG · WebP · SVG สูงสุด 5 MB ต่อไฟล์; เตรียม WebP สำหรับแสดงผล</small></div>
 }
 
 export function CatalogColorField({label,targetName,colors,hexes,onChange}:{label:string;targetName?:string;colors:string[];hexes:ColorHex;onChange:(colors:string[],hexes:ColorHex)=>void}){
+ const confirm=useConfirmAction();
  const [draft,setDraft]=useState(""),[hex,setHex]=useState("#0D6B56"),[expanded,setExpanded]=useState(false),[suggested,setSuggested]=useState<string[]>([]),[error,setError]=useState("");
  const [assistantOpen,setAssistantOpen]=useState(false),[sampling,setSampling]=useState(false),[fileName,setFileName]=useState(""),[preview,setPreview]=useState(""),[chosen,setChosen]=useState<Record<string,string>>({});
  const input=useRef<HTMLInputElement>(null);
@@ -48,7 +51,7 @@ export function CatalogColorField({label,targetName,colors,hexes,onChange}:{labe
     const suggestions=[...buckets.values()].sort((a,b)=>b.count-a.count).slice(0,8).map(v=>"#"+[v.r,v.g,v.b].map(n=>Math.round(n/v.count).toString(16).padStart(2,"0")).join("").toUpperCase());setSuggested(suggestions);setPreview(URL.createObjectURL(file));
   }catch(e){setError(e instanceof Error?e.message:"อ่านสีไม่ได้")}finally{URL.revokeObjectURL(url);setSampling(false);if(input.current)input.current.value=""}
  }
- return <div className="catalog-field catalog-color-field"><div className="catalog-panel-title"><strong>{label}</strong><button type="button" className="pin-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"ปิดตารางสี":"เลือกจากตารางสี"}</button></div><div className="catalog-chips">{colors.map(color=><span key={color}>{hexForColor(color,hexes)&&<i className="catalog-color-dot" style={{background:hexForColor(color,hexes)}}/>}{color}<button type="button" aria-label={"ลบสี "+color} onClick={()=>{const next={...hexes};delete next[color];onChange(colors.filter(x=>x!==color),next)}}>×</button></span>)}</div>
+ return <div className="catalog-field catalog-color-field"><div className="catalog-panel-title"><strong>{label}</strong><button type="button" className="pin-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"ปิดตารางสี":"เลือกจากตารางสี"}</button></div><div className="catalog-chips">{colors.map(color=><span key={color}>{hexForColor(color,hexes)&&<i className="catalog-color-dot" style={{background:hexForColor(color,hexes)}}/>}{color}<button type="button" aria-label={"ลบสี "+color} onClick={()=>confirm("ลบสี "+color+" ออกจากตัวเลือกของรายการนี้หรือไม่?",()=>{const next={...hexes};delete next[color];onChange(colors.filter(x=>x!==color),next)})}>×</button></span>)}</div>
  {expanded&&<div className="catalog-palette">{colorPalette.map(([name,code])=><button type="button" key={name} aria-pressed={colors.includes(name)} title={name+" "+code} onClick={()=>add(name,code)}><i style={{background:code}}/>{name}</button>)}</div>}
  <div className="catalog-custom-color"><label><span>ชื่อสีของร้าน</span><input value={draft} placeholder="เช่น เขียวใบชา" onChange={e=>setDraft(e.target.value)}/></label><label><span>รหัส HEX</span><input type="text" value={hex} onChange={e=>setHex(e.target.value)} /></label><input type="color" aria-label="เลือกสีเฉพาะ" value={validHex(hex)?hex:"#000000"} onChange={e=>setHex(e.target.value)}/><button className="pin-secondary" disabled={!draft.trim()||!validHex(hex)} onClick={()=>{add(draft,hex);setDraft("")}}>+ เพิ่มสี</button></div>
  <button type="button" className="pin-secondary" aria-expanded={assistantOpen} onClick={()=>{setAssistantOpen(true);setError("");}}>ให้ AI ผู้ช่วยดึงสีจากรูป</button>

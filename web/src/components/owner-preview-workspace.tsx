@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import Link from "next/link";
+import ConfirmActionProvider from "@/components/confirm-action";
+import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import BusinessSandbox from "@/components/business-sandbox";
@@ -29,6 +31,13 @@ export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profi
   const [manualCollapsed,setCollapsed]=useState(false);
   const [assistantOpen,setAssistantOpen]=useState(false),[colorOpen,setColorOpen]=useState(false),[expanded,setExpanded]=useState(false);
   const collapsed=manualCollapsed||assistantOpen||colorOpen;
+  const shellRef=useRef<HTMLDivElement>(null),topbarRef=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const shell=shellRef.current,bar=topbarRef.current;
+    if(!shell||!bar)return;
+    const sync=()=>shell.style.setProperty("--owner-topbar-height",bar.offsetHeight+"px");
+    sync();const resize=new ResizeObserver(sync);resize.observe(bar);return()=>resize.disconnect();
+  },[]);
   useEffect(()=>{
     const listener=(event:Event)=>{const open=(event as CustomEvent<boolean>).detail;setColorOpen(open);if(open){setAssistantOpen(false);setExpanded(false)}};
     window.addEventListener("owner-color-helper",listener);return()=>window.removeEventListener("owner-color-helper",listener);
@@ -36,8 +45,9 @@ export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profi
   function toggleAssistant(){if(colorOpen){window.dispatchEvent(new Event("owner-color-helper-close"));return;}setAssistantOpen(open=>!open);setExpanded(false);}
 
   return (
-    <div className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}`}>
+    <ConfirmActionProvider><div ref={shellRef} className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}`}>
       <aside id="owner-preview-sidebar" className="workspace-sidebar owner-preview-sidebar">
+        <WorkspaceSidebarToggle collapsed={collapsed} disabled={assistantOpen||colorOpen} controls="owner-preview-sidebar" onToggle={()=>setCollapsed(v=>!v)}/>
         <div className="workspace-brand">{collapsed ? <SynapseMark className="owner-preview-compact-logo"/> : <SynapseLogo />}</div>
         {!collapsed && <p className="workspace-label">พื้นที่ทดสอบ OWNER</p>}
         <nav className="workspace-nav" aria-label="เมนู Owner">
@@ -55,13 +65,13 @@ export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profi
         </nav>
       </aside>
       <div className={"workspace-main admin-workspace-main"+(assistantOpen?" is-assistant-open":"")}>
-        <header className="workspace-topbar owner-preview-topbar">
-          <div className="owner-preview-topbar-start"><button type="button" className="owner-sidebar-toggle" aria-label={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} title={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} aria-expanded={!collapsed} aria-controls="owner-preview-sidebar" disabled={assistantOpen||colorOpen} onClick={() => setCollapsed(value => !value)}><MenuIcon path={collapsed ? "M3 4h18v16H3z M9 4v16 M13 9l4 3-4 3" : "M3 4h18v16H3z M9 4v16 M17 9l-4 3 4 3"}/></button><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span></div>
+        <header ref={topbarRef} className="workspace-topbar owner-preview-topbar">
+          <div className="owner-preview-topbar-start"><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span></div>
           <div className="admin-topbar-actions"><button type="button" className={"assistant-launcher"+(assistantOpen||colorOpen?" is-active":"")} aria-expanded={assistantOpen||colorOpen} onClick={toggleAssistant}><span aria-hidden="true">✦</span> AI ผู้ช่วย</button><Link href="/admin/business-forms">กลับ Super Admin</Link></div>
         </header>
         <div className="admin-workspace-row"><main className="workspace-content admin-workspace-content">{screen==="profile"?<BusinessSandbox />:screen==="catalog"?<BusinessCatalogWorkspace/>:<CustomerCatalogPreview/>}</main>
         {assistantOpen&&<aside className={"admin-assistant-panel"+(expanded?" is-expanded":"")} aria-label="AI ผู้ช่วย Owner"><header className="admin-assistant-header"><div><p className="admin-assistant-eyebrow">ผู้ช่วยของ Owner</p><h2>✦ AI ผู้ช่วย</h2></div><div className="admin-assistant-controls"><button type="button" aria-label={expanded?"ยุบแผง AI ผู้ช่วย":"ขยาย AI ผู้ช่วยเต็มหน้าจอ"} className="assistant-icon-button" onClick={()=>setExpanded(v=>!v)}>{expanded?"↙":"⛶"}</button><button type="button" aria-label="ปิด AI ผู้ช่วย" className="assistant-icon-button" onClick={()=>{setAssistantOpen(false);setExpanded(false)}}>×</button></div></header><div className="admin-assistant-body"><div className="admin-assistant-scope">ขอบเขต: {screen==="catalog"?"สินค้าและวัตถุดิบ":"ข้อมูลธุรกิจ"}</div><div className="admin-assistant-intro"><span className="admin-assistant-mark" aria-hidden="true">S</span><h3>ผู้ช่วยในการตั้งค่าร้าน</h3><p>{screen==="catalog"?"ช่วยแนะนำการสร้างสินค้า ไซซ์ สเปกวัตถุดิบ งานตกแต่ง และตรวจเงื่อนไขราคา":"ช่วยตรวจข้อมูลธุรกิจตามแม่แบบ"}</p></div><div className="admin-assistant-notice" role="status"><strong>พื้นที่ทดสอบผู้ช่วย</strong><span>ยังไม่เชื่อมโมเดลจริงและไม่แก้ไขข้อมูลอัตโนมัติ</span></div></div></aside>}</div>
       </div>
-    </div>
+    </div></ConfirmActionProvider>
   );
 }
