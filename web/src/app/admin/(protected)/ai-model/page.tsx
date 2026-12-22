@@ -233,14 +233,8 @@ export default function AdminAiModelPage() {
           const matchingModels = search
             ? models.filter((model) =>
                 `${model.name} ${model.id}`.toLocaleLowerCase().includes(search),
-              )
-            : models;
-          const primaryModels = matchingModels.filter(
-            (model) => model.id !== backupModelIds[profile.key],
-          );
-          const backupModels = matchingModels.filter(
-            (model) => model.id !== modelIds[profile.key],
-          );
+              ).slice(0, 12)
+            : [];
 
           return (
             <article className={`ai-model-profile ai-model-profile-${profile.key}`} key={profile.key}>
@@ -251,9 +245,10 @@ export default function AdminAiModelPage() {
                 </span>
               </header>
 
-              <label className="ai-model-field">
-                <span>โมเดล</span>
+              <div className="ai-model-field ai-model-search-field">
+                <label htmlFor={`model-search-${profile.key}`}>ค้นหาโมเดล</label>
                 <input
+                  id={`model-search-${profile.key}`}
                   aria-label={`ค้นหาโมเดลของ ${profile.title}`}
                   autoComplete="off"
                   className="ai-model-search"
@@ -266,41 +261,79 @@ export default function AdminAiModelPage() {
                   type="search"
                   value={modelSearch[profile.key] ?? ""}
                 />
-                <select
-                  aria-label={`เลือกโมเดลสำหรับ ${profile.title}`}
-                  value={modelIds[profile.key] ?? ""}
-                  onChange={(event) => {
-                    setModelIds((current) => ({ ...current, [profile.key]: event.target.value }));
-                    if (event.target.value === backupModelIds[profile.key]) {
-                      setBackupModelIds((current) => ({ ...current, [profile.key]: "" }));
-                    }
-                  }}
-                  disabled={loading || !catalogAvailable}
-                >
-                  <option value="">โมเดลหลัก</option>
-                  {primaryModels.map((model) => (
-                    <option key={model.id} value={model.id}>{model.name} · {model.id}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label={`เลือกโมเดลสำรองของ ${profile.title}`}
-                  value={backupModelIds[profile.key] ?? ""}
-                  onChange={(event) => setBackupModelIds((current) => ({
-                    ...current,
-                    [profile.key]: event.target.value,
-                  }))}
-                  disabled={loading || !catalogAvailable}
-                >
-                  <option value="">โมเดลสำรอง (ถ้ามี)</option>
-                  {backupModels.map((model) => (
-                    <option key={model.id} value={model.id}>{model.name} · {model.id}</option>
-                  ))}
-                </select>
-              </label>
+                {search && (
+                  <div className="ai-model-search-results" role="list" aria-label="ผลการค้นหาโมเดล">
+                    {matchingModels.length > 0 ? matchingModels.map((model) => {
+                      const isPrimary = model.id === modelIds[profile.key];
+                      const isBackup = model.id === backupModelIds[profile.key];
 
-              {search && matchingModels.length === 0 && (
-                <p className="ai-model-no-results">ไม่พบโมเดลที่ค้นหา</p>
-              )}
+                      return (
+                        <div className="ai-model-search-result" key={model.id} role="listitem">
+                          <div className="ai-model-result-name">
+                            <strong>{model.name}</strong>
+                            <small>{model.id}</small>
+                          </div>
+                          <div className="ai-model-result-actions">
+                            <button
+                              aria-pressed={isPrimary}
+                              className={isPrimary ? "is-selected" : ""}
+                              onClick={() => {
+                                setModelIds((current) => ({ ...current, [profile.key]: model.id }));
+                                if (isBackup) {
+                                  setBackupModelIds((current) => ({ ...current, [profile.key]: "" }));
+                                }
+                              }}
+                              type="button"
+                            >
+                              {isPrimary ? "หลัก ✓" : "หลัก"}
+                            </button>
+                            <button
+                              aria-pressed={isBackup}
+                              className={isBackup ? "is-selected" : ""}
+                              disabled={isPrimary}
+                              onClick={() => setBackupModelIds((current) => ({ ...current, [profile.key]: model.id }))}
+                              type="button"
+                            >
+                              {isBackup ? "สำรอง ✓" : "สำรอง"}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }) : <p className="ai-model-no-results">ไม่พบโมเดลที่ค้นหา</p>}
+                    {models.filter((model) =>
+                      `${model.name} ${model.id}`.toLocaleLowerCase().includes(search),
+                    ).length > 12 && <p className="ai-model-result-limit">แสดง 12 รายการแรก พิมพ์เพิ่มเพื่อกรองให้แคบลง</p>}
+                  </div>
+                )}
+              </div>
+
+              <div className="ai-model-assigned-list">
+                <div className="ai-model-assigned-item">
+                  <span>โมเดลหลัก</span>
+                  <strong>{selectedModel?.name ?? "ยังไม่ได้เลือก"}</strong>
+                  {modelIds[profile.key] && (
+                    <button
+                      aria-label={`ล้างโมเดลหลักของ ${profile.title}`}
+                      onClick={() => {
+                        setModelIds((current) => ({ ...current, [profile.key]: "" }));
+                        setBackupModelIds((current) => ({ ...current, [profile.key]: "" }));
+                      }}
+                      type="button"
+                    >ล้าง</button>
+                  )}
+                </div>
+                <div className="ai-model-assigned-item">
+                  <span>โมเดลสำรอง</span>
+                  <strong>{modelsById.get(backupModelIds[profile.key] ?? "")?.name ?? "ยังไม่ได้เลือก"}</strong>
+                  {backupModelIds[profile.key] && (
+                    <button
+                      aria-label={`ล้างโมเดลสำรองของ ${profile.title}`}
+                      onClick={() => setBackupModelIds((current) => ({ ...current, [profile.key]: "" }))}
+                      type="button"
+                    >ล้าง</button>
+                  )}
+                </div>
+              </div>
 
               {selectedModel && (
                 <div className="ai-model-details">
