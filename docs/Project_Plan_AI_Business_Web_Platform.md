@@ -127,6 +127,8 @@
 
 ข้อมูลแต่ละรายการควรมีที่มาและสถานะ เช่น เจ้าของกรอก, AI ร่าง, ลูกค้าแจ้ง หรือแอดมินตรวจยืนยัน พร้อมผู้แก้ไขและเวลาแก้ไข ข้อมูลที่ยังไม่ยืนยันต้องแยกให้ชัด และค่าที่แอดมินยืนยันแล้วห้าม AI เขียนทับเองโดยไม่มีการอนุมัติ
 
+เมนู Super Admin “ฟอร์มธุรกิจ” จัดการแม่แบบตาม workflow พร้อม mapping จาก field ไปยังข้อมูลกลาง/ข้อมูลเฉพาะประเภท และ conversation harness ที่ใช้ flow คุยกับลูกค้าของแต่ละประเภท Harness ใช้ runtime ร่วมกัน แต่ต้องอ่าน form schema, ข้อมูลธุรกิจ และแนวทางการตอบที่ Owner กำหนดจาก tenant ปัจจุบันเท่านั้น; ห้ามนำกติกาหรือข้อมูลของอีก tenant มาปนกัน สำหรับงานสั่งผลิต flow ต้องถามสเปก จำนวน ไฟล์อ้างอิง และกำหนดส่งตามข้อมูลที่ต้องใช้ ไม่เดาราคาและไม่รับปากแทน Owner
+
 ### โควตาพื้นที่จัดเก็บไฟล์
 
 - กำหนดพื้นที่ Object Storage เริ่มต้น 50 MB ต่อ tenant/Owner; นับขนาดไฟล์ที่จัดเก็บจริง เช่น รูปสินค้า เอกสารนำเข้า และไฟล์ธุรกิจที่อัปโหลด ไม่รวมข้อมูลแถว/ข้อความในฐานข้อมูล
@@ -411,10 +413,10 @@ flowchart TD
 - `web/.env.example` ระบุ project URL แล้ว โดยเก็บ publishable key เป็น placeholder และไม่เก็บ key จริงหรือ secret ใน repository
 - ตั้งค่า Google OAuth และ Supabase runtime ใน Cloudflare Workers แล้ว; ผู้ใช้ยืนยันว่าทดสอบ Google sign-in ของ Owner และเข้า Workspace บน Worker ได้
 - OAuth callback บน Cloudflare Worker ต้องเลือก public origin ที่ผ่าน allowlist แทน origin ภายในของ adapter; callback ทั้ง Owner และ Super Admin ต้องกลับไปยัง Worker เดิม และต้องมี redirect URL ของแต่ละ callback ใน Supabase Auth allow list โดยคง Site URL เดิม
-- Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังเป็นหน้าต้นแบบและปุ่มบันทึกยังปิด เพราะยังไม่มีการเชื่อมฐานข้อมูลธุรกิจให้บันทึกจริง
+- Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังไม่เชื่อมการบันทึกจริง เมนู Super Admin “ฟอร์มธุรกิจ” แสดงโครงแม่แบบแรกสำหรับสั่งผลิต, mapping และแนวทาง conversation harness แบบอ่านอย่างเดียว
 - Super Admin มีเมนูการเชื่อมต่อที่ตรวจ OpenRouter ผ่าน `/api/v1/key` และ Thunder ผ่าน `/v1/me`; ทั้งสอง key เป็น Cloudflare Worker Secrets บน Production Worker `synapse` โดยไม่แสดงค่า. OpenRouter จำกัด $100 ต่อเดือนและไม่มีวันหมดอายุ; Thunder เป็น key บัญชีกลางสำหรับค่าสมาชิก Owner. เมนู `AI Model` โหลดเฉพาะโมเดล OpenRouter ที่รับภาพและรองรับ Tool Calling พร้อมบันทึกโมเดลของ AI Admin Owner และ AI Admin Super Admin แยกกัน; ระบบเรียก AI, metering, การแปลง FX และการหักเครดิต Owner ยังเป็นงานถัดไป
 - เมนูอื่นใน Workspace ส่วนใหญ่ยังเป็นตัวอย่างและยังไม่เปิดใช้งาน; ยังไม่มี flow สมัครธุรกิจแบบ self-service และให้คงการสมัครทั่วไปปิดไว้จนกว่า first-owner flow และ tenant/RLS พร้อมทดสอบ end-to-end
-- ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; migration ปัจจุบันครอบคลุมเฉพาะการตั้งค่าโมเดล AI ของแพลตฟอร์ม. ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไปเมนูอื่น
+- ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; migration ปัจจุบันครอบคลุมเฉพาะการตั้งค่าโมเดล AI ของแพลตฟอร์ม. ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant, field mapping และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไป workflow อื่น
 
 ### การทำงานเชิงรุกและจุดที่ต้องถามผู้ใช้
 

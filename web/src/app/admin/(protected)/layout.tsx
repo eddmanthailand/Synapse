@@ -30,6 +30,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <span className="workspace-nav-link">ภาพรวมระบบ</span>
           <Link className="workspace-nav-link" href="/admin/connections">การเชื่อมต่อ</Link>
           <Link className="workspace-nav-link" href="/admin/ai-model">AI Model</Link>
+          <Link className="workspace-nav-link" href="/admin/business-forms">ฟอร์มธุรกิจ</Link>
           <span className="workspace-nav-link is-unavailable">Owner และบริการ</span>
           <span className="workspace-nav-link is-unavailable">Landing Page</span>
         </nav>
