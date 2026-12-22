@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ownerCatalogHarness } from "@/lib/owner-catalog-harness";
 
 const businessTypes = [
   { key: "make-to-order", label: "สั่งผลิตสินค้า", state: "เริ่มก่อน" },
@@ -126,6 +127,12 @@ export default function AdminBusinessFormsPage() {
             <strong>กติกาสำคัญ</strong>
             <p>ไม่เดาราคา ไม่ยืนยันกำหนดส่งหรือรับงานแทน Owner เมื่อข้อมูลหรือกติกายังไม่ครบ</p>
           </div>
+        </section>
+        <section className="business-template-card business-conversation-harness" aria-labelledby="owner-catalog-harness-title">
+          <header><p className="eyebrow dark-eyebrow">AI OWNER HELPER · MAKE TO ORDER</p><h2 id="owner-catalog-harness-title">Harness ช่วย Owner ตั้งค่าสินค้าและวัตถุดิบ</h2><p>กติกาเฉพาะแม่แบบ ใช้จริงในตัวตรวจข้อมูลทดสอบ; ยังไม่เชื่อมโมเดลแชท</p></header>
+          <ol>{ownerCatalogHarness.steps.map(step=><li key={step}>{step}</li>)}</ol>
+          <div className="business-harness-rule"><strong>ขอบเขตและข้อควรระวัง</strong><ul>{ownerCatalogHarness.safeguards.map(step=><li key={step}>{step}</li>)}</ul></div>
+          <p><Link className="back-link" href="/admin/business-catalog-preview">เปิดตัวอย่างสินค้าและวัตถุดิบ →</Link></p>
         </section>
       </div>
     </section>

@@ -1,16 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import Link from "next/link";
+import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
+import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import BusinessSandbox from "@/components/business-sandbox";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
 const navigation = [
   { label: "ภาพรวม", path: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
-  { label: "AI Admin", path: "M12 3v3 M8 8h8a4 4 0 0 1 4 4v5H4v-5a4 4 0 0 1 4-4z M9 12h.01 M15 12h.01 M8 21v-4 M16 21v-4" },
   { label: "ข้อมูลธุรกิจ", path: "M4 21V5h16v16 M2 21h20 M8 9h2 M14 9h2 M8 13h2 M14 13h2 M10 21v-4h4v4" },
-  { label: "สินค้าและวัสดุ", path: "M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11 M7 5l10 4" },
-  { label: "หน้าร้านและลิงก์", path: "M4 10v11h16V10 M3 10l2-6h14l2 6z M9 21v-7h6v7" },
+  { label: "สินค้าและวัตถุดิบ", path: "M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11 M7 5l10 4" },
+  { label: "แค็ตตาล็อกสินค้า", path: "M4 10v11h16V10 M3 10l2-6h14l2 6z M9 21v-7h6v7" },
   { label: "ลูกค้าและบทสนทนา", path: "M4 5h16v13H9l-5 4z M8 10h8 M8 14h5" },
   { label: "รายการงานและใบเสนอราคา", path: "M6 3h8l4 4v14H6z M14 3v5h5 M9 12h6 M9 16h6" },
   { label: "ติดตามหลังการขาย", path: "M3 12a9 9 0 1 0 3-7 M3 3v6h6 M12 7v5l4 2" },
@@ -24,8 +25,16 @@ function MenuIcon({ path }: { path: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 
-export default function OwnerPreviewWorkspace() {
-  const [collapsed, setCollapsed] = useState(false);
+export default function OwnerPreviewWorkspace({screen="profile"}:{screen?:"profile"|"catalog"|"showcase"}) {
+  const [manualCollapsed,setCollapsed]=useState(false);
+  const [assistantOpen,setAssistantOpen]=useState(false),[colorOpen,setColorOpen]=useState(false),[expanded,setExpanded]=useState(false);
+  const collapsed=manualCollapsed||assistantOpen||colorOpen;
+  useEffect(()=>{
+    const listener=(event:Event)=>{const open=(event as CustomEvent<boolean>).detail;setColorOpen(open);if(open){setAssistantOpen(false);setExpanded(false)}};
+    window.addEventListener("owner-color-helper",listener);return()=>window.removeEventListener("owner-color-helper",listener);
+  },[]);
+  function toggleAssistant(){if(colorOpen){window.dispatchEvent(new Event("owner-color-helper-close"));return;}setAssistantOpen(open=>!open);setExpanded(false);}
+
   return (
     <div className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}`}>
       <aside id="owner-preview-sidebar" className="workspace-sidebar owner-preview-sidebar">
@@ -35,20 +44,23 @@ export default function OwnerPreviewWorkspace() {
           {navigation.map(({label, path}) => {
             const content = <><MenuIcon path={path}/><span className="owner-preview-menu-label">{label}</span></>;
             const tooltip = collapsed ? label : undefined;
-            return label === "ข้อมูลธุรกิจ" ? (
-              <Link aria-label={label} aria-current="page" title={tooltip} className="workspace-nav-link owner-preview-current" href="/admin/business-form-preview" key={label}>{content}</Link>
+            const href=label==="ข้อมูลธุรกิจ"?"/admin/business-form-preview":label==="สินค้าและวัตถุดิบ"?"/admin/business-catalog-preview":label==="แค็ตตาล็อกสินค้า"?"/admin/business-showcase-preview":null;
+            const current=screen==="profile"?label==="ข้อมูลธุรกิจ":screen==="catalog"?label==="สินค้าและวัตถุดิบ":label==="แค็ตตาล็อกสินค้า";
+            return href ? (
+              <Link aria-label={label} aria-current={current?"page":undefined} title={tooltip} className={"workspace-nav-link"+(current?" owner-preview-current":"")} href={href} key={label}>{content}</Link>
             ) : (
               <span aria-label={label} aria-disabled="true" className="workspace-nav-link is-unavailable" key={label} title={tooltip ?? "เมนูนี้ยังไม่เปิดใช้งาน"}>{content}</span>
             );
           })}
         </nav>
       </aside>
-      <div className="workspace-main">
+      <div className={"workspace-main admin-workspace-main"+(assistantOpen?" is-assistant-open":"")}>
         <header className="workspace-topbar owner-preview-topbar">
-          <div className="owner-preview-topbar-start"><button type="button" className="owner-sidebar-toggle" aria-label={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} title={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} aria-expanded={!collapsed} aria-controls="owner-preview-sidebar" onClick={() => setCollapsed(value => !value)}><MenuIcon path={collapsed ? "M3 4h18v16H3z M9 4v16 M13 9l4 3-4 3" : "M3 4h18v16H3z M9 4v16 M17 9l-4 3 4 3"}/></button><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span></div>
-          <Link href="/admin/business-forms">กลับ Super Admin</Link>
+          <div className="owner-preview-topbar-start"><button type="button" className="owner-sidebar-toggle" aria-label={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} title={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} aria-expanded={!collapsed} aria-controls="owner-preview-sidebar" disabled={assistantOpen||colorOpen} onClick={() => setCollapsed(value => !value)}><MenuIcon path={collapsed ? "M3 4h18v16H3z M9 4v16 M13 9l4 3-4 3" : "M3 4h18v16H3z M9 4v16 M17 9l-4 3 4 3"}/></button><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span></div>
+          <div className="admin-topbar-actions"><button type="button" className={"assistant-launcher"+(assistantOpen||colorOpen?" is-active":"")} aria-expanded={assistantOpen||colorOpen} onClick={toggleAssistant}><span aria-hidden="true">✦</span> AI ผู้ช่วย</button><Link href="/admin/business-forms">กลับ Super Admin</Link></div>
         </header>
-        <main className="workspace-content"><BusinessSandbox /></main>
+        <div className="admin-workspace-row"><main className="workspace-content admin-workspace-content">{screen==="profile"?<BusinessSandbox />:screen==="catalog"?<BusinessCatalogWorkspace/>:<CustomerCatalogPreview/>}</main>
+        {assistantOpen&&<aside className={"admin-assistant-panel"+(expanded?" is-expanded":"")} aria-label="AI ผู้ช่วย Owner"><header className="admin-assistant-header"><div><p className="admin-assistant-eyebrow">ผู้ช่วยของ Owner</p><h2>✦ AI ผู้ช่วย</h2></div><div className="admin-assistant-controls"><button type="button" aria-label={expanded?"ยุบแผง AI ผู้ช่วย":"ขยาย AI ผู้ช่วยเต็มหน้าจอ"} className="assistant-icon-button" onClick={()=>setExpanded(v=>!v)}>{expanded?"↙":"⛶"}</button><button type="button" aria-label="ปิด AI ผู้ช่วย" className="assistant-icon-button" onClick={()=>{setAssistantOpen(false);setExpanded(false)}}>×</button></div></header><div className="admin-assistant-body"><div className="admin-assistant-scope">ขอบเขต: {screen==="catalog"?"สินค้าและวัตถุดิบ":"ข้อมูลธุรกิจ"}</div><div className="admin-assistant-intro"><span className="admin-assistant-mark" aria-hidden="true">S</span><h3>ผู้ช่วยในการตั้งค่าร้าน</h3><p>{screen==="catalog"?"ช่วยแนะนำการสร้างสินค้า ไซซ์ สเปกวัตถุดิบ งานตกแต่ง และตรวจเงื่อนไขราคา":"ช่วยตรวจข้อมูลธุรกิจตามแม่แบบ"}</p></div><div className="admin-assistant-notice" role="status"><strong>พื้นที่ทดสอบผู้ช่วย</strong><span>ยังไม่เชื่อมโมเดลจริงและไม่แก้ไขข้อมูลอัตโนมัติ</span></div></div></aside>}</div>
       </div>
     </div>
   );
