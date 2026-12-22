@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BusinessLogoField from "@/components/business-logo-field";
+import { parseLogoAsset, type PreparedLogo } from "@/lib/business-logo";
 import { parseAnnualHolidays } from "@/lib/business-holidays";
 import BusinessHoursFields from "@/components/business-hours-fields";
 import { hoursError, parseBusinessHours } from "@/lib/business-hours";
@@ -26,6 +28,9 @@ export default function BusinessSandbox() {
   const [ready, setReady] = useState(false);
   const [showLegacyLocation, setShowLegacyLocation] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [logoDraft, setLogoDraft] = useState<PreparedLogo | null>(null);
+  const [removeLogo, setRemoveLogo] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
   const [selected, setSelected] = useState(0);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
   const pin = parseBusinessPin(values.location_latitude ?? "", values.location_longitude ?? "");
@@ -55,16 +60,31 @@ export default function BusinessSandbox() {
   }, []);
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (logoBusy) return;
     const invalid = contactFields.find(field => values[field.key]?.trim() && !contactLink(field.key, values[field.key]));
     if (invalid) { setSelected(0); window.location.hash = "section-0"; setStatus(`กรุณาตรวจสอบ ${invalid.label}`); return; }
     if (!parseAnnualHolidays(values.holiday_calendar ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus("กรุณาตรวจสอบปฏิทินวันหยุด"); return; }
     if (!parseBusinessHours(values.hours_weekly ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus(hoursError); return; }
     setSaving(true); setStatus("กำลังบันทึก…");
     try {
-      const res = await fetch("/api/admin/business-sandbox", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
-      if (!res.ok) throw new Error();
+      const payload={...values, remove_logo: removeLogo};
+      let res: Response;
+      if(logoDraft) {
+        const body=new FormData();
+        body.set("values", JSON.stringify(payload));
+        body.set("original",logoDraft.original);
+        body.set("small",logoDraft.small,"small.webp");
+        body.set("display",logoDraft.display,"display.webp");
+        body.set("width",String(logoDraft.width));
+        body.set("height",String(logoDraft.height));
+        res=await fetch("/api/admin/business-sandbox",{method:"PUT",body});
+      } else res=await fetch("/api/admin/business-sandbox",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const result=await res.json();
+      if (!res.ok) throw new Error(result.error || "บันทึกไม่สำเร็จ");
+      setValues(current=>({...current,logo_asset:result.logoAsset??""}));
+      setLogoDraft(null); setRemoveLogo(false);
       setStatus("บันทึกข้อมูลทดสอบแล้ว");
-    } catch { setStatus("บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { setSaving(false); }
+    } catch (error) { setStatus(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { setSaving(false); }
   }
   return <div className="business-page business-sandbox">
     <nav className="sandbox-section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">
@@ -75,6 +95,7 @@ export default function BusinessSandbox() {
         <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
         <div className="profile-fields sandbox-fields">
         {i === 0 && <div className="sandbox-template-label sandbox-field-wide"><span>แม่แบบธุรกิจ</span><strong>รับสั่งผลิตสินค้า</strong><small>ปรับรายละเอียดเฉพาะธุรกิจของคุณได้</small></div>}
+        {i===0 && <BusinessLogoField saved={removeLogo?null:parseLogoAsset(values.logo_asset)} draft={logoDraft} disabled={!ready||saving} onBusy={setLogoBusy} onChange={next=>{setLogoDraft(next);setRemoveLogo(false);setStatus("เตรียมโลโก้แล้ว กรุณากดบันทึกข้อมูล");}} onRemove={()=>{setLogoDraft(null);setRemoveLogo(true);setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}} />}
         {section.fields.length ? section.fields.map(([key, label]) => {
           const shortField = ["name", "legal_name", "type"].includes(key);
           if (key === "location" && !showLegacyLocation) return null;
@@ -112,7 +133,7 @@ export default function BusinessSandbox() {
         </div>}
         </div>
       </section>)}
-      <div className="profile-actions"><p role="status">{status}</p><button disabled={!ready || saving} type="submit">บันทึกข้อมูล</button></div>
+      <div className="profile-actions"><p role="status">{status}</p><button disabled={!ready || saving || logoBusy} type="submit">บันทึกข้อมูล</button></div>
     </form>
     {pinPickerOpen && <BusinessPinPicker pin={pin} onConfirm={setPin} onClose={() => setPinPickerOpen(false)} />}
   </div>;
