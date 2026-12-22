@@ -5,7 +5,7 @@ import { contactFields, contactLink } from "@/lib/business-contact";
 import { businessPinError, parseBusinessPin } from "@/lib/business-pin";
 
 export const dynamic = "force-dynamic";
-const keys = ["name", "type", "contact", "hours", "hours_weekly", "holiday_calendar", "location", "location_latitude", "location_longitude", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy", ...contactFields.map(field => field.key)] as const;
+const keys = ["name", "legal_name", "type", "contact", "hours", "hours_weekly", "holiday_calendar", "location", "physical_address", "service_area", "location_latitude", "location_longitude", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy", ...contactFields.map(field => field.key)] as const;
 
 async function context() {
   if (!hasSupabaseConfig() || !process.env.SUPER_ADMIN_EMAIL) return null;

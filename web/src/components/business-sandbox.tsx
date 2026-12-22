@@ -10,7 +10,7 @@ import BusinessPinPicker from "@/components/business-pin-picker";
 import { businessPinHref, parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
 
 const sections = [
-  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อธุรกิจ"], ["type", "ประเภทธุรกิจ"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "รายละเอียดเวลาเพิ่มเติม (ไม่บังคับ)"], ["location", "ที่ตั้งหรือพื้นที่ให้บริการ"]] },
+  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งผลิต"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "รายละเอียดเวลาเพิ่มเติม (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
   { title: "แบรนด์และเรื่องราว", fields: [["story", "เรื่องราว วิสัยทัศน์ และพันธกิจ"], ["brand", "จุดเด่นและกลุ่มลูกค้า"]] },
   { title: "รายการธุรกิจ", fields: [] },
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
@@ -24,6 +24,7 @@ export default function BusinessSandbox() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [status, setStatus] = useState("กำลังโหลดข้อมูลทดสอบ…");
   const [ready, setReady] = useState(false);
+  const [showLegacyLocation, setShowLegacyLocation] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(0);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
@@ -48,7 +49,7 @@ export default function BusinessSandbox() {
     fetch("/api/admin/business-sandbox", { cache: "no-store" }).then(async (res) => {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
-      if (active) { setValues(body.data); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
+      if (active) { setValues(body.data); setShowLegacyLocation(!!body.data?.location?.trim()); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
     }).catch(() => { if (active) setStatus("โหลดข้อมูลไม่ได้ กรุณาลองใหม่"); });
     return () => { active = false; };
   }, []);
@@ -72,11 +73,15 @@ export default function BusinessSandbox() {
     <form className="profile-sections" onSubmit={save}>
       {sections.map((section, i) => <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
         <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
-        <div className="profile-fields sandbox-fields">{section.fields.length ? section.fields.map(([key, label]) => {
-          const shortField = ["name", "type"].includes(key);
-          const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", type: "เช่น รับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", location: "เช่น กรุงเทพมหานคร และพื้นที่ใกล้เคียง" };
+        <div className="profile-fields sandbox-fields">
+        {i === 0 && <div className="sandbox-template-label sandbox-field-wide"><span>แม่แบบธุรกิจ</span><strong>รับสั่งผลิตสินค้า</strong><small>ปรับรายละเอียดเฉพาะธุรกิจของคุณได้</small></div>}
+        {section.fields.length ? section.fields.map(([key, label]) => {
+          const shortField = ["name", "legal_name", "type"].includes(key);
+          if (key === "location" && !showLegacyLocation) return null;
+          const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", legal_name: "เช่น บริษัท ตัวอย่าง จำกัด", type: "เช่น โรงงานรับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", physical_address: "เช่น บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์", service_area: "เช่น รับผลิตและจัดส่งทั่วประเทศ หรือระบุจังหวัดที่ให้บริการ", location: "ข้อความเดิมที่เคยบันทึกไว้" };
           const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
           const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
+          if (key === "location") return <div key={key} className="sandbox-field-wide contact-fields-stack business-legacy-location"><small>เก็บข้อมูลเดิมไว้เพื่ออ้างอิง กรุณาระบุที่อยู่จริงและพื้นที่บริการแยกในช่องใหม่</small>{input}</div>;
           if (key === "hours") return <div key={key} className="sandbox-field-wide contact-fields-stack">
             <BusinessHoursFields value={values.hours_weekly ?? ""} holidays={values.holiday_calendar ?? ""} disabled={!ready || saving} onHolidaysChange={value => { setValues(current => ({ ...current, holiday_calendar: value })); setStatus("เลือกวันหยุดแล้ว กรุณากดบันทึกข้อมูล"); }} onChange={value => {
               setValues(current => ({ ...current, hours_weekly: value }));

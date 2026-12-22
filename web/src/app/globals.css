@@ -2753,3 +2753,10 @@ a.workspace-nav-link:hover {
 @media(max-width:900px) { .holiday-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:560px) { .holiday-hero { padding:22px 30px 20px 16px; gap:10px; } .holiday-hero p { font-size:11px; } .holiday-overview { padding:12px 12px 0; gap:7px; } .holiday-metric, .holiday-year-control, .holiday-overview .holiday-legend { padding:9px; } .holiday-quarters { padding:16px 12px; } .holiday-calendar > .holiday-warning, .holiday-calendar > .holiday-source { margin:10px 12px 0; } .holiday-calendar .holiday-footer { padding:10px 12px; } }
 @media(prefers-reduced-motion:reduce) { .holiday-date { transition:none; } }
+
+.sandbox-template-label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; background: var(--mint); color: var(--green-dark); border-radius: 10px; font-size: 12px; }
+.sandbox-template-label > span { font-size: 11px; }
+.sandbox-template-label > strong { font-weight: 700; font-size: 13px; }
+.sandbox-template-label > small { margin-left: auto; color: #526b60; font-size: 11px; }
+.business-legacy-location { padding: 12px; background: #f4f6f5; border: 1px solid var(--line); border-radius: 10px; gap: 6px; }
+.business-legacy-location > small { color: #53655b; font-size: 11px; }
