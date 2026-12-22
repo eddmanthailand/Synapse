@@ -1,0 +1,55 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import BusinessSandbox from "@/components/business-sandbox";
+import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
+
+const navigation = [
+  { label: "ภาพรวม", path: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
+  { label: "AI Admin", path: "M12 3v3 M8 8h8a4 4 0 0 1 4 4v5H4v-5a4 4 0 0 1 4-4z M9 12h.01 M15 12h.01 M8 21v-4 M16 21v-4" },
+  { label: "ข้อมูลธุรกิจ", path: "M4 21V5h16v16 M2 21h20 M8 9h2 M14 9h2 M8 13h2 M14 13h2 M10 21v-4h4v4" },
+  { label: "สินค้าและบริการ", path: "M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11 M7 5l10 4" },
+  { label: "หน้าร้านและลิงก์", path: "M4 10v11h16V10 M3 10l2-6h14l2 6z M9 21v-7h6v7" },
+  { label: "ลูกค้าและบทสนทนา", path: "M4 5h16v13H9l-5 4z M8 10h8 M8 14h5" },
+  { label: "รายการงานและใบเสนอราคา", path: "M6 3h8l4 4v14H6z M14 3v5h5 M9 12h6 M9 16h6" },
+  { label: "ติดตามหลังการขาย", path: "M3 12a9 9 0 1 0 3-7 M3 3v6h6 M12 7v5l4 2" },
+  { label: "การเชื่อมต่อ", path: "M9 3v5 M15 3v5 M7 8h10v3a5 5 0 0 1-10 0z M12 16v5" },
+  { label: "AI Credit", path: "M13 2L5 14h6l-1 8 9-12h-6z" },
+  { label: "แพ็กสมาชิกและการชำระเงิน", path: "M3 5h18v14H3z M3 10h18 M7 15h4" },
+  { label: "พนักงานและสิทธิ์", path: "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9.5 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M17 5a3 3 0 0 1 0 6 M21 21v-2a4 4 0 0 0-3-4" },
+];
+
+function MenuIcon({ path }: { path: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
+}
+
+export default function OwnerPreviewWorkspace() {
+  const [collapsed, setCollapsed] = useState(false);
+  return (
+    <div className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}`}>
+      <aside id="owner-preview-sidebar" className="workspace-sidebar owner-preview-sidebar">
+        <div className="workspace-brand">{collapsed ? <SynapseMark className="owner-preview-compact-logo"/> : <SynapseLogo />}</div>
+        {!collapsed && <p className="workspace-label">พื้นที่ทดสอบ OWNER</p>}
+        <nav className="workspace-nav" aria-label="เมนู Owner">
+          {navigation.map(({label, path}) => {
+            const content = <><MenuIcon path={path}/><span className="owner-preview-menu-label">{label}</span></>;
+            const tooltip = collapsed ? label : undefined;
+            return label === "ข้อมูลธุรกิจ" ? (
+              <Link aria-label={label} aria-current="page" title={tooltip} className="workspace-nav-link owner-preview-current" href="/admin/business-form-preview" key={label}>{content}</Link>
+            ) : (
+              <span aria-label={label} aria-disabled="true" className="workspace-nav-link is-unavailable" key={label} title={tooltip ?? "เมนูนี้ยังไม่เปิดใช้งาน"}>{content}</span>
+            );
+          })}
+        </nav>
+      </aside>
+      <div className="workspace-main">
+        <header className="workspace-topbar owner-preview-topbar">
+          <div className="owner-preview-topbar-start"><button type="button" className="owner-sidebar-toggle" aria-label={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} title={collapsed ? "ขยายไซด์บาร์" : "ยุบไซด์บาร์"} aria-expanded={!collapsed} aria-controls="owner-preview-sidebar" onClick={() => setCollapsed(value => !value)}><MenuIcon path={collapsed ? "M3 4h18v16H3z M9 4v16 M13 9l4 3-4 3" : "M3 4h18v16H3z M9 4v16 M17 9l-4 3 4 3"}/></button><span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span></div>
+          <Link href="/admin/business-forms">กลับ Super Admin</Link>
+        </header>
+        <main className="workspace-content"><BusinessSandbox /></main>
+      </div>
+    </div>
+  );
+}
