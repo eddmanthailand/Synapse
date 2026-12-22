@@ -8,6 +8,7 @@ import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import { LineTestInbox } from "@/components/customer-chat/line-test-inbox";
+import OwnerAiCredit from "@/components/owner-ai-credit";
 import BusinessSandbox from "@/components/business-sandbox";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
@@ -68,7 +69,7 @@ function MenuIcon({ path }: { path: string }) {
 export default function OwnerPreviewWorkspace({
   screen = "profile",
 }: {
-  screen?: "profile" | "catalog" | "showcase" | "customers";
+  screen?: "profile" | "catalog" | "showcase" | "customers" | "credits";
 }) {
   const [manualCollapsed, setCollapsed] = useState(screen === "customers");
   const [assistantOpen, setAssistantOpen] = useState(false),
@@ -163,7 +164,7 @@ export default function OwnerPreviewWorkspace({
                       ? "/admin/business-showcase-preview"
                       : label === "ลูกค้าและ Chat"
                         ? "/admin/customer-chat-preview"
-                        : null;
+                        : label === "AI Credit" ? "/admin/ai-credit-preview" : null;
               const current =
                 screen === "profile"
                   ? label === "ข้อมูลธุรกิจ"
@@ -171,7 +172,7 @@ export default function OwnerPreviewWorkspace({
                     ? label === "สินค้าและวัตถุดิบ"
                     : screen === "showcase"
                       ? label === "แค็ตตาล็อกสินค้า"
-                      : label === "ลูกค้าและ Chat";
+                      : screen === "credits" ? label === "AI Credit" : label === "ลูกค้าและ Chat";
               return href ? (
                 <Link
                   aria-label={label}
@@ -231,13 +232,15 @@ export default function OwnerPreviewWorkspace({
                 <BusinessCatalogWorkspace />
               ) : screen === "showcase" ? (
                 <CustomerCatalogPreview />
+              ) : screen === "credits" ? (
+                <OwnerAiCredit />
               ) : (
                 <LineTestInbox />
               )}
             </main>
             {assistantOpen && (
               <FloatingOwnerAssistant
-                screen={screen === "customers" ? "profile" : screen}
+                screen={screen === "customers" || screen === "credits" ? "profile" : screen}
                 onClose={() => setAssistantOpen(false)}
               />
             )}

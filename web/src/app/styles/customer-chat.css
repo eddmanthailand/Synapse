@@ -731,3 +731,15 @@
   .live-customer-chat .chat-compose-box {align-items:stretch;flex-direction:column}
   .live-customer-chat .chat-compose-box button {align-self:flex-end}
 }
+
+.credit-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.credit-summary>div,.credit-history{border:1px solid #dbe7dc;border-radius:12px;background:#fff;padding:16px}
+.credit-summary>div{display:grid;gap:6px}
+.credit-summary small,.credit-row small{color:#637968;font-size:12px}
+.credit-summary strong{font-size:24px;color:#2e5f41;overflow-wrap:anywhere}
+.credit-history{padding:4px 14px}
+.credit-row{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #e5ece5}
+.credit-row:last-child{border:0}
+.credit-row>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.credit-row>div:last-child{text-align:right}
+@container(max-width:550px){.credit-summary{grid-template-columns:1fr;gap:6px}.credit-summary>div{display:flex;justify-content:space-between;align-items:center;padding:10px}.credit-summary strong{font-size:18px}}
