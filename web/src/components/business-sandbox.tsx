@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BusinessBrandFields from "@/components/business-brand-fields";
 import BusinessLogoField from "@/components/business-logo-field";
 import { parseLogoAsset, type PreparedLogo } from "@/lib/business-logo";
 import { parseAnnualHolidays } from "@/lib/business-holidays";
@@ -27,6 +28,7 @@ export default function BusinessSandbox() {
   const [status, setStatus] = useState("กำลังโหลดข้อมูลทดสอบ…");
   const [ready, setReady] = useState(false);
   const [showLegacyLocation, setShowLegacyLocation] = useState(false);
+  const [showLegacyBrand, setShowLegacyBrand] = useState(false);
   const [saving, setSaving] = useState(false);
   const [logoDraft, setLogoDraft] = useState<PreparedLogo | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -54,7 +56,7 @@ export default function BusinessSandbox() {
     fetch("/api/admin/business-sandbox", { cache: "no-store" }).then(async (res) => {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
-      if (active) { setValues(body.data); setShowLegacyLocation(!!body.data?.location?.trim()); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
+      if (active) { setValues(body.data); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
     }).catch(() => { if (active) setStatus("โหลดข้อมูลไม่ได้ กรุณาลองใหม่"); });
     return () => { active = false; };
   }, []);
@@ -96,12 +98,15 @@ export default function BusinessSandbox() {
         <div className="profile-fields sandbox-fields">
         {i === 0 && <div className="sandbox-template-label sandbox-field-wide"><span>แม่แบบธุรกิจ</span><strong>รับสั่งผลิตสินค้า</strong><small>ปรับรายละเอียดเฉพาะธุรกิจของคุณได้</small></div>}
         {i===0 && <BusinessLogoField saved={removeLogo?null:parseLogoAsset(values.logo_asset)} draft={logoDraft} disabled={!ready||saving} onBusy={setLogoBusy} onChange={next=>{setLogoDraft(next);setRemoveLogo(false);setStatus("เตรียมโลโก้แล้ว กรุณากดบันทึกข้อมูล");}} onRemove={()=>{setLogoDraft(null);setRemoveLogo(true);setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}} />}
+        {i===1 && <BusinessBrandFields values={values} disabled={!ready||saving} onChange={(key,value)=>{setValues(current=>({...current,[key]:value}));setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}}/>}
+        {i===1 && showLegacyBrand && <p className="sandbox-field-wide brand-legacy-note">ข้อมูลเดิมสำหรับอ้างอิง กรุณาย้ายไปช่องแยกด้านบนหากต้องการ ระบบไม่เปลี่ยนข้อมูลเดิมอัตโนมัติ</p>}
         {section.fields.length ? section.fields.map(([key, label]) => {
           const shortField = ["name", "legal_name", "type"].includes(key);
           if (key === "location" && !showLegacyLocation) return null;
+          if (i === 1 && !showLegacyBrand) return null;
           const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", legal_name: "เช่น บริษัท ตัวอย่าง จำกัด", type: "เช่น โรงงานรับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", physical_address: "เช่น บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์", service_area: "เช่น รับผลิตและจัดส่งทั่วประเทศ หรือระบุจังหวัดที่ให้บริการ", location: "ข้อความเดิมที่เคยบันทึกไว้" };
           const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
-          const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
+          const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{i===1 ? label+" (ข้อมูลเดิม)" : label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
           if (key === "location") return <div key={key} className="sandbox-field-wide contact-fields-stack business-legacy-location"><small>เก็บข้อมูลเดิมไว้เพื่ออ้างอิง กรุณาระบุที่อยู่จริงและพื้นที่บริการแยกในช่องใหม่</small>{input}</div>;
           if (key === "hours") return <div key={key} className="sandbox-field-wide contact-fields-stack">
             <BusinessHoursFields value={values.hours_weekly ?? ""} holidays={values.holiday_calendar ?? ""} disabled={!ready || saving} onHolidaysChange={value => { setValues(current => ({ ...current, holiday_calendar: value })); setStatus("เลือกวันหยุดแล้ว กรุณากดบันทึกข้อมูล"); }} onChange={value => {
