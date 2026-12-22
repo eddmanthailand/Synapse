@@ -1,0 +1,194 @@
+import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models?supported_parameters=tools";
+const profileKeys = new Set(["owner_ai_admin", "super_admin_ai_admin"]);
+
+type Model = {
+  id: string;
+  name: string;
+  contextLength: number | null;
+  promptPrice: string | null;
+  completionPrice: string | null;
+};
+
+type SavedSetting = {
+  profile: string;
+  model_id: string;
+  markup_multiplier: number | null;
+  updated_at: string;
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function asModel(value: unknown): Model | null {
+  const item = asRecord(value);
+  if (!item || typeof item.id !== "string") return null;
+
+  const architecture = asRecord(item.architecture);
+  const inputModalities = architecture?.input_modalities;
+  const supportedParameters = item.supported_parameters;
+
+  if (
+    !Array.isArray(inputModalities) ||
+    !inputModalities.includes("image") ||
+    !Array.isArray(supportedParameters) ||
+    !supportedParameters.includes("tools")
+  ) {
+    return null;
+  }
+
+  const pricing = asRecord(item.pricing);
+  const contextLength = typeof item.context_length === "number"
+    ? item.context_length
+    : null;
+
+  return {
+    id: item.id,
+    name: typeof item.name === "string" ? item.name : item.id,
+    contextLength,
+    promptPrice: typeof pricing?.prompt === "string" ? pricing.prompt : null,
+    completionPrice: typeof pricing?.completion === "string" ? pricing.completion : null,
+  };
+}
+
+async function getAdminContext() {
+  const allowedEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+  if (!allowedEmail || !hasSupabaseConfig()) {
+    return { response: Response.json({ error: "การตั้งค่าผู้ดูแลระบบยังไม่ครบ" }, { status: 503 }) };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  const email = data.user?.email?.trim().toLowerCase();
+
+  if (error || !data.user || email !== allowedEmail) {
+    return { response: Response.json({ error: "ไม่มีสิทธิ์ใช้งาน" }, { status: 403 }) };
+  }
+
+  return { supabase, userId: data.user.id };
+}
+
+async function getModels(): Promise<Model[] | null> {
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await fetch(OPENROUTER_MODELS_URL, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) return null;
+    const payload = asRecord(await response.json());
+    if (!Array.isArray(payload?.data)) return null;
+
+    return payload.data
+      .map(asModel)
+      .filter((model): model is Model => model !== null)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function GET() {
+  const admin = await getAdminContext();
+  if ("response" in admin) return admin.response;
+
+  const [{ data, error }, models] = await Promise.all([
+    admin.supabase
+      .from("platform_ai_model_settings")
+      .select("profile, model_id, markup_multiplier, updated_at"),
+    getModels(),
+  ]);
+
+  if (error) {
+    return Response.json({ error: "โหลดการตั้งค่าโมเดลไม่สำเร็จ" }, { status: 500 });
+  }
+
+  return Response.json({
+    models: models ?? [],
+    settings: (data ?? []) as SavedSetting[],
+    catalogAvailable: models !== null,
+  });
+}
+
+export async function PUT(request: Request) {
+  const admin = await getAdminContext();
+  if ("response" in admin) return admin.response;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  const payload = asRecord(body);
+  const profile = payload?.profile;
+  const modelId = payload?.modelId;
+  const markupInput = payload?.markupMultiplier;
+
+  if (
+    typeof profile !== "string" ||
+    !profileKeys.has(profile) ||
+    typeof modelId !== "string" ||
+    !modelId.trim()
+  ) {
+    return Response.json({ error: "เลือกรูปแบบ AI และโมเดลให้ครบ" }, { status: 400 });
+  }
+
+  let markupMultiplier: number | null = null;
+  if (profile === "owner_ai_admin") {
+    if (markupInput === null || markupInput === "") {
+      markupMultiplier = null;
+    } else if (
+      typeof markupInput === "number" &&
+      Number.isFinite(markupInput) &&
+      markupInput >= 1 &&
+      markupInput <= 1000
+    ) {
+      markupMultiplier = markupInput;
+    } else {
+      return Response.json({ error: "Markup ต้องเป็นตัวคูณตั้งแต่ 1 ถึง 1000" }, { status: 400 });
+    }
+  }
+
+  const models = await getModels();
+  if (!models) {
+    return Response.json({ error: "โหลดรายการโมเดลจาก OpenRouter ไม่สำเร็จ" }, { status: 503 });
+  }
+  if (!models.some((model) => model.id === modelId)) {
+    return Response.json({ error: "โมเดลนี้ไม่อยู่ในรายการที่รองรับภาพและเครื่องมือแล้ว" }, { status: 400 });
+  }
+
+  const { data, error } = await admin.supabase
+    .from("platform_ai_model_settings")
+    .upsert({
+      profile,
+      model_id: modelId,
+      markup_multiplier: markupMultiplier,
+      updated_by: admin.userId,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "profile" })
+    .select("profile, model_id, markup_multiplier, updated_at")
+    .single();
+
+  if (error || !data) {
+    return Response.json({ error: "บันทึกการตั้งค่าไม่สำเร็จ" }, { status: 500 });
+  }
+
+  return Response.json({ setting: data as SavedSetting });
+}

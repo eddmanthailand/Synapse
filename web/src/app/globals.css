@@ -617,6 +617,16 @@ a {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: #a27e2b;
+}
+
+.ai-model-preview-pill.is-online {
+  border-color: #d9e7dc;
+  background: #f2f8f3;
+  color: #3e7351;
+}
+
+.ai-model-preview-pill.is-online > span {
   background: #54a572;
 }
 
@@ -724,7 +734,7 @@ a {
   box-shadow: 0 8px 28px rgba(22, 43, 39, 0.035);
 }
 
-.ai-model-profile-super-admin {
+.ai-model-profile-super_admin_ai_admin {
   border-color: #dedfec;
 }
 
@@ -746,7 +756,7 @@ a {
   font: 700 10px Arial, sans-serif;
 }
 
-.ai-model-profile-super-admin .ai-model-profile-number {
+.ai-model-profile-super_admin_ai_admin .ai-model-profile-number {
   background: #f0f0f8;
   color: #5d628d;
 }
@@ -774,6 +784,12 @@ a {
   color: #846b37;
   font-size: 9px;
   white-space: nowrap;
+}
+
+.ai-model-status.is-ready {
+  border-color: #cce8d8;
+  background: #eff9f3;
+  color: #26734b;
 }
 
 .ai-model-profile-description {
@@ -812,6 +828,36 @@ a {
   color: #919b94;
   font-size: 9px;
   font-weight: 400;
+}
+
+.ai-model-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  border: 1px solid #e7ece8;
+  border-radius: 9px;
+  padding: 10px;
+  background: #fbfcfb;
+}
+
+.ai-model-details > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ai-model-details span {
+  color: #89958d;
+  font-size: 8px;
+}
+
+.ai-model-details strong {
+  overflow-wrap: anywhere;
+  color: #405448;
+  font-size: 9px;
+  line-height: 1.45;
 }
 
 .ai-model-feature-list {
@@ -873,7 +919,7 @@ a {
   background: #f4f8f4;
 }
 
-.ai-model-profile-super-admin .ai-model-billing-note {
+.ai-model-profile-super_admin_ai_admin .ai-model-billing-note {
   background: #f6f6fa;
 }
 
@@ -890,7 +936,7 @@ a {
   font-weight: 700;
 }
 
-.ai-model-profile-super-admin .ai-model-billing-icon {
+.ai-model-profile-super_admin_ai_admin .ai-model-billing-icon {
   background: #e8e9f3;
   color: #5b6286;
 }
@@ -905,6 +951,103 @@ a {
   color: #738078;
   font-size: 9px;
   line-height: 1.6;
+}
+
+.ai-model-markup-field {
+  margin: 13px 0;
+}
+
+.ai-model-markup-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-model-markup-input input {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #dfe7e1;
+  border-radius: 8px;
+  padding: 0 11px;
+  background: #fff;
+  color: #33483a;
+  font: inherit;
+  font-size: 12px;
+}
+
+.ai-model-markup-input input:focus-visible {
+  outline: 3px solid rgba(13, 107, 86, 0.14);
+}
+
+.ai-model-markup-input > span {
+  color: #63776a;
+  font-size: 12px;
+}
+
+.ai-model-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.ai-model-save-row > small {
+  color: #849087;
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.ai-model-save-button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #0d6b56;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ai-model-save-button:hover:not(:disabled) {
+  background: #075744;
+}
+
+.ai-model-save-button:disabled {
+  background: #dfe9e1;
+  color: #6c7f72;
+  cursor: not-allowed;
+}
+
+.ai-model-message {
+  margin: 12px 0;
+  border: 1px solid;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ai-model-message.is-error {
+  border-color: #efd5d1;
+  background: #fff7f5;
+  color: #984b41;
+}
+
+.ai-model-message.is-success {
+  border-color: #cce8d8;
+  background: #eff9f3;
+  color: #26734b;
+}
+
+.ai-model-loading {
+  margin: 14px 0;
+  border: 1px dashed #dbe4dd;
+  border-radius: 10px;
+  padding: 15px;
+  color: #66776d;
+  font-size: 11px;
 }
 
 .ai-model-footer {
@@ -922,21 +1065,6 @@ a {
   line-height: 1.6;
 }
 
-.ai-model-footer button {
-  min-height: 36px;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 14px;
-  background: #dfe9e1;
-  color: #6c7f72;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.ai-model-footer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.75;
-}
 
 .workspace-sidebar {
   position: sticky;

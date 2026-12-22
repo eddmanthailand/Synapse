@@ -407,14 +407,14 @@ flowchart TD
 
 - เลือก Next.js 16 App Router และ TypeScript สำหรับเว็บแอป โดยเก็บแอปไว้ใน `web/`; ใช้ `@supabase/ssr` และ Supabase JavaScript client แบบ pin เวอร์ชันเพื่อรองรับ Google OAuth และ cookie session
 - Deploy เว็บด้วย Cloudflare Workers Free บน `workers.dev`; ใช้ Worker ที่ deploy แล้วตรวจงานจริงผ่าน URL เดียว ส่วน local server ของ Cloud ไม่ได้เปิดเป็นลิงก์ให้ผู้ใช้ดูโดยตรง
-- สร้างโปรเจค Supabase `Synapse` ใน organization `Synapsecore` สำเร็จแล้ว: project ref `cjjudxeubfhfcslzavds`, region `ap-southeast-1` (Singapore), Postgres 17.12, สถานะ `ACTIVE_HEALTHY`; ขณะตรวจสอบยังไม่มีตารางใน schema `public`
+- สร้างโปรเจค Supabase `Synapse` ใน organization `Synapsecore` สำเร็จแล้ว: project ref `cjjudxeubfhfcslzavds`, region `ap-southeast-1` (Singapore), Postgres 17.12, สถานะ `ACTIVE_HEALTHY`; มีตารางตั้งค่าโมเดล AI ของแพลตฟอร์มใน `public` ซึ่งเปิด RLS และจำกัดการอ่าน/เขียนไว้กับบัญชี Super Admin
 - `web/.env.example` ระบุ project URL แล้ว โดยเก็บ publishable key เป็น placeholder และไม่เก็บ key จริงหรือ secret ใน repository
 - ตั้งค่า Google OAuth และ Supabase runtime ใน Cloudflare Workers แล้ว; ผู้ใช้ยืนยันว่าทดสอบ Google sign-in ของ Owner และเข้า Workspace บน Worker ได้
 - OAuth callback บน Cloudflare Worker ต้องเลือก public origin ที่ผ่าน allowlist แทน origin ภายในของ adapter; callback ทั้ง Owner และ Super Admin ต้องกลับไปยัง Worker เดิม และต้องมี redirect URL ของแต่ละ callback ใน Supabase Auth allow list โดยคง Site URL เดิม
 - Owner workspace shell และหน้าออกแบบข้อมูลธุรกิจมีแล้ว; แถบบนแสดงอีเมลบัญชี Owner ที่ผ่านการตรวจสิทธิ์ ส่วนฟอร์มข้อมูลธุรกิจยังเป็นหน้าต้นแบบและปุ่มบันทึกยังปิด เพราะยังไม่มีการเชื่อมฐานข้อมูลธุรกิจให้บันทึกจริง
-- Super Admin มีเมนูการเชื่อมต่อที่ตรวจ OpenRouter ผ่าน `/api/v1/key` และ Thunder ผ่าน `/v1/me`; ทั้งสอง key ถูกติดตั้งเป็น Cloudflare Worker Secrets บน Production Worker `synapse` แล้วโดยไม่แสดงค่า. OpenRouter จำกัด $100 ต่อเดือนและไม่มีวันหมดอายุ; Thunder เป็น key บัญชีกลางสำหรับค่าสมาชิก Owner. แผง AI ยังไม่ส่งคำถามไป OpenRouter และระบบยังไม่สร้าง QR/ตรวจสลิปจนกว่าจะทำ flow เหล่านั้นแยก
+- Super Admin มีเมนูการเชื่อมต่อที่ตรวจ OpenRouter ผ่าน `/api/v1/key` และ Thunder ผ่าน `/v1/me`; ทั้งสอง key เป็น Cloudflare Worker Secrets บน Production Worker `synapse` โดยไม่แสดงค่า. OpenRouter จำกัด $100 ต่อเดือนและไม่มีวันหมดอายุ; Thunder เป็น key บัญชีกลางสำหรับค่าสมาชิก Owner. เมนู `AI Model` โหลดเฉพาะโมเดล OpenRouter ที่รับภาพและรองรับ Tool Calling พร้อมบันทึกโมเดลของ AI Admin Owner และ AI Admin Super Admin แยกกัน; ระบบเรียก AI, metering, การแปลง FX และการหักเครดิต Owner ยังเป็นงานถัดไป
 - เมนูอื่นใน Workspace ส่วนใหญ่ยังเป็นตัวอย่างและยังไม่เปิดใช้งาน; ยังไม่มี flow สมัครธุรกิจแบบ self-service และให้คงการสมัครทั่วไปปิดไว้จนกว่า first-owner flow และ tenant/RLS พร้อมทดสอบ end-to-end
-- ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไปเมนูอื่น
+- ยังไม่มี migration ของ tenant, RLS และข้อมูลธุรกิจใน repository; migration ปัจจุบันครอบคลุมเฉพาะการตั้งค่าโมเดล AI ของแพลตฟอร์ม. ขั้นถัดไปคือกำหนด schema ของบัญชี/tenant และข้อมูลธุรกิจ แล้วเชื่อมฟอร์ม Owner กับ Supabase ก่อนขยายไปเมนูอื่น
 
 ### การทำงานเชิงรุกและจุดที่ต้องถามผู้ใช้
 
