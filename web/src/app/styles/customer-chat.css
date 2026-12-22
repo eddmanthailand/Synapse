@@ -718,3 +718,8 @@
   .line-test-layout[data-mobile-pane="chat"] .chat-inbox { display: flex; max-height: 200px; }
   .line-test-layout .chat-thread { min-height: 380px; }
 }
+.line-test-layout .chat-thread-heading {justify-content:space-between;flex-wrap:wrap}
+.line-test-layout .chat-composer textarea {width:100%;min-height:76px}
+.line-test-layout .chat-composer .chat-compose-actions {display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.line-test-layout .chat-compose-actions small {color:#647565;font-size:12px}
+.line-test-layout .chat-ai-switch:disabled {opacity:.65;cursor:not-allowed}
