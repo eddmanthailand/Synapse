@@ -1,9 +1,10 @@
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
+import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import { contactFields, contactLink } from "@/lib/business-contact";
 import { businessPinError, parseBusinessPin } from "@/lib/business-pin";
 
 export const dynamic = "force-dynamic";
-const keys = ["name", "type", "contact", "hours", "location", "location_latitude", "location_longitude", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy", ...contactFields.map(field => field.key)] as const;
+const keys = ["name", "type", "contact", "hours", "hours_weekly", "location", "location_latitude", "location_longitude", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy", ...contactFields.map(field => field.key)] as const;
 
 async function context() {
   if (!hasSupabaseConfig() || !process.env.SUPER_ADMIN_EMAIL) return null;
@@ -34,6 +35,7 @@ export async function PUT(request: Request) {
     if (typeof value !== "string" || value.length > 10000) return Response.json({ error: "ข้อมูลยาวเกินกำหนดหรือไม่ถูกต้อง" }, { status: 400 });
     values[key] = value.trim();
   }
+  if (!parseBusinessHours(values.hours_weekly)) return Response.json({ error: hoursError }, { status: 400 });
   for (const field of contactFields) {
     const value = values[field.key];
     if (value.length > 2048 || (value && !contactLink(field.key, value))) return Response.json({ error: `กรุณาตรวจสอบ ${field.label}` }, { status: 400 });

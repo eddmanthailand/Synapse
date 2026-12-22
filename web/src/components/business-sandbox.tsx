@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BusinessHoursFields from "@/components/business-hours-fields";
+import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import BusinessContactFields from "@/components/business-contact-fields";
 import { contactFields, contactLink } from "@/lib/business-contact";
 import BusinessPinPicker from "@/components/business-pin-picker";
 import { businessPinHref, parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
 
 const sections = [
-  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อธุรกิจ"], ["type", "ประเภทธุรกิจ"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "เวลาให้บริการ"], ["location", "ที่ตั้งหรือพื้นที่ให้บริการ"]] },
+  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อธุรกิจ"], ["type", "ประเภทธุรกิจ"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "รายละเอียดเวลาเพิ่มเติม (ไม่บังคับ)"], ["location", "ที่ตั้งหรือพื้นที่ให้บริการ"]] },
   { title: "แบรนด์และเรื่องราว", fields: [["story", "เรื่องราว วิสัยทัศน์ และพันธกิจ"], ["brand", "จุดเด่นและกลุ่มลูกค้า"]] },
   { title: "รายการธุรกิจ", fields: [] },
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
@@ -53,6 +55,7 @@ export default function BusinessSandbox() {
     event.preventDefault();
     const invalid = contactFields.find(field => values[field.key]?.trim() && !contactLink(field.key, values[field.key]));
     if (invalid) { setSelected(0); window.location.hash = "section-0"; setStatus(`กรุณาตรวจสอบ ${invalid.label}`); return; }
+    if (!parseBusinessHours(values.hours_weekly ?? "")) { setSelected(0); window.location.hash = "section-0"; setStatus(hoursError); return; }
     setSaving(true); setStatus("กำลังบันทึก…");
     try {
       const res = await fetch("/api/admin/business-sandbox", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
@@ -68,10 +71,17 @@ export default function BusinessSandbox() {
       {sections.map((section, i) => <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
         <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
         <div className="profile-fields sandbox-fields">{section.fields.length ? section.fields.map(([key, label]) => {
-          const shortField = ["name", "type", "hours"].includes(key);
+          const shortField = ["name", "type"].includes(key);
           const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", type: "เช่น รับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", location: "เช่น กรุงเทพมหานคร และพื้นที่ใกล้เคียง" };
           const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
           const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
+          if (key === "hours") return <div key={key} className="sandbox-field-wide contact-fields-stack">
+            <BusinessHoursFields value={values.hours_weekly ?? ""} disabled={!ready || saving} onChange={value => {
+              setValues(current => ({ ...current, hours_weekly: value }));
+              setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
+            }} />
+            {input}
+          </div>;
           if (key !== "contact") return input;
           return <div key={key} className="sandbox-field-wide contact-fields-stack">
             <BusinessContactFields values={values} disabled={!ready || saving} onChange={(field, value) => {

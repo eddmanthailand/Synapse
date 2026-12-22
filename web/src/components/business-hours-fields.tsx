@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { dayForMode, emptyBusinessHours, hourModes, parseBusinessHours, weekdays, type BusinessHours, type DayHours, type HourMode } from "@/lib/business-hours";
+
+const modeLabels: Record<HourMode, string> = { unset: "ยังไม่ระบุ", open: "เปิดตามเวลา", closed: "ปิด", appointment: "ตามนัด", all_day: "เปิด 24 ชม." };
+const two = (n: number) => String(n).padStart(2, "0");
+const hours = Array.from({ length: 24 }, (_, i) => two(i));
+const mins = Array.from({ length: 12 }, (_, i) => two(i * 5));
+
+function TimeSelect({ value, label, disabled, onChange }: { value: string; label: string; disabled: boolean; onChange: (value: string) => void }) {
+  const [hour, minute] = value.split(":");
+  const minuteOptions = Array.from(new Set([...mins, minute])).sort();
+  return <div className="hours-time-select"><span>{label}</span><div>
+    <select aria-label={label + " ชั่วโมง"} disabled={disabled} value={hour} onChange={e => onChange(e.target.value + ":" + minute)}>{hours.map(h => <option key={h}>{h}</option>)}</select>
+    <span aria-hidden="true">:</span>
+    <select aria-label={label + " นาที"} disabled={disabled} value={minute} onChange={e => onChange(hour + ":" + e.target.value)}>{minuteOptions.map(m => <option key={m}>{m}</option>)}</select>
+  </div></div>;
+}
+
+function DayRow({ label, day, disabled, onChange, allowUnset = true }: { label: string; day: DayHours; disabled: boolean; onChange: (value: DayHours) => void; allowUnset?: boolean }) {
+  return <div className="hours-day-row"><strong>{label}</strong>
+    <select aria-label={`สถานะ ${label}`} disabled={disabled} value={day.mode} onChange={e => onChange(dayForMode(e.target.value as HourMode))}>
+      {hourModes.filter(mode => allowUnset || mode !== "unset").map(mode => <option value={mode} key={mode}>{modeLabels[mode]}</option>)}
+    </select>
+    <div className="hours-ranges">
+      {day.mode === "open" && day.ranges.map((range, index) => <div className="hours-range" key={index}>
+        <TimeSelect value={range.start} label={`${label} เปิด ช่วง ${index + 1}`} disabled={disabled} onChange={start => onChange({ ...day, ranges: day.ranges.map((r, i) => i === index ? { ...r, start } : r) })} />
+        <TimeSelect value={range.end} label={`${label} ปิด ช่วง ${index + 1}`} disabled={disabled} onChange={end => onChange({ ...day, ranges: day.ranges.map((r, i) => i === index ? { ...r, end } : r) })} />
+        {index > 0 && <button type="button" className="pin-clear" aria-label={`ลบช่วง ${index + 1} ${label}`} disabled={disabled} onClick={() => onChange({ ...day, ranges: day.ranges.filter((_, i) => i !== index) })}>ลบ</button>}
+        {range.end < range.start && <small>ปิดวันถัดไป</small>}
+      </div>)}
+      {day.mode === "open" && day.ranges.length < 2 && <button type="button" className="pin-secondary" disabled={disabled} onClick={() => onChange({ ...day, ranges: [...day.ranges, { start: "13:00", end: "18:00" }] })}>+ เพิ่มช่วงเวลา (พักระหว่างช่วง)</button>}
+    </div>
+  </div>;
+}
+
+export default function BusinessHoursFields({ value, disabled, onChange }: { value: string; disabled: boolean; onChange: (value: string) => void }) {
+  const parsed = parseBusinessHours(value);
+  // Editing may create a transient invalid range. Keep typed JSON so the owner can correct it before saving.
+  const readDraft = () => { try { return value ? JSON.parse(value) as BusinessHours : emptyBusinessHours(); } catch { return emptyBusinessHours(); } };
+  const candidate = readDraft();
+  const config = candidate?.timezone === "Asia/Bangkok" && Array.isArray(candidate.days) && candidate.days.length === 7 && Array.isArray(candidate.exceptions) ? candidate : emptyBusinessHours();
+  const [date, setDate] = useState("");
+  const [copyDay, setCopyDay] = useState(0);
+  const update = (next: BusinessHours) => onChange(JSON.stringify(next));
+  return <div className="business-hours-card sandbox-field-wide">
+    <header><strong>ตารางเวลาให้บริการ</strong><p>เวลาไทย (Asia/Bangkok) · เวลา 24 ชั่วโมง · ระบุเฉพาะวันที่ทราบ</p></header>
+    <div className="hours-copy-row"><label><span>ใช้เวลาจากวัน</span><select disabled={disabled} value={copyDay} onChange={e => setCopyDay(Number(e.target.value))}>{weekdays.map((day, i) => <option key={day} value={i}>{day}</option>)}</select></label>
+      <button type="button" className="pin-secondary" disabled={disabled || config.days[copyDay].mode === "unset"} onClick={() => update({ ...config, days: weekdays.map(() => config.days[copyDay]) })}>ใช้กับทุกวัน</button></div>
+    {config.days.map((day, i) => <DayRow key={weekdays[i]} label={weekdays[i]} day={day} disabled={disabled} onChange={next => update({ ...config, days: config.days.map((current, index) => index === i ? next : current) })} />)}
+    <div className="hours-exceptions"><strong>วันหยุดและวันพิเศษ</strong><p>กำหนดเวลาที่ต่างจากตารางปกติได้ เช่น วันหยุดนักขัตฤกษ์</p>
+      {config.exceptions.map((exception, i) => <div key={exception.date} className="hours-exception-row">
+        <DayRow label={exception.date} day={exception.hours} allowUnset={false} disabled={disabled} onChange={next => update({ ...config, exceptions: config.exceptions.map((current, index) => index === i ? { ...current, hours: next } : current) })} />
+        <button type="button" className="pin-clear" disabled={disabled} onClick={() => update({ ...config, exceptions: config.exceptions.filter((_, index) => index !== i) })}>เอาวันพิเศษออก</button>
+      </div>)}
+      <div className="hours-copy-row"><label><span>เลือกวันที่พิเศษ</span><input type="date" disabled={disabled} value={date} onChange={e => setDate(e.target.value)} /></label><button type="button" className="pin-secondary" disabled={disabled || !date || config.exceptions.length >= 30 || config.exceptions.some(item => item.date === date)} onClick={() => { update({ ...config, exceptions: [...config.exceptions, { date, hours: dayForMode("closed") }].sort((a, b) => a.date.localeCompare(b.date)) }); setDate(""); }}>+ เพิ่มวันพิเศษ</button></div>
+    </div>
+    {value && !parsed && <p className="pin-error" role="status">กรุณาตรวจสอบเวลาเปิด-ปิดและช่วงเวลาที่ซ้อนกันก่อนบันทึก</p>}
+  </div>;
+}
