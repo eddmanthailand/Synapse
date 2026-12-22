@@ -224,6 +224,7 @@ export default function AdminAiModelPage() {
       <div className="ai-model-profiles">
         {profiles.map((profile) => {
           const selectedModel = modelsById.get(modelIds[profile.key] ?? "");
+          const selectedBackupModel = modelsById.get(backupModelIds[profile.key] ?? "");
           const saved = settings[profile.key];
           const isReady = Boolean(saved?.model_id) &&
             (!profile.hasMarkup || saved?.markup_multiplier !== null);
@@ -337,9 +338,18 @@ export default function AdminAiModelPage() {
 
               {selectedModel && (
                 <div className="ai-model-details">
+                  <strong className="ai-model-details-title">รายละเอียดโมเดลหลัก</strong>
                   <div><span>บริบท</span><strong>{formatContext(selectedModel.contextLength)}</strong></div>
                   <div><span>Input / 1M tokens</span><strong>{formatTokenPrice(selectedModel.promptPrice)}</strong></div>
                   <div><span>Output / 1M tokens</span><strong>{formatTokenPrice(selectedModel.completionPrice)}</strong></div>
+                </div>
+              )}
+              {selectedBackupModel && (
+                <div className="ai-model-details is-backup">
+                  <strong className="ai-model-details-title">รายละเอียดโมเดลสำรอง</strong>
+                  <div><span>บริบท</span><strong>{formatContext(selectedBackupModel.contextLength)}</strong></div>
+                  <div><span>Input / 1M tokens</span><strong>{formatTokenPrice(selectedBackupModel.promptPrice)}</strong></div>
+                  <div><span>Output / 1M tokens</span><strong>{formatTokenPrice(selectedBackupModel.completionPrice)}</strong></div>
                 </div>
               )}
 

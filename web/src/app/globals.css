@@ -991,6 +991,17 @@ a {
   background: #fbfcfb;
 }
 
+.ai-model-details.is-backup {
+  background: #f7f9f6;
+}
+
+.ai-model-details-title {
+  grid-column: 1 / -1;
+  color: #5a715f;
+  font-size: 9px;
+  font-weight: 600;
+}
+
 .ai-model-details > div {
   display: grid;
   align-content: start;
