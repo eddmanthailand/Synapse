@@ -20,7 +20,7 @@ import {makeAssistantFields,profileLabels} from "@/lib/owner-assistant-context";
 import {brandFieldKeys} from "@/lib/business-brand";
 
 const sections = [
-  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งผลิต"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "หมายเหตุเวลาให้บริการหน้าร้าน (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
+  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งทำ"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "หมายเหตุเวลาให้บริการหน้าร้าน (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
   { title: "แบรนด์และเรื่องราว", fields: [["story", "เรื่องราว วิสัยทัศน์ และพันธกิจ"], ["brand", "จุดเด่นและกลุ่มลูกค้า"]] },
   { title: "", fields: [] }, // Former section-2; keep other deep links.
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
@@ -130,7 +130,7 @@ export default function BusinessSandbox() {
       {sections.map((section, i) => i===2 ? null : <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
         <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
         <div className="profile-fields sandbox-fields">
-        {i === 0 && <div className="sandbox-template-label sandbox-field-wide"><span>แม่แบบธุรกิจ</span><strong>รับสั่งผลิตสินค้า</strong><small>ปรับรายละเอียดเฉพาะธุรกิจของคุณได้</small></div>}
+        {i === 0 && <div className="sandbox-template-label sandbox-field-wide"><span>แม่แบบธุรกิจ</span><strong>รับสั่งทำ</strong><small>ปรับรายละเอียดเฉพาะธุรกิจของคุณได้</small></div>}
         {i===0 && <BusinessLogoField saved={removeLogo?null:parseLogoAsset(values.logo_asset)} draft={logoDraft} disabled={!ready||saving} onBusy={setLogoBusy} onChange={next=>{setLogoDraft(next);setRemoveLogo(false);setStatus("เตรียมโลโก้แล้ว กรุณากดบันทึกข้อมูล");}} onRemove={()=>{setLogoDraft(null);setRemoveLogo(true);setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}} />}
         {i===1 && <BusinessBrandFields values={values} disabled={!ready||saving} onChange={(key,value)=>{setValues(current=>({...current,[key]:value}));setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}}/>}
         {i===1 && showLegacyBrand && <p className="sandbox-field-wide brand-legacy-note">ข้อมูลเดิมสำหรับอ้างอิง กรุณาย้ายไปช่องแยกด้านบนหากต้องการ ระบบไม่เปลี่ยนข้อมูลเดิมอัตโนมัติ</p>}

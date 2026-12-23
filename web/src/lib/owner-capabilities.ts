@@ -2,7 +2,7 @@
 // New Owner features must add a validated capability here in the same change.
 export const ownerCapabilities = {
  profile: { label:"ข้อมูลธุรกิจ",path:"/admin/business-form-preview",aliases:["ข้อมูลธุรกิจ","ข้อมูลร้าน","ข้อมูลพื้นฐาน"],actions:["profile","hours","holiday","pin","remove_logo","replace_logo","availability"]},
- catalog: {label:"สินค้าและวัตถุดิบ",path:"/admin/business-catalog-preview",aliases:["สินค้าและวัตถุดิบ","คลังวัตถุดิบ","สินค้า","วัตถุดิบ","นโยบายการขาย"],actions:["product","material","family","decoration","policy"]},
+ catalog: {label:"สินค้าและวัตถุดิบ",path:"/admin/business-catalog-preview",aliases:["สินค้าและวัตถุดิบ","คลังวัตถุดิบ","สินค้า","วัตถุดิบ","นโยบายการขาย"],actions:["product","material","family","decoration","policy","image_generate","image_edit","image_save_product"]},
  showcase: {label:"แค็ตตาล็อกสินค้า",path:"/admin/business-showcase-preview",aliases:["แค็ตตาล็อกสินค้า","แคตตาล็อก","แค็ตตาล็อก"],actions:["presentation"]},
  customers: {label:"ลูกค้าและ Chat",path:"/admin/customer-chat-preview",aliases:["ลูกค้าและ chat","ลูกค้าและแชต","ลูกค้าและแชท","แชต","แชท","ลูกค้า"],actions:["line_draft","line_push","line_copy","customer_import","customer_create"]},
  jobs: {label:"จัดการงาน",path:"/admin/jobs-preview",aliases:["จัดการงาน","งาน","จ๊อบ","job","รายการงาน"],actions:["job_search","job_create_request","job_edit_details","job_mark_quoted","job_confirm_order","job_set_status","job_add_event","job_add_step","job_set_step_done","job_add_payment","job_verify_payment"]},

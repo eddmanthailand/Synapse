@@ -18,7 +18,7 @@ export async function ready(ctx:NonNullable<Awaited<ReturnType<typeof publishedT
  const checks=await Promise.all([
   ctx.db.from("web_chat_customers").select("id").eq("owner_id",ctx.owner).limit(1),
   ctx.db.from("web_chat_sessions").select("token_hash").eq("owner_id",ctx.owner).limit(1),
-  ctx.db.from("web_chat_messages").select("id").eq("owner_id",ctx.owner).limit(1),
+  ctx.db.from("web_chat_messages").select("id,sender_display_name").eq("owner_id",ctx.owner).limit(1),
  ]);
  return checks.every(c=>!c.error);
 }

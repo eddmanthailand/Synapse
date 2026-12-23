@@ -1,0 +1,19 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+// @ts-expect-error Node native TypeScript import extension.
+import {buildConversationContext,byteLength,historyPageSize,recentModelMessages} from "../src/lib/owner-assistant-conversations.ts";
+test("bounded recent messages, chronological ordering, owner intent only with provenance",()=>{
+ const rows=Array.from({length:80},(_,i)=>({role:i%2?"user":"assistant",body:i%2?"ต้องเช็คยอดงาน":"ผู้ช่วยอ้างว่าบันทึกแล้ว",created_at:"2026-12-23T00:00:00Z",request_id:String(i)}));
+ const c=buildConversationContext(rows);
+ assert.equal(historyPageSize,40);assert.ok(c.recent.length<=recentModelMessages);
+ assert.equal(c.recent.at(-1)?.request_id,"0");
+ assert.ok(c.olderOwnerExcerpts.length>0);
+ assert.ok(c.olderOwnerExcerpts.every(x=>x.quote==="ต้องเช็คยอดงาน"&&x.request_id&&x.at));
+ assert.ok(byteLength(c)<=6000);
+});
+test("tiny budget does not exceed context cap or promote notices into model context",()=>{
+ const rows=Array.from({length:100},(_,i)=>({role:i%3===0?"notice":"user",body:"ต้องบันทึก".repeat(1000),created_at:"2026-12-23",request_id:String(i)}));
+ const c=buildConversationContext(rows,1000);
+ assert.ok(byteLength(c)<=1000);assert.ok(c.recent.every(x=>x.role==="user"));
+});
+test("reset means empty history context",()=>assert.deepEqual(buildConversationContext([]),{recent:[],olderOwnerExcerpts:[]}));

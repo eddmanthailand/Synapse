@@ -2,9 +2,9 @@ export const JOB_STATUSES = ["request","quoted","confirmed","in_progress","ready
 export type JobStatus = typeof JOB_STATUSES[number];
 export const JOB_STATUS_LABELS: Record<JobStatus,string> = {request:"รอประเมินราคา",quoted:"รอยืนยันราคา",confirmed:"รับงานแล้ว",in_progress:"กำลังดำเนินงาน",ready:"รอส่งมอบ",delivered:"เสร็จสิ้น",cancelled:"ยกเลิก"};
 export type Evidence = {url:string; label?:string} | {file:import("./owner-job-evidence").EvidenceFile};
-export type JobStep = {id:string; assignee:string; step:string; done:boolean};
+export type JobStep = {id:string; assignee:string; step:string; done:boolean; state_changed_at?:string; state_actor_id?:string};
 export type JobPayment = {id:string; kind:"receipt"|"refund"|"adjustment"; amount:number; date:string; reason:string; evidence:Evidence[]; verified:boolean};
-export type JobEvent = {id:string; at:string; message:string; visibility:"internal"|"customer"; evidence:Evidence[]};
+export type JobEvent = {id:string; at:string; message:string; visibility:"internal"|"customer"; evidence:Evidence[];kind?:string;actor_id?:string;actor_role?:string;from_status?:JobStatus;to_status?:JobStatus;step_id?:string;assignee?:string;done?:boolean;from_done?:boolean;to_done?:boolean;before?:Record<string,unknown>|null;after?:Record<string,unknown>};
 export type Job = {id:string; job_number:string|null; customer_id:string; customer_name:string; conversation_ref:string|null; narrative:string; quantity:number; unit:string; total_satang:number|null; due_date:string|null; status:JobStatus; steps:JobStep[]; payments:JobPayment[]; events:JobEvent[]; created_at:string; updated_at:string};
 export type JobFilters = {job_id?:string;customer?:string; customer_id?:string; status?:JobStatus; open?:boolean; due_from?:string; due_to?:string; assignee?:string; step?:string; pending_step?:boolean; balance_due?:boolean};
 const normalize=(s:string)=>s.trim().normalize("NFKC").toLocaleLowerCase("th");
@@ -32,7 +32,7 @@ export function validateJobAction(body:unknown){
  case "set_status": {const status=str(o.status,30);if(!["confirmed","in_progress","ready","delivered","cancelled"].includes(status))throw Error("สถานะไม่ถูกต้อง");return {action,payload:{id,expected_updated_at,status}};}
  case "add_event":return {action,payload:{id,expected_updated_at,message:str(o.message,5000),visibility:o.visibility==="customer"?"customer":"internal",evidence:attachments(o.evidence)}};
  case "add_step":return {action,payload:{id,expected_updated_at,assignee:str(o.assignee,100),step:str(o.step,100)}};
- case "set_step_done":if(typeof o.done!=="boolean")throw Error("สถานะขั้นตอนไม่ถูกต้อง");return {action,payload:{id,expected_updated_at,step_id:uuid(o.step_id),done:o.done}};
+ case "set_step_done":if(typeof o.done!=="boolean")throw Error("สถานะขั้นตอนไม่ถูกต้อง");return {action,payload:{id,expected_updated_at,step_id:uuid(o.step_id),done:o.done,...(o.assignee===undefined?{}:{assignee:str(o.assignee,100)})}};
  case "add_payment": {const kind=str(o.kind,20),amount=integer(o.amount,-100000000000,100000000000),reason=str(o.reason,500,true);if(!["receipt","refund","adjustment"].includes(kind)||!amount||(kind==="receipt"&&amount<0)||(kind==="refund"&&amount>0)||(kind!=="receipt"&&!reason))throw Error("ระบุยอดและเหตุผลให้ถูกต้อง");return {action,payload:{id,expected_updated_at,kind,amount,date:date(o.date),reason,evidence:attachments(o.evidence),verified:o.verified===true}};}
  case "verify_payment":return {action,payload:{id,expected_updated_at,payment_id:uuid(o.payment_id)}};
  default:throw Error("ไม่รองรับคำสั่ง");

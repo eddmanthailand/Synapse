@@ -1,6 +1,6 @@
 // Internal reference for future template-specific configuration and conversation harness.
 export const businessTypes = [
-  { key: "make-to-order", label: "สั่งผลิตสินค้า", href: "/admin/business-form-preview" },
+  { key: "make-to-order", label: "รับสั่งทำ", href: "/admin/business-form-preview" },
   { key: "projects", label: "งานโครงการ", href: null },
   { key: "classes", label: "คลาสและกิจกรรม", href: null },
   { key: "services", label: "งานบริการ", href: null },

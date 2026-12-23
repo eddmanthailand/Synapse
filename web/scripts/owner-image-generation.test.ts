@@ -1,0 +1,8 @@
+import test from "node:test";import assert from "node:assert/strict";
+// @ts-expect-error Node native TS loader requires extension.
+import {isSafePng,parseImageUsage} from "../src/lib/owner-image-generation.ts";
+test("only PNG magic/IHDR with bounded positive dimensions",()=>{const b=new Uint8Array(33);b.set([137,80,78,71,13,10,26,10],0);b.set([73,72,68,82],12);const v=new DataView(b.buffer);v.setUint32(16,1024);v.setUint32(20,1024);assert.equal(isSafePng(b),true);v.setUint32(20,0);assert.equal(isSafePng(b),false);v.setUint32(20,4097);assert.equal(isSafePng(b),false);assert.equal(isSafePng(new TextEncoder().encode("GIF89a")),false);});
+test("exact returned cost and provider generation ID required",()=>{const h=new Headers({"X-Generation-Id":"generation","X-Provider-Name":"provider"}),u={usage:{cost:.01234,prompt_tokens:14,completion_tokens:124}};assert.equal(parseImageUsage(u,h)?.cost,.01234);assert.equal(parseImageUsage(u,new Headers()),null);assert.equal(parseImageUsage({usage:{...u.usage,cost:NaN}},h),null);assert.equal(parseImageUsage({usage:{...u.usage,completion_tokens:undefined}},h),null);});
+// @ts-expect-error Node native TS loader requires extension.
+import {imageCommand} from "../src/lib/owner-image-generation.ts";
+test("natural image commands route to confirmation, not analysis or advice",()=>{assert.equal(imageCommand("ช่วยสร้างภาพกระเป๋าสีแดง"),"generate");assert.equal(imageCommand("แก้ไขภาพล่าสุดให้มีพื้นหลังสีขาว"),"edit");for(const p of ["วิเคราะห์ภาพนี้","ขอคำแนะนำสร้างภาพ","สร้างภาพอย่างไร","ช่วยอ่านรูป","เปิดงานคุณวินัย"])assert.equal(imageCommand(p),null);});

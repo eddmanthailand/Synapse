@@ -8,7 +8,7 @@ export async function POST(req:Request){const ctx=await getTestOwner();if(!ctx||
  if(req.headers.get("content-type")?.startsWith("multipart/form-data")){
   const length=Number(req.headers.get("content-length")||0);if(length>21_000_000)return response({error:"ขนาดไฟล์รวมเกินกำหนด"},413);
   const form=await req.formData(),input=form.get("input"),files=form.getAll("files");if(typeof input!=="string"||input.length>50_000||files.some(f=>typeof f==="string")||files.reduce((n,f)=>n+(typeof f==="string"?0:f.size),0)>20_000_000)return response({error:"ข้อมูลไฟล์ไม่ถูกต้อง"},400);
-  return response({job:await applyConfirmedOwnerJobAction(ctx.owner,JSON.parse(input),files as File[])});
+  const result=await applyConfirmedOwnerJobAction(ctx.owner,JSON.parse(input),files as File[]);return response({...result,...(result.outcome==="conflict"?{error:result.message}:{})},result.outcome==="conflict"?409:200);
  }
- return response({job:await applyConfirmedOwnerJobAction(ctx.owner,await req.json())});
+ const result=await applyConfirmedOwnerJobAction(ctx.owner,await req.json());return response({...result,...(result.outcome==="conflict"?{error:result.message}:{})},result.outcome==="conflict"?409:200);
  }catch(e){return response({error:e instanceof Error?e.message:"บันทึกงานไม่ได้"},400);}}

@@ -7,9 +7,10 @@ const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"C
 export async function GET(){
  const ctx=await webContext();if(!ctx)return json({error:"unavailable"},503);
  const user=await customer(ctx);if(!user)return json({error:"login_required"},401);
- const messages=await ctx.db.from("web_chat_messages").select("id,author,body,created_at").eq("owner_id",ctx.owner).eq("customer_id",user.id).order("created_at",{ascending:false}).limit(80);
+ const messages=await ctx.db.from("web_chat_messages").select("id,author,body,created_at,sender_display_name").eq("owner_id",ctx.owner).eq("customer_id",user.id).order("created_at",{ascending:false}).limit(80);
  if(messages.error)return json({error:"unavailable"},503);
- return json({name:user.display_name,waiting:user.waiting,messages:(messages.data??[]).reverse()});
+ const attachments=await ctx.db.from("web_chat_attachments").select("id,message_id,name,mime,size").eq("owner_id",ctx.owner).eq("customer_id",user.id).in("message_id",(messages.data??[]).length?(messages.data??[]).map(m=>m.id):["00000000-0000-0000-0000-000000000000"]);
+ return json({attachments:attachments.error?[]:attachments.data,attachmentsReady:!attachments.error,name:user.display_name,waiting:user.waiting,messages:(messages.data??[]).reverse()});
 }
 export async function POST(request:NextRequest){
  if(request.headers.get("origin")!==testCatalogOrigin)return json({error:"origin"},403);

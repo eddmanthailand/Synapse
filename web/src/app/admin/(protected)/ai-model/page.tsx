@@ -1,5 +1,6 @@
 "use client";
 
+import type { ImageModel,ImageEndpoint } from "@/lib/ai/image-model-catalog";
 import { useEffect, useMemo, useState } from "react";
 
 type Model = {
@@ -19,7 +20,8 @@ type Setting = {
 };
 
 type Profile = {
-  key: "owner_ai_admin" | "super_admin_ai_admin";
+  key: "owner_ai_admin" | "super_admin_ai_admin" | "owner_image_generation" | "super_admin_image_generation";
+  image?:boolean;
   title: string;
   billingTitle: string;
   billingDescription: string;
@@ -29,18 +31,20 @@ type Profile = {
 const profiles: Profile[] = [
   {
     key: "owner_ai_admin",
-    title: "AI ของ Owner",
+    title: "AI สนทนาของ Owner",
     billingTitle: "คิดค่าบริการ Owner",
     billingDescription: "ต้นทุน × Markup · 1 เครดิต = 1 บาท",
     hasMarkup: true,
   },
   {
     key: "super_admin_ai_admin",
-    title: "AI ของ Super Admin",
+    title: "AI สนทนาของ Super Admin",
     billingTitle: "ค่าใช้จ่ายระบบ",
     billingDescription: "แยกจากเครดิตของ Owner",
     hasMarkup: false,
   },
+  {key:"owner_image_generation",title:"AI สร้างภาพของ Owner",billingTitle:"เครดิตสร้างภาพของ Owner",billingDescription:"เฉพาะ AI ผู้ช่วย · ต้นทุนจริง × Markup ภาพ · 1 เครดิต = 1 บาท",hasMarkup:true,image:true},
+  {key:"super_admin_image_generation",title:"AI สร้างภาพของ Super Admin",billingTitle:"ต้นทุนสร้างภาพของระบบ",billingDescription:"แยกจากเครดิตของ Owner",hasMarkup:false,image:true},
 ];
 
 function formatTokenPrice(price: string | null) {
@@ -56,8 +60,25 @@ function formatContext(contextLength: number | null) {
     : `${contextLength.toLocaleString("en-US")} tokens`;
 }
 
+function ImagePricing({id,title}:{id:string;title:string}){
+ const [result,setResult]=useState<ImageEndpoint[]|null>(null);
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{let active=true;setResult(null);setFailed(false);
+  void fetch("/api/admin/ai-model?imageModelId="+encodeURIComponent(id),{cache:"no-store"}).then(async r=>{
+   if(!r.ok)throw Error("price unavailable");const p=await r.json();if(active)setResult(p.endpoints);
+  }).catch(()=>{if(active)setFailed(true)});return()=>{active=false};
+ },[id]);
+ return <div className="ai-model-details"><strong className="ai-model-details-title">{title}</strong>
+ {failed?<p>ตรวจราคาจริงไม่ได้ กรุณาลองใหม่</p>:!result?<p>กำลังโหลดราคาจากผู้ให้บริการ…</p>:result.length===0?<p>ไม่พบราคา</p>:result.map((e,i)=><section key={e.provider+"-"+i}><strong>{e.provider}</strong>
+ {e.pricing.length?e.pricing.map((p,j)=><div key={j}><span>{p.billable} {p.qualifiers}</span><strong>{"$"}{p.costUsd.toLocaleString("en-US",{maximumFractionDigits:20})} / {p.unit}</strong></div>):<p>ไม่ระบุราคา</p>}
+ {e.capabilities.length>0&&<small>{e.capabilities.join(" · ")}</small>}</section>)}
+ <small>อัตรา USD ตามหน่วยจริงของผู้ให้บริการ ไม่ใช่ค่าประมาณต่อภาพ</small></div>
+}
+
 export default function AdminAiModelPage() {
   const [models, setModels] = useState<Model[]>([]);
+  const [imageModels,setImageModels]=useState<ImageModel[]>([]);
+  const [imageCatalogAvailable,setImageCatalogAvailable]=useState(false);
   const [settings, setSettings] = useState<Record<string, Setting>>({});
   const [modelIds, setModelIds] = useState<Record<string, string>>({});
   const [backupModelIds, setBackupModelIds] = useState<Record<string, string>>({});
@@ -84,6 +105,7 @@ export default function AdminAiModelPage() {
           (payload.settings as Setting[]).map((setting) => [setting.profile, setting]),
         );
         setModels(payload.models as Model[]);
+        setImageModels(payload.imageModels??[]);setImageCatalogAvailable(payload.imageCatalogAvailable===true);
         setSettings(saved);
         setModelIds(Object.fromEntries(
           Object.values(saved)
@@ -133,13 +155,14 @@ export default function AdminAiModelPage() {
       const response = await fetch("/api/admin/ai-model", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "ดึงรายการโมเดลไม่สำเร็จ");
-      if (payload.catalogAvailable !== true || !Array.isArray(payload.models)) {
+      if ((!payload.catalogAvailable&&!payload.imageCatalogAvailable)||!Array.isArray(payload.models)) {
         throw new Error("ดึงรายการโมเดลจาก OpenRouter ไม่สำเร็จ");
       }
 
       setModels(payload.models as Model[]);
-      setCatalogAvailable(true);
-      setNotice(`อัปเดตรายการโมเดลแล้ว ${payload.models.length.toLocaleString("th-TH")} รายการ`);
+        setImageModels(payload.imageModels??[]);setImageCatalogAvailable(payload.imageCatalogAvailable===true);
+      setCatalogAvailable(payload.catalogAvailable===true);
+      setNotice(`โมเดลสนทนา ${payload.models.length} รายการ · โมเดลสร้างภาพ ${payload.imageModels?.length??0} รายการ`);
     } catch (error) {
       setPageError(error instanceof Error ? error.message : "ดึงรายการโมเดลไม่สำเร็จ");
     } finally {
@@ -223,8 +246,12 @@ export default function AdminAiModelPage() {
 
       <div className="ai-model-profiles">
         {profiles.map((profile) => {
-          const selectedModel = modelsById.get(modelIds[profile.key] ?? "");
-          const selectedBackupModel = modelsById.get(backupModelIds[profile.key] ?? "");
+          const profileModels=profile.image?imageModels:models;
+          const available=profile.image?imageCatalogAvailable:catalogAvailable;
+          const assigned=profile.image?imageModels.find(m=>m.id===modelIds[profile.key]):modelsById.get(modelIds[profile.key]??"");
+          const assignedBackup=profile.image?imageModels.find(m=>m.id===backupModelIds[profile.key]):modelsById.get(backupModelIds[profile.key]??"");
+          const selectedModel = !profile.image?modelsById.get(modelIds[profile.key] ?? ""):undefined;
+          const selectedBackupModel = !profile.image?modelsById.get(backupModelIds[profile.key] ?? ""):undefined;
           const saved = settings[profile.key];
           const isReady = Boolean(saved?.model_id) &&
             (!profile.hasMarkup || saved?.markup_multiplier !== null);
@@ -232,7 +259,7 @@ export default function AdminAiModelPage() {
             (markups[profile.key]?.trim() ?? "") !== "";
           const search = modelSearch[profile.key]?.trim().toLocaleLowerCase() ?? "";
           const matchingModels = search
-            ? models.filter((model) =>
+            ? profileModels.filter((model) =>
                 `${model.name} ${model.id}`.toLocaleLowerCase().includes(search),
               ).slice(0, 12)
             : [];
@@ -253,7 +280,7 @@ export default function AdminAiModelPage() {
                   aria-label={`ค้นหาโมเดลของ ${profile.title}`}
                   autoComplete="off"
                   className="ai-model-search"
-                  disabled={loading || !catalogAvailable}
+                  disabled={loading || !available}
                   onChange={(event) => setModelSearch((current) => ({
                     ...current,
                     [profile.key]: event.target.value,
@@ -301,7 +328,7 @@ export default function AdminAiModelPage() {
                         </div>
                       );
                     }) : <p className="ai-model-no-results">ไม่พบโมเดลที่ค้นหา</p>}
-                    {models.filter((model) =>
+                    {profileModels.filter((model) =>
                       `${model.name} ${model.id}`.toLocaleLowerCase().includes(search),
                     ).length > 12 && <p className="ai-model-result-limit">แสดง 12 รายการแรก พิมพ์เพิ่มเพื่อกรองให้แคบลง</p>}
                   </div>
@@ -311,7 +338,7 @@ export default function AdminAiModelPage() {
               <div className="ai-model-assigned-list">
                 <div className="ai-model-assigned-item">
                   <span>โมเดลหลัก</span>
-                  <strong>{selectedModel?.name ?? "ยังไม่ได้เลือก"}</strong>
+                  <strong>{assigned?.name ?? (modelIds[profile.key]||"ยังไม่ได้เลือก")}</strong>
                   {modelIds[profile.key] && (
                     <button
                       aria-label={`ล้างโมเดลหลักของ ${profile.title}`}
@@ -325,7 +352,7 @@ export default function AdminAiModelPage() {
                 </div>
                 <div className="ai-model-assigned-item">
                   <span>โมเดลสำรอง</span>
-                  <strong>{modelsById.get(backupModelIds[profile.key] ?? "")?.name ?? "ยังไม่ได้เลือก"}</strong>
+                  <strong>{assignedBackup?.name ?? (backupModelIds[profile.key]||"ยังไม่ได้เลือก")}</strong>
                   {backupModelIds[profile.key] && (
                     <button
                       aria-label={`ล้างโมเดลสำรองของ ${profile.title}`}
@@ -336,6 +363,9 @@ export default function AdminAiModelPage() {
                 </div>
               </div>
 
+              {!available&&<p>รายการโมเดลส่วนนี้ไม่พร้อมใช้งาน</p>}
+              {profile.image&&modelIds[profile.key]&&<ImagePricing key={modelIds[profile.key]} id={modelIds[profile.key]} title="รายละเอียดและราคาโมเดลหลัก"/>}
+              {profile.image&&backupModelIds[profile.key]&&<ImagePricing key={backupModelIds[profile.key]} id={backupModelIds[profile.key]} title="รายละเอียดและราคาโมเดลสำรอง"/>}
               {selectedModel && (
                 <div className="ai-model-details">
                   <strong className="ai-model-details-title">รายละเอียดโมเดลหลัก</strong>
@@ -384,7 +414,7 @@ export default function AdminAiModelPage() {
                   disabled={
                     loading ||
                     busyProfile !== null ||
-                    (Boolean(modelIds[profile.key]) && !catalogAvailable) ||
+                    (Boolean(modelIds[profile.key]) && !available) ||
                     (!modelIds[profile.key] && !hasMarkupDraft)
                   }
                   onClick={() => void saveProfile(profile)}

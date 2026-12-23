@@ -1,9 +1,10 @@
+import { IMAGE_PROFILES,isImageProfile,isModelSlug,parseImageModels,parseImageEndpoints } from "@/lib/ai/image-model-catalog";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models?supported_parameters=tools";
-const profileKeys = new Set(["owner_ai_admin", "super_admin_ai_admin"]);
+const profileKeys = new Set(["owner_ai_admin", "super_admin_ai_admin",...IMAGE_PROFILES]);
 
 type Model = {
   id: string;
@@ -104,15 +105,28 @@ async function getModels(): Promise<Model[] | null> {
   }
 }
 
-export async function GET() {
+async function imageCatalogRequest(path:string){
+ const key=process.env.OPENROUTER_API_KEY?.trim();if(!key)return null;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+ try{const response=await fetch("https://openrouter.ai/api/v1/images/models"+path,{headers:{Authorization:`Bearer ${key}`},cache:"no-store",signal:controller.signal});return response.ok?await response.json():null;}
+ catch{return null;}finally{clearTimeout(timeout);}
+}
+async function getImageModels(){return parseImageModels(await imageCatalogRequest(""));}
+export async function GET(request:Request) {
   const admin = await getAdminContext();
   if ("response" in admin) return admin.response;
 
-  const [{ data, error }, models] = await Promise.all([
+  const imageId=new URL(request.url).searchParams.get("imageModelId");
+  if(imageId!==null){
+    if(!isModelSlug(imageId))return Response.json({error:"โมเดลไม่ถูกต้อง"},{status:400});
+    const endpoints=parseImageEndpoints(await imageCatalogRequest("/"+imageId.split("/").map(encodeURIComponent).join("/")+"/endpoints"),imageId);
+    return endpoints===null?Response.json({error:"โหลดราคาโมเดลภาพไม่สำเร็จ"},{status:503}):Response.json({endpoints},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  const [{ data, error }, models,imageModels] = await Promise.all([
     admin.supabase
       .from("platform_ai_model_settings")
       .select("profile, model_id, backup_model_id, markup_multiplier, updated_at"),
-    getModels(),
+    getModels(),getImageModels(),
   ]);
 
   if (error) {
@@ -123,6 +137,7 @@ export async function GET() {
     models: models ?? [],
     settings: (data ?? []) as SavedSetting[],
     catalogAvailable: models !== null,
+    imageModels:imageModels??[],imageCatalogAvailable:imageModels!==null,
   });
 }
 
@@ -150,16 +165,16 @@ export async function PUT(request: Request) {
   if (
     typeof profile !== "string" ||
     !profileKeys.has(profile) ||
-    (profile === "super_admin_ai_admin" && modelId === null) ||
+    ((profile === "super_admin_ai_admin" || profile === "super_admin_image_generation") && modelId === null) ||
     (backupModelId !== null && modelId === null) ||
-    (profile === "owner_ai_admin" && modelId === null &&
+    ((profile === "owner_ai_admin" || profile === "owner_image_generation") && modelId === null &&
       (typeof markupInput !== "number" || !Number.isFinite(markupInput)))
   ) {
     return Response.json({ error: "ตั้งค่าโมเดลหลักหรือ Markup ให้ครบ" }, { status: 400 });
   }
 
   let markupMultiplier: number | null = null;
-  if (profile === "owner_ai_admin") {
+  if (profile === "owner_ai_admin" || profile === "owner_image_generation") {
     if (markupInput === null || markupInput === "") {
       markupMultiplier = null;
     } else if (
@@ -175,7 +190,7 @@ export async function PUT(request: Request) {
   }
 
   if (modelId !== null || backupModelId !== null) {
-    const models = await getModels();
+    const models = isImageProfile(profile)?await getImageModels():await getModels();
     if (!models) {
       return Response.json({ error: "โหลดรายการโมเดลจาก OpenRouter ไม่สำเร็จ" }, { status: 503 });
     }

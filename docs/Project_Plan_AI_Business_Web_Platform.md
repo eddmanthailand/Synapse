@@ -666,3 +666,18 @@ flowchart TD
 - จ๊อบผู้รับผิดชอบ: แท็กชื่อคน/ทีมแบบไม่บังคับ ใช้ชื่อเดิมจากรายการแนะนำ และแท็กขั้นตอนกับเสร็จ/ยังไม่เสร็จต่อจ๊อบ ไม่สร้าง WIP หรือทีมซับซ้อน. คำสั่ง "พี่วินัยมีงานตัดค้างอะไรบ้าง" กรองเฉพาะขั้นตอนที่ยังไม่เสร็จและชื่อที่ตรง, นับ Job ไม่ซ้ำและยอดสั่งของแต่ละ Job เพียงครั้งเดียว แยกตามหน่วยถ้าไม่เหมือนกัน; ไม่ตีความว่ายอดผลิตจริง. คำสั่งทำเสร็จปิดเฉพาะขั้นตอนที่ยืนยันแล้ว.
 - ทะเบียนลูกค้าสามารถสร้างลูกค้าเก่าด้วยมือโดยไม่ต้องมีแชต; ผูกตัวตน LINE/Web ที่พิสูจน์แล้วภายหลังเมื่อ Owner ยืนยัน ไม่รวมชื่อซ้ำโดยพลการ. นำเข้า Excel/CSV/PDF ผ่าน AI ผู้ช่วย: แยกใหม่/เดิม/คลุมเครือ/ไม่สมบูรณ์, ใช้เบอร์ อีเมล บริษัทประกอบกัน, แสดงข้อมูลก่อน–หลังและให้ยืนยัน batch ก่อนบันทึกจริง, ไม่เปิดเผยข้อมูลลูกค้าให้ผู้ไม่เกี่ยวข้อง.
 - กติกาถาวร: ทุกฟีเจอร์ Owner ใหม่หรือที่เปลี่ยนต้องมีความสามารถผู้ช่วยในทะเบียนกลางและชุดทดสอบพร้อมกัน ห้ามประกาศพร้อมถ้ายังทำไม่ได้ทั้งสองทาง.
+
+- 2026-12-23: ชื่อแม่แบบภาษาไทยเป็น “รับสั่งทำ” (Make to Order) ครอบคลุมร้านรับจัดช่อดอกไม้ เค้ก งานป้าย งานผลิตและธุรกิจสั่งทำอื่น ๆ; คงรหัส `make-to-order` และข้อมูลเดิม ไม่เปลี่ยนชื่อผลิตภัณฑ์ของร้าน.
+
+### Multi-actor job audit and duplicate protection (2026-12-23)
+- Every employee has a separate assistant session and history scoped to shop + actor + conversation; shared job records remain one source of truth. Employee accounts and permission roles remain gated until explicitly implemented and tested.
+- Compare normalized action targets (job number/ID, step ID, assignee and requested state) rather than raw text. Same current state is a no-op; show recorded time and actor when available. For conflicting or stale details, show current values and require fresh Owner/authorized actor confirmation instead of silently overwriting.
+- Record genuine job changes with before/after, authenticated actor and timestamp. Never infer who made an update from a name in chat. Preserve existing data and history; edits in the first-owner pilot record the actual Owner only.
+- Assistant history displays latest 20 turns initially, loads older pages on request, never deletes on start new; bounded recent model context plus persistent source-linked extractive Owner digest and selectively retrieved store data avoid resending full history.
+
+- Web Chat: snapshot the authenticated sender identity and explicitly configured customer-facing display name with each human reply; AI Admin and system labels stay distinct. Historical messages keep their original label or role fallback. Customer responses never expose actor UUID or login email. LINE native manual responses do not identify the employee via this API.
+
+### Second pilot release validation
+- Applied migration `20261223035230_owner_image_chat_history_sender_job_audit.sql`. Full Next build and TypeScript passed, all 87 isolated tests passed.
+- Rolled-back Supabase smoke tests confirmed preserved legacy messages, digest and reset isolation, attachment record admission, immutable human sender-name snapshot and spoof rejection, job sequence/step update with recorded actor and before/after, stale duplicate no-op and conflicting requested state, independent image-setting credit reservation and unchanged quota. No synthetic messages/jobs/files/image charges or reservations persisted; direct authenticated/anonymous mutation RPC access denied.
+- This verifies sequential stale-state behavior, not simultaneous multi-actor login testing. Employee accounts remain disabled. No real paid image generation, upload, live LINE OAuth or full browser interaction was performed; Web Chat stays off until LINE Login is configured. Image model selections remain unset until Super Admin chooses a model and markup.
