@@ -24,9 +24,9 @@ test("route discovers both catalogs and prevents selecting a chat model for imag
  const oldFetch=globalThis.fetch;const written=[];let loggedIn=true;
  const user={id:"test",email:"admin@example.test"};process.env.SUPER_ADMIN_EMAIL=user.email;process.env.OPENROUTER_API_KEY="fixture-only";
  globalThis.__modelDb={auth:{getUser:async()=>({data:{user:loggedIn?user:null},error:null})},
- from:()=>({select:async()=>({data:[],error:null}),upsert:(row)=>{written.push(row);return {select:()=>({single:async()=>({data:row,error:null})})}}})};
+ from:()=>({select:async()=>({data:[],error:null}),upsert:(row)=>{written.push(row);return {select:()=>({maybeSingle:async()=>({data:row,error:null})})}}})};
  globalThis.fetch=async url=>new Response(JSON.stringify(String(url).endsWith("/images/models")?{data:[{id:"provider/image",name:"Image"}]}:String(url).endsWith("/endpoints")?{id:"provider/image",endpoints:[{provider_name:"Provider",pricing:[{billable:"output_image",unit:"megapixel",cost_usd:0.05}]}]}:{data:[{id:"provider/chat",name:"Chat",architecture:{input_modalities:["text","image"]},supported_parameters:["tools"],pricing:{prompt:"0.000001",completion:"0.000002"}}]}));
- const put=(profile,modelId,markupMultiplier)=>route.PUT(new Request("http://localhost/api",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({profile,modelId,markupMultiplier})}));
+ const put=(profile,modelId,markupMultiplier)=>route.PUT(new Request("http://localhost/api",{method:"PUT",headers:{"Content-Type":"application/json",Origin:"http://localhost"},body:JSON.stringify({profile,modelId,markupMultiplier})}));
  try{
  const r=await route.GET(new Request("http://localhost/api"));const catalog=await r.json();assert.equal(catalog.models[0].id,"provider/chat");assert.equal(catalog.imageModels[0].id,"provider/image");
  assert.equal((await put("owner_image_generation","provider/chat",5)).status,400);
