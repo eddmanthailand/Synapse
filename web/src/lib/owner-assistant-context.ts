@@ -2,7 +2,7 @@ import {brandGroups} from "@/lib/business-brand";
 import {contactFields} from "@/lib/business-contact";
 export type AssistantKind="profile"|"product"|"material"|"decoration"|"policy"|"catalog"|"management";
 export const profileLabels:Record<string,string>={
- name:"ชื่อร้าน",legal_name:"ชื่อบริษัท",type:"ลักษณะธุรกิจ",physical_address:"ที่อยู่",service_area:"พื้นที่บริการ",contact:"ติดต่อเพิ่มเติม",hours:"รายละเอียดเวลา",location:"ที่ตั้งเดิม",story:"เรื่องราว",brand:"จุดเด่น",workflow:"ขั้นตอนและการเตรียมตัว",proof:"ผลงานและความน่าเชื่อถือ",files:"รายละเอียดสื่อและเอกสาร",intake:"ข้อมูลที่ต้องสอบถาม",ai_rules:"แนวทางการตอบ",privacy:"การเก็บและใช้ข้อมูล",
+ name:"ชื่อร้าน",legal_name:"ชื่อบริษัท",type:"ลักษณะธุรกิจ",physical_address:"ที่อยู่",service_area:"พื้นที่บริการ",contact:"ติดต่อเพิ่มเติม",hours:"หมายเหตุเวลาให้บริการหน้าร้าน",location:"ที่ตั้งเดิม",story:"เรื่องราว",brand:"จุดเด่น",workflow:"ขั้นตอนและการเตรียมตัว",proof:"ผลงานและความน่าเชื่อถือ",files:"รายละเอียดสื่อและเอกสาร",intake:"ข้อมูลที่ต้องสอบถาม",ai_rules:"แนวทางการตอบ",privacy:"การเก็บและใช้ข้อมูล",
  ...Object.fromEntries(contactFields.map(f=>[f.key,f.label])),...Object.fromEntries(brandGroups.flatMap(g=>g.fields.map(f=>[f.key,f.label])))
 };
 export const assistantLabels:Record<AssistantKind,Record<string,string>>={

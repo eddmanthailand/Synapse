@@ -2,13 +2,13 @@
 import {useEffect,useRef,useState,type FormEvent,type ChangeEvent} from "react";
 import {collectOwnerAssistantContext,applyOwnerAssistantDraft} from "@/lib/owner-assistant-bridge";
 import {attachmentAccept,prepareOwnerAttachment,type OwnerAttachment} from "@/lib/owner-assistant-files";
-import {availabilityCommand,availabilityTime,writeAvailability,type AvailabilityCommand} from "@/lib/business-availability";
+import {availabilityCommand,availabilityTime,unknownReturnTime,writeAvailability,type AvailabilityCommand} from "@/lib/business-availability";
 import type {AssistantContext,AssistantChange,AssistantResult} from "@/lib/owner-assistant-context";
 type ChatMessage={id?:string;role:"user"|"assistant"|"notice";path?:string;text:string;files?:string[];context?:AssistantContext;changes?:AssistantChange[];applied?:boolean;availability?:AvailabilityCommand};
 type Recognition={lang:string;continuous:boolean;interimResults:boolean;start:()=>void;stop:()=>void;abort:()=>void;onresult:((e:{resultIndex:number;results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>})=>void)|null;onend:(()=>void)|null;onerror:((e:{error:string})=>void)|null};
 type SpeechWindow=Window&{SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};
 export default function OwnerAssistantChat({screen}:{screen:"profile"|"catalog"|"showcase"|"mobile"}){
- const [messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(""),[attachments,setAttachments]=useState<OwnerAttachment[]>([]),[busy,setBusy]=useState(false),[loadingFiles,setLoadingFiles]=useState(false),[error,setError]=useState(""),[listening,setListening]=useState(false),[speechSupported,setSpeechSupported]=useState(false),[historyIssue,setHistoryIssue]=useState(false);
+ const [messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(""),[attachments,setAttachments]=useState<OwnerAttachment[]>([]),[busy,setBusy]=useState(false),[loadingFiles,setLoadingFiles]=useState(false),[error,setError]=useState(""),[listening,setListening]=useState(false),[speechSupported,setSpeechSupported]=useState(false),[historyIssue,setHistoryIssue]=useState(false),[pendingClose,setPendingClose]=useState(false);
  const speech=useRef<Recognition|null>(null),fileInput=useRef<HTMLInputElement>(null),bottom=useRef<HTMLDivElement>(null),live=useRef(true);
  useEffect(()=>{live.current=true;const w=window as SpeechWindow;setSpeechSupported(!!(w.SpeechRecognition||w.webkitSpeechRecognition));return()=>{live.current=false;speech.current?.abort();speech.current=null;};},[]);
  useEffect(()=>{
@@ -46,11 +46,14 @@ export default function OwnerAssistantChat({screen}:{screen:"profile"|"catalog"|
  }
  async function send(e:FormEvent){
   e.preventDefault();if(busy||loadingFiles||listening||(!text.trim()&&!attachments.length))return;
-  const command=attachments.length?null:availabilityCommand(text);
+  const direct=attachments.length?null:availabilityCommand(text);
+  const inferred=pendingClose&&!attachments.length&&!direct?availabilityCommand("ปิดร้านถึง "+text):null;
+  const command=direct??(pendingClose&&!attachments.length&&unknownReturnTime(text)?{mode:"closed" as const,until:null}:inferred&&inferred!=="needs_time"?inferred:null);
   if(command){
     const prompt=text.trim();setText("");setError("");
-    if(command==="needs_time"){setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:"ต้องการให้เปลี่ยนสถานะถึงกี่โมงคะ? เช่น ปิดร้านถึง 16:30 หรือ ปิดร้าน 30 นาที"}]);return;}
-    const label=command.mode==="clear"?"กลับไปใช้เวลาทำการปกติ":(command.mode==="closed"?"ไม่สะดวกพบลูกค้าชั่วคราว":"เปิดชั่วคราว")+" ถึง "+availabilityTime(command.until);
+    if(command==="needs_time"){const close=!/เปิดร้านชั่วคราว/.test(prompt);setPendingClose(close);setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:close?"จะกลับมากี่โมงคะ? หากยังไม่แน่ใจ พิมพ์ว่า ยังไม่ทราบเวลากลับ ได้เลย":"ต้องการเปิดชั่วคราวถึงกี่โมงคะ?"}]);return;}
+    setPendingClose(false);
+    const label=command.mode==="clear"?"กลับไปใช้เวลาทำการปกติ":(command.mode==="closed"?"ไม่สะดวกพบลูกค้าชั่วคราว":"เปิดชั่วคราว")+(command.until?" ถึง "+availabilityTime(command.until):" จนกว่าจะเปิดเอง (ยังไม่ทราบเวลากลับ)");
     setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:"ขอทวนสถานะ: "+label+" (ไม่แก้ตารางประจำสัปดาห์) กรุณากดยืนยันค่ะ",availability:command}]);return;
   }
   const context:AssistantContext|null=screen==="mobile"?{kind:"management",target:"mobile",title:"บริหารร้าน",fields:[]}:collectOwnerAssistantContext(screen);

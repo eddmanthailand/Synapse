@@ -1,19 +1,21 @@
 export type AvailabilityMode="closed"|"open";
-export type AvailabilityOverride={mode:AvailabilityMode;until:string};
-export type AvailabilityCommand={mode:AvailabilityMode;until:string}|{mode:"clear"};
+export type AvailabilityOverride={mode:"closed";until:string|null}|{mode:"open";until:string};
+export type AvailabilityCommand=AvailabilityOverride|{mode:"clear"};
 const bangkokOffset=7*3600000;
 export const bangkokInput=(date:Date)=>new Date(+date+bangkokOffset).toISOString().slice(0,16);
-export const availabilityTime=(until:string)=>new Intl.DateTimeFormat("th-TH",{timeZone:"Asia/Bangkok",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(until));
+export const availabilityTime=(until:string|null)=>until===null?"จนกว่าจะเปิดเอง":new Intl.DateTimeFormat("th-TH",{timeZone:"Asia/Bangkok",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(until));
 export function validateAvailability(raw:unknown,now=new Date()):AvailabilityCommand|null{
  if(!raw||typeof raw!=="object")return null;const r=raw as {mode?:unknown;until?:unknown};
  if(r.mode==="clear")return {mode:"clear"};
+ if(r.mode==="closed"&&r.until===null)return {mode:"closed",until:null};
  if((r.mode!=="closed"&&r.mode!=="open")||typeof r.until!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{3})?)?(?:Z|\+07:00)$/.test(r.until))return null;
  const end=Date.parse(r.until);if(!Number.isFinite(end)||end<=+now||end>+now+24*3600000)return null;
  return {mode:r.mode,until:new Date(end).toISOString()};
 }
 export function activeAvailability(raw:unknown,now=new Date()):AvailabilityOverride|null{
  if(!raw||typeof raw!=="object")return null;const r=raw as {mode?:unknown;until?:unknown;until_at?:unknown};
- const until=r.until??r.until_at;
+ const until=r.until!==undefined?r.until:r.until_at;
+ if(r.mode==="closed"&&until===null)return {mode:"closed",until:null};
  if((r.mode!=="closed"&&r.mode!=="open")||typeof until!=="string"||!Number.isFinite(Date.parse(until))||Date.parse(until)<=+now)return null;
  return {mode:r.mode,until:new Date(until).toISOString()};
 }
@@ -25,6 +27,7 @@ export function availabilityCommand(text:string,now=new Date()):AvailabilityComm
  if(!m)return null;
  const mode:AvailabilityMode=m[1].startsWith("เปิด")?"open":"closed";
  const time=m[2].trim();let end:Date|null=null;
+ if(mode==="closed"&&/^(?:จะ)?(?:เปิดเอง|กลับมา(?:แล้ว)?จะเปิดเอง|กลับมาแล้วค่อยเปิด|ไม่ทราบเวลากลับ|ไม่รู้เวลากลับ|ยังไม่แน่ใจว่าจะกลับ(?:มา)?เมื่อไหร่|ไม่กำหนดเวลา|ไม่รู้ว่าจะกลับ(?:มา)?เมื่อไหร่)$/.test(time))return {mode:"closed",until:null};
  const duration=/^(\d{1,3})\s*(นาที|ชั่วโมง)$/.exec(time);
  if(duration)end=new Date(+now+Number(duration[1])*(duration[2]==="ชั่วโมง"?3600000:60000));
  else{
@@ -39,6 +42,7 @@ export function availabilityCommand(text:string,now=new Date()):AvailabilityComm
  }
  return end?validateAvailability({mode,until:end.toISOString()},now)??"needs_time":"needs_time";
 }
+export function unknownReturnTime(text:string){return /^(?:ยัง)?(?:ไม่ทราบ|ไม่รู้|ไม่แน่ใจ)(?:เวลา(?:กลับ)?|ว่าจะกลับ(?:มา)?เมื่อไหร่|ว่าจะกลับ(?:มา)?กี่โมง)?(?:ครับ|ค่ะ|นะคะ|นะครับ)?$/.test(text.trim().replace(/\s+/g,""));}
 export async function writeAvailability(command:AvailabilityCommand){
  const res=await fetch("/api/admin/business-availability",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(command)});const data=await res.json();if(!res.ok)throw Error(data.error??"บันทึกสถานะไม่สำเร็จ");return data.availability as AvailabilityOverride|null;
 }

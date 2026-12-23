@@ -60,7 +60,7 @@ export function businessSchedule(profile:Record<string,string>,query:string,now=
  const exceptions=weekly?.exceptions.filter(e=>e.date>=local.date).sort((a,b)=>a.date.localeCompare(b.date))??[];
  const day=(date:string)=>{const d=dayInfo(date);return {date,hours:modeLabel(d.hours),source:d.source,calendarConfigured:d.calendarConfigured};};
  return {
-  timezone:"Asia/Bangkok",localDate:local.date,localTime:local.time,nowStatus:status,temporary:active?{...active,untilLocal:availabilityTime(active.until),afterExpiry:"กลับไปใช้เวลาทำการเดิม ไม่รับประกันว่าเปิดหลังหมดเวลา"}:null,
+  timezone:"Asia/Bangkok",localDate:local.date,localTime:local.time,nowStatus:status,temporary:active?{...active,untilLocal:availabilityTime(active.until),afterExpiry:active.until?"กลับไปใช้เวลาทำการเดิม ไม่รับประกันว่าเปิดหลังหมดเวลา":"ยังไม่ทราบเวลาที่จะกลับมา ต้องรอ Owner คืนสถานะด้วยตนเอง"}:null,
   weekly:weekly?Object.fromEntries(weekly.days.map((d,i)=>[weekdays[i],modeLabel(d)])):null,
   holidayCalendar:{configuredYears:[year,nextYear].filter(y=>annual&&Object.hasOwn(annual,y)),upcomingClosures:upcoming.slice(0,8),moreClosures:upcoming.length>8},
   relevantDates:[...requested].slice(0,10).map(day),
@@ -95,7 +95,7 @@ export function businessContext(profile:Record<string,string>,query:string,now=n
  if(paymentTerms?.trim())add("paymentTerms",paymentTerms.trim().slice(0,500));
  for(const group of [...groups].sort((a,b)=>Number(b.match.test(query))-Number(a.match.test(query))))for(const key of group.keys){
   // Structured hours are authoritative; legacy text is additional information only.
-  if(text(key))add(key,text(key,group.match.test(query)?600:220));
+  if(text(key)){const value=text(key,group.match.test(query)?600:220);if(key==="hours")add("serviceHoursNote",{scope:"หน้าร้านและเจ้าหน้าที่เท่านั้น ไม่จำกัดเวลาของ AI Admin",note:value});else add(key,value);}
  }
  if(!scheduleRelevant&&scheduleSet)add("schedule",schedule);
  return output;

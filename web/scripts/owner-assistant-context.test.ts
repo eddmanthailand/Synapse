@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {acceptedChanges,makeAssistantFields,parseAssistantResult,validateAssistantContext,type AssistantContext} from "../src/lib/owner-assistant-context";
-import {availabilityCommand,activeAvailability,validateAvailability} from "../src/lib/business-availability";
+import {availabilityCommand,activeAvailability,validateAvailability,unknownReturnTime} from "../src/lib/business-availability";
 import {businessSchedule} from "../src/lib/ai/business-context";
 import {emptyBusinessHours,dayForMode} from "../src/lib/business-hours";
 test("draft may modify only eligible fields in the same current form, never save or modify stale values",()=>{
@@ -30,4 +30,17 @@ test("active temporary closure overrides regular opening, then original schedule
  const now=new Date("2026-12-23T03:00:00Z"),override={mode:"closed" as const,until:"2026-12-23T04:00:00Z"};
  assert.equal(businessSchedule(profile,"เข้าไปที่ร้านตอนนี้ได้ไหม",now,override).nowStatus,"ไม่สะดวกพบลูกค้าชั่วคราว");
  assert.equal(businessSchedule(profile,"เข้าไปที่ร้านตอนนี้ได้ไหม",new Date("2026-12-23T04:00:00Z"),override).nowStatus,"เปิดตามตาราง");
+});
+
+test("unknown return remains closed until explicit reopen; rejects indefinite opening",()=>{
+ const now=new Date("2026-12-23T03:00:00Z");
+ assert.deepEqual(availabilityCommand("ปิดร้านจนกว่าจะเปิดเอง",now),{mode:"closed",until:null});
+ assert(unknownReturnTime("ยังไม่แน่ใจว่าจะกลับมาเมื่อไหร่"));
+ assert.deepEqual(validateAvailability({mode:"closed",until:null},now),{mode:"closed",until:null});
+ assert.equal(validateAvailability({mode:"open",until:null},now),null);
+ assert.deepEqual(activeAvailability({mode:"closed",until_at:null},new Date("2027-01-01T12:00:00Z")),{mode:"closed",until:null});
+ const profile={hours_weekly:JSON.stringify(emptyBusinessHours()),holiday_calendar:"{}"};
+ const result=businessSchedule(profile,"เข้าไปที่ร้านได้ไหม",now,{mode:"closed",until:null});
+ assert.equal(result.nowStatus,"ไม่สะดวกพบลูกค้าชั่วคราว");assert.match(result.temporary?.afterExpiry??"",/ยังไม่ทราบ/);assert.equal(result.temporary?.until,null);
+ assert.deepEqual(availabilityCommand("กลับมาแล้ว",now),{mode:"clear"});
 });

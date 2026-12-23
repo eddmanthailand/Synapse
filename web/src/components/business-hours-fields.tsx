@@ -9,10 +9,10 @@ const two = (n: number) => String(n).padStart(2, "0");
 const hours = Array.from({ length: 24 }, (_, i) => two(i));
 const mins = Array.from({ length: 12 }, (_, i) => two(i * 5));
 
-function TimeSelect({ value, label, disabled, onChange }: { value: string; label: string; disabled: boolean; onChange: (value: string) => void }) {
+function TimeSelect({ value, label, caption, disabled, onChange }: { value: string; label: string; caption: string; disabled: boolean; onChange: (value: string) => void }) {
   const [hour, minute] = value.split(":");
   const minuteOptions = Array.from(new Set([...mins, minute])).sort();
-  return <div className="hours-time-select"><span>{label}</span><div>
+  return <div className="hours-time-select"><span className="hours-time-caption" aria-hidden="true">{caption}</span><div>
     <select aria-label={label + " ชั่วโมง"} disabled={disabled} value={hour} onChange={e => onChange(e.target.value + ":" + minute)}>{hours.map(h => <option key={h}>{h}</option>)}</select>
     <span aria-hidden="true">:</span>
     <select aria-label={label + " นาที"} disabled={disabled} value={minute} onChange={e => onChange(hour + ":" + e.target.value)}>{minuteOptions.map(m => <option key={m}>{m}</option>)}</select>
@@ -27,12 +27,15 @@ function DayRow({ label, day, disabled, onChange, allowUnset = true }: { label: 
     </select>
     <div className="hours-ranges">
       {day.mode === "open" && day.ranges.map((range, index) => <div className="hours-range" key={index}>
-        <TimeSelect value={range.start} label={`${label} เปิด ช่วง ${index + 1}`} disabled={disabled} onChange={start => onChange({ ...day, ranges: day.ranges.map((r, i) => i === index ? { ...r, start } : r) })} />
-        <TimeSelect value={range.end} label={`${label} ปิด ช่วง ${index + 1}`} disabled={disabled} onChange={end => onChange({ ...day, ranges: day.ranges.map((r, i) => i === index ? { ...r, end } : r) })} />
-        {index > 0 && <button type="button" className="pin-clear" aria-label={`ลบช่วง ${index + 1} ${label}`} disabled={disabled} onClick={() => confirm("ลบช่วงเวลาที่ "+(index+1)+" ของ "+label+" หรือไม่?",()=>onChange({ ...day, ranges: day.ranges.filter((_, i) => i !== index) }))}>ลบ</button>}
-        {range.end < range.start && <small>ปิดวันถัดไป</small>}
+        <TimeSelect value={range.start} label={`${label} เปิด ช่วง ${index + 1}`} caption={index===0?"เปิด":"เปิด ช่วง 2"} disabled={disabled} onChange={start => onChange({ ...day, ranges: day.ranges.map((r, i) => i === index ? { ...r, start } : r) })} />
+        <TimeSelect value={range.end} label={`${label} ปิด ช่วง ${index + 1}`} caption={index===0?"ปิด":"ปิด ช่วง 2"} disabled={disabled} onChange={end => onChange({ ...day, ranges: day.ranges.map((r, i) => i === index ? { ...r, end } : r) })} />
+        <div className="hours-range-actions">
+          {index===0&&day.ranges.length<2&&<button type="button" className="pin-secondary" aria-label="+ เพิ่มช่วงเวลา (พักระหว่างช่วง)" title="เพิ่มช่วงเวลา (พักระหว่างช่วง)" disabled={disabled} onClick={() => onChange({ ...day, ranges: [...day.ranges, { start: "13:00", end: "18:00" }] })}>+ เพิ่มช่วงเวลา</button>}
+          {index > 0 && <button type="button" className="pin-clear" aria-label={`ลบช่วง ${index + 1} ${label}`} disabled={disabled} onClick={() => confirm("ลบช่วงเวลาที่ "+(index+1)+" ของ "+label+" หรือไม่?",()=>onChange({ ...day, ranges: day.ranges.filter((_, i) => i !== index) }))}>ลบช่วง</button>}
+          {range.end < range.start && <small>ปิดวันถัดไป</small>}
+        </div>
       </div>)}
-      {day.mode === "open" && day.ranges.length < 2 && <button type="button" className="pin-secondary" disabled={disabled} onClick={() => onChange({ ...day, ranges: [...day.ranges, { start: "13:00", end: "18:00" }] })}>+ เพิ่มช่วงเวลา (พักระหว่างช่วง)</button>}
+      {day.mode!=="open"&&<div className="hours-range hours-empty-range" aria-hidden="true"><span>—</span><span>—</span></div>}
     </div>
   </div>;
 }
@@ -54,6 +57,7 @@ export default function BusinessHoursFields({ value, holidays, disabled, onChang
     <header><strong>ตารางเวลาให้บริการ</strong><p>เวลาไทย (Asia/Bangkok) · เวลา 24 ชั่วโมง · ระบุเฉพาะวันที่ทราบ</p></header>
     <div className="hours-copy-row"><label><span>ใช้เวลาจากวัน</span><select disabled={disabled} value={copyDay} onChange={e => setCopyDay(Number(e.target.value))}>{weekdays.map((day, i) => <option key={day} value={i}>{day}</option>)}</select></label>
       <button type="button" className="pin-secondary" disabled={disabled || config.days[copyDay].mode === "unset"} onClick={() => update({ ...config, days: weekdays.map(() => config.days[copyDay]) })}>ใช้กับทุกวัน</button></div>
+    <div className="hours-table-heading" aria-hidden="true"><span>วัน</span><span>สถานะ</span><div className="hours-range"><span>เวลาเปิด</span><span>เวลาปิด</span><span>ช่วงเวลาเพิ่มเติม</span></div></div>
     {config.days.map((day, i) => <DayRow key={weekdays[i]} label={weekdays[i]} day={day} disabled={disabled} onChange={next => update({ ...config, days: config.days.map((current, index) => index === i ? next : current) })} />)}
     <div className="hours-exceptions"><strong>วันหยุดและการปรับเวลาทำการ</strong>
       <div className="business-pin-card">

@@ -20,7 +20,7 @@ import {makeAssistantFields,profileLabels} from "@/lib/owner-assistant-context";
 import {brandFieldKeys} from "@/lib/business-brand";
 
 const sections = [
-  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งผลิต"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "รายละเอียดเวลาเพิ่มเติม (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
+  { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งผลิต"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "หมายเหตุเวลาให้บริการหน้าร้าน (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
   { title: "แบรนด์และเรื่องราว", fields: [["story", "เรื่องราว วิสัยทัศน์ และพันธกิจ"], ["brand", "จุดเด่นและกลุ่มลูกค้า"]] },
   { title: "รายการธุรกิจ", fields: [] },
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
@@ -112,11 +112,19 @@ export default function BusinessSandbox() {
       setStatus("บันทึกข้อมูลทดสอบแล้ว");
     } catch (error) { setStatus(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { setSaving(false); }
   }
+  const compactStatus=saving?"กำลังบันทึก":/ยังไม่ได้บันทึก|กรุณากดบันทึก|กรุณาตรวจและกดบันทึก/.test(status)?"ยังไม่บันทึก":/บันทึกข้อมูลทดสอบแล้ว|โหลดข้อมูลที่บันทึกแล้ว/.test(status)?"บันทึกแล้ว":/กำลังโหลด/.test(status)?"กำลังโหลด":/ยังไม่มีข้อมูล/.test(status)?"ยังไม่มีข้อมูล":null;
   return <div className="business-page business-sandbox">
+    <div className="sandbox-toolbar">
     <nav className="sandbox-section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">
       {sections.map((section, i) => <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={event => onSectionLink(event,i)}>{section.title}</a>)}
     </nav>
-    <form className="profile-sections" onSubmit={save}>
+    <div className="sandbox-toolbar-actions">
+      {compactStatus&&<span className={"sandbox-save-status"+(compactStatus==="ยังไม่บันทึก"?" is-dirty":"")} role="status" title={status} aria-label={status}>{compactStatus}</span>}
+      <button type="submit" form="business-sandbox-form" disabled={!ready||saving||logoBusy}>{saving?"กำลังบันทึก…":"บันทึกข้อมูล"}</button>
+    </div>
+    {!compactStatus&&<p className="sandbox-toolbar-message" role="status">{status}</p>}
+    </div>
+    <form id="business-sandbox-form" className="profile-sections" onSubmit={save}>
       {sections.map((section, i) => <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
         <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
         <div className="profile-fields sandbox-fields">
@@ -128,7 +136,7 @@ export default function BusinessSandbox() {
           const shortField = ["name", "legal_name", "type"].includes(key);
           if (key === "location" && !showLegacyLocation) return null;
           if (i === 1 && !showLegacyBrand) return null;
-          const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", legal_name: "เช่น บริษัท ตัวอย่าง จำกัด", type: "เช่น โรงงานรับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น จันทร์–ศุกร์ 09:00–18:00", physical_address: "เช่น บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์", service_area: "เช่น รับผลิตและจัดส่งทั่วประเทศ หรือระบุจังหวัดที่ให้บริการ", location: "ข้อความเดิมที่เคยบันทึกไว้" };
+          const placeholders: Record<string, string> = { name: "ชื่อที่ลูกค้ารู้จัก", legal_name: "เช่น บริษัท ตัวอย่าง จำกัด", type: "เช่น โรงงานรับผลิตเสื้อผ้าตามสั่ง", contact: "เช่น เบอร์โทรศัพท์ อีเมล หรือ LINE", hours: "เช่น กรุณานัดหมายก่อนเข้าพบ หรือเจ้าหน้าที่ติดต่อลูกค้าในวันทำการ", physical_address: "เช่น บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์", service_area: "เช่น รับผลิตและจัดส่งทั่วประเทศ หรือระบุจังหวัดที่ให้บริการ", location: "ข้อความเดิมที่เคยบันทึกไว้" };
           const common = { maxLength: 10000, disabled: !ready || saving, value: values[key] ?? "", placeholder: placeholders[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [key]: event.target.value })); setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก"); } };
           const input = <label className={`profile-field${shortField ? "" : " sandbox-field-wide"}`} key={key}><span>{i===1 ? label+" (ข้อมูลเดิม)" : label}</span>{shortField ? <input type="text" {...common} /> : <textarea rows={3} {...common} />}</label>;
           if (key === "location") return <div key={key} className="sandbox-field-wide contact-fields-stack business-legacy-location"><small>เก็บข้อมูลเดิมไว้เพื่ออ้างอิง กรุณาระบุที่อยู่จริงและพื้นที่บริการแยกในช่องใหม่</small>{input}</div>;
@@ -138,6 +146,7 @@ export default function BusinessSandbox() {
               setValues(current => ({ ...current, hours_weekly: value }));
               setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
             }} />
+            <small className="business-hours-guidance">เวลาที่ตั้งไว้ใช้สำหรับหน้าร้านและเจ้าหน้าที่เท่านั้น · AI Admin ตอบ Chat ได้ตลอด 24 ชั่วโมงเมื่อเปิดใช้งานและเครดิตพร้อม หากต้องส่งต่อคน ให้เจ้าหน้าที่ตรวจสอบในเวลาทำการ</small>
             {input}
           </div>;
           if (key !== "contact") return input;
@@ -163,7 +172,6 @@ export default function BusinessSandbox() {
         </div>}
         </div>
       </section>)}
-      <div className="profile-actions"><p role="status">{status}</p><button disabled={!ready || saving || logoBusy} type="submit">บันทึกข้อมูล</button></div>
     </form>
     {pinPickerOpen && <BusinessPinPicker pin={pin} onConfirm={setPin} onClose={() => setPinPickerOpen(false)} />}
   </div>;

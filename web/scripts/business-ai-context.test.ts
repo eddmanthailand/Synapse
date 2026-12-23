@@ -38,3 +38,11 @@ test("allowlisted shop info includes brand, real contact, map, workflow, credibi
  assert(y.products.some((p:{shipping?:string})=>p.shipping));
  assert(Buffer.byteLength(JSON.stringify(y),"utf8")<=6800);
 });
+
+test("shop hours note is scoped to onsite/human service, not AI chat",()=>{
+ const x=businessContext({name:"ร้าน",hours:"รับข้อความนอกเวลาและตอบในวันทำการถัดไป"},"ร้านเปิดไหม");
+ const note=x.serviceHoursNote as {scope:string;note:string};
+ assert.match(note.scope,/ไม่จำกัดเวลาของ AI Admin/);
+ assert.match(note.note,/วันทำการถัดไป/);
+ assert.equal(x.hours,undefined);
+});
