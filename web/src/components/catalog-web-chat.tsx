@@ -44,8 +44,8 @@ export function CatalogWebChat({name,onClose,quote,chatUrl}:{name:string;onClose
    {logged&&<div className="customer-chat-menu-wrap"><button type="button" className="customer-chat-header-button" aria-label="เมนูแชท" aria-expanded={showMenu} onClick={()=>setShowMenu(!showMenu)}>⋯</button>{showMenu&&<div className="customer-chat-menu"><button type="button" onClick={()=>void logout()}>ออกจากระบบ</button></div>}</div>}
    <button type="button" className="customer-chat-header-button" aria-label="ปิด" onClick={onClose}>×</button></div></header>
   <div className="customer-chat-body" aria-live="polite">
-   <p className="customer-note">สวัสดีค่ะ เลือกสินค้าหรือสอบถามรายละเอียดได้เลยนะคะ</p>
-   {logged&&messages.map(m=><div key={m.id} className="customer-note customer-chat-message" style={{textAlign:m.author==="customer"?"right":"left"}}><small>{senderLabel(m.author,m.sender_display_name)}</small><p>{m.body}</p>{attachments.filter(a=>a.message_id===m.id).map(a=><p key={a.id}><a href={path+"/files?id="+encodeURIComponent(a.id)}>{a.name} ↓</a></p>)}</div>)}
+   <p className="customer-chat-message customer-chat-message-incoming customer-chat-welcome">สวัสดีค่ะ เลือกสินค้าหรือสอบถามรายละเอียดได้เลยนะคะ</p>
+   {logged&&messages.map(m=><div key={m.id} className={"customer-chat-message "+(m.author==="customer"?"customer-chat-message-outgoing":m.author==="system"?"customer-chat-message-system":"customer-chat-message-incoming")}><small>{senderLabel(m.author,m.sender_display_name)}</small><p>{m.body}</p>{attachments.filter(a=>a.message_id===m.id).map(a=><p key={a.id}><a href={path+"/files?id="+encodeURIComponent(a.id)}>{a.name} ↓</a></p>)}</div>)}
    {logged&&waiting&&<p>เจ้าของร้านกำลังตรวจสอบรายละเอียด คุณสามารถฝากข้อความเพิ่มเติมได้ค่ะ</p>}
    {status&&<p role="status">{status}</p>}
    {!logged&&auth==="guest"&&<div className="customer-chat-auth">

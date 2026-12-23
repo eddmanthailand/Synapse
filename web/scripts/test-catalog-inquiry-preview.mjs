@@ -24,7 +24,7 @@ try{
   const catalog=projectCustomerCatalog(demoCatalog,{name:"ร้านตัวอย่าง"});
   return <main className="customer-preview-full"><CustomerCatalogView catalog={catalog} lineId="@fixture" preview={mode==="preview"} initialProductId={catalog.products[0].id} webChatReady={mode==="ready"}/></main>
  }`);
- const env={...process.env,SYNAPSE_RESPONSIVE_UI_TEST:"1",NEXT_TELEMETRY_DISABLED:"1",NEXT_PUBLIC_SUPABASE_URL:"",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:""};
+ const env={...process.env,SYNAPSE_RESPONSIVE_UI_TEST:"1",NEXT_TELEMETRY_DISABLED:"1",NEXT_PUBLIC_SUPABASE_URL:"",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"",SYNAPSE_WEB_CHAT_ENABLED:"false",SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY:"",OPENROUTER_API_KEY:""};
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","--hostname","127.0.0.1","--port","4321"],{env,stdio:"inherit"});
  let running=false;for(let i=0;i<90;i++){try{if((await fetch(base+"?mode=preview")).ok){running=true;break}}catch{}await delay(500)}
  assert(running,"Catalog fixture did not start");
@@ -38,7 +38,7 @@ try{
    if(method==="POST"){assert.equal(session,"ready");sent++;return r.fulfill({status:200,json:{ok:true}});}
    if(method==="DELETE"){session="guest";return r.fulfill({status:200,json:{ok:true}});}
    assert.equal(method,"GET");
-   if(session==="ready")return r.fulfill({status:200,json:{messages:[{id:"fixture-message",author:"ai",body:"ยินดีต้อนรับค่ะ",created_at:"2026-12-23T12:00:00Z"}],attachments:[],attachmentsReady:true,waiting:false}});
+   if(session==="ready")return r.fulfill({status:200,json:{messages:[{id:"fixture-customer",author:"customer",body:"มีสินค้าแบบไหนบ้างคะ",created_at:"2026-12-23T12:00:00Z"},{id:"fixture-message",author:"ai",body:"ยินดีต้อนรับค่ะ",created_at:"2026-12-23T12:00:01Z"}],attachments:[],attachmentsReady:true,waiting:false}});
    return r.fulfill({status:session==="error"?503:401,json:{error:"fixture login required"}});
   });
   const page=await ctx.newPage();
@@ -102,6 +102,12 @@ try{
   assert(ib&&sb&&ab&&Math.abs(ib.y-sb.y)<5&&Math.abs(sb.y-ab.y)<5&&ab.x<ib.x&&ib.x<sb.x,"Composer is not in one row");
   assert(sb.width>=44&&sb.height>=44&&ab.width>=44&&ab.height>=44);
   assert.equal(await panel.getByRole("link",{name:"ติดต่อร้านผ่าน LINE"}).count(),0);
+  const bubbles=await panel.locator(".customer-chat-message:not(.customer-chat-welcome)").evaluateAll(els=>els.map(e=>{
+    const s=getComputedStyle(e),r=e.getBoundingClientRect();return {color:s.backgroundColor,alignment:s.alignSelf,x:r.x,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth};
+  }));
+  assert.equal(bubbles.length,2);assert.equal(bubbles[0].alignment,"flex-end");assert.equal(bubbles[1].alignment,"flex-start");
+  assert.notEqual(bubbles[0].color,bubbles[1].color);
+  assert(bubbles.every(b=>b.scroll<=b.client+2),"Bubble text overflow");
   await page.screenshot({path:join(screenshots,size+"-logged.png")});
   const before=sent;await send.click();await page.waitForFunction(()=>document.querySelector(".customer-chat-compose-row textarea")?.value==="");assert.equal(sent,before+1);
   await panel.getByRole("button",{name:"เมนูแชท"}).click();

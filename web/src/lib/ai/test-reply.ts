@@ -34,8 +34,15 @@ export function publicContext(profile:Record<string,string>,catalog:unknown,quer
   const sortedProducts=projection.products.map(p=>({score:rank([p.name,p.code,...p.materials.map(m=>m.familyName)]),value:{id:p.id,code:p.code,name:p.name,description:p.description.slice(0,110),shipping:shippingById.get(p.id)?shippingPolicyLabels[shippingById.get(p.id)!]:undefined,sizes:p.sizes.map(s=>s.label),materials:p.materials.map(m=>({label:m.label,colors:m.colors.map(c=>c.name)})),decoration:p.decorations.map(d=>d.name)}})).sort((a,b)=>b.score-a.score);
   // Public answers receive actual material specs and decoration descriptions. Costs/markup,
   // private records, hidden variants, raw image paths and internal notes are excluded.
-  const result={business,products:[] as typeof sortedProducts[number]["value"][],materialLibrary:[] as typeof sortedMaterials[number]["value"][],decorationLibrary:[] as typeof sortedDecorations[number]["value"][]};
-  const budget=6800;
+  const result={business,productCount:projection.products.length,productIndex:[] as {id:string;code:string;name:string}[],products:[] as typeof sortedProducts[number]["value"][],materialLibrary:[] as typeof sortedMaterials[number]["value"][],decorationLibrary:[] as typeof sortedDecorations[number]["value"][]};
+  const budget=6800,indexBudget=Math.min(budget,Buffer.byteLength(JSON.stringify(result),"utf8")+1600);
+  // Preserve a lightweight identity index before rich per-product details consume the budget.
+  // Keep the actual count even when a large catalog cannot fit all names.
+  for(const p of sortedProducts){
+    const {id,code,name}=p.value;
+    result.productIndex.push({id,code,name});
+    if(Buffer.byteLength(JSON.stringify(result),"utf8")>indexBudget){result.productIndex.pop();break;}
+  }
   // Ensure relevant descriptions survive a large catalog. Give each class a bounded opportunity.
   for(let i=0;i<Math.max(sortedMaterials.length,sortedDecorations.length,sortedProducts.length)&&i<15;i++){
     const entries:[[typeof result.materialLibrary,typeof sortedMaterials[number]["value"]|undefined],[typeof result.decorationLibrary,typeof sortedDecorations[number]["value"]|undefined],[typeof result.products,typeof sortedProducts[number]["value"]|undefined]]=[
