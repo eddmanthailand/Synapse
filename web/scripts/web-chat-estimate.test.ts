@@ -105,6 +105,10 @@ test("new zero or negative quantities never reuse old positive quantity; discoun
 test("a color correction continues the previous estimate without asking all specs again",()=>{
  const history=[customer("กระเป๋าซิปทรงซอง ไซซ์ M แคนวาส 12 oz สีแดง จำนวน 150 ใบ ราคาเท่าไหร่")];
  assert(wantsWebEstimate("เปลี่ยนเป็นสีดำค่ะ",history));
- const r=webEstimate(actual,publicCatalog,"เปลี่ยนเป็นสีดำค่ะ",history);
- assert.match(r.text,/สี ดำ/);assert.match(r.text,/11,250 บาท/);assert(!r.handoff);
+ for(const q of ["เปลี่ยนเป็นสีดำค่ะ","[ทดสอบสีต่อ] เปลี่ยนเป็นสีดำค่ะ","จากสีแดง เปลี่ยนเป็นสีดำค่ะ"]){
+  const r=webEstimate(actual,publicCatalog,q,history);
+  assert.match(r.text,/สี ดำ/);assert.match(r.text,/11,250 บาท/);assert(!r.handoff);
+ }
+ const r=webEstimate(actual,publicCatalog,"เปลี่ยนเป็นสีดำกับสีแดงค่ะ",history);
+ assert.match(r.text,/สีที่เลือกได้/);assert.doesNotMatch(r.text,/11,250 บาท/);
 });

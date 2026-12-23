@@ -82,7 +82,11 @@ const basicColors=["กรมท่า","น้ำเงิน","เขียว
 function selectedColorRequest(c:Catalog,material:Material|null,turns:string[]){
  const known=unique([...c.materials.flatMap(m=>m.colors),...basicColors]).sort((a,b)=>b.length-a.length);
  for(let i=turns.length-1;i>=0;i--){
-  const text=quoteText(turns[i]).split(/งานตกแต่ง:|สกรีน|ปักโลโก้|พิมพ์ทรานสเฟอร์/i)[0];
+  let text=quoteText(turns[i]).split(/งานตกแต่ง:|สกรีน|ปักโลโก้|พิมพ์ทรานสเฟอร์/i)[0];
+  // An explicit correction supersedes earlier color mentions in the same turn.
+  // Keep every requested color after the correction for catalog validation.
+  const correction=Array.from(text.matchAll(/(?:เปลี่ยน|แก้)(?:สี)?\s*(?:เป็น|เลือก|ใช้)\s*(?=สี)/g)).pop();
+  if(correction)text=text.slice((correction.index??0)+correction[0].length);
   const found:string[]=[];let unknown=false;
   for(const m of text.matchAll(/สี(?:หลัก)?\s*[:：]?\s*([^\n,;]*?)(?=สี|[\n,;]|$)/g)){
    const tail=m[1].trim();
