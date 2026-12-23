@@ -2,7 +2,7 @@ import {createClient,hasSupabaseConfig} from "@/lib/supabase/server";
 import {catalogServer} from "@/lib/catalog/public-test";
 import {NextRequest,NextResponse} from "next/server";
 import {defaultStaffName,staffDisplayName} from "@/lib/web-chat/sender";
-import {testCatalogOrigin} from "@/lib/catalog/public-url";
+import {webChatOrigin} from "@/lib/web-chat/session";
 const response=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private,no-store"}});
 async function context(){
  if(!hasSupabaseConfig()||!process.env.SUPER_ADMIN_EMAIL)return null;
@@ -27,7 +27,7 @@ export async function GET(request:NextRequest){
  return result.error?response({error:"unavailable"},503):response({customers:result.data,senderName:sender.data?.display_name??defaultStaffName,senderSettingsReady:!sender.error});
 }
 export async function POST(request:NextRequest){
- if(request.headers.get("origin")!==testCatalogOrigin)return response({error:"origin"},403);
+ if(request.headers.get("origin")!==webChatOrigin)return response({error:"origin"},403);
  const ctx=await context();if(!ctx)return response({error:"unauthorized"},403);
  const input=await request.json().catch(()=>null);
  if(!input||typeof input.customer!=="string"||typeof input.body!=="string"||!input.body.trim()||input.body.length>8000||typeof input.request_id!=="string"||!/^[a-f0-9-]{36}$/i.test(input.request_id))return response({error:"invalid"},400);
@@ -38,7 +38,7 @@ export async function POST(request:NextRequest){
  if(saved.error){const again=await ctx.db.from("web_chat_messages").select("customer_id,author,body").eq("owner_id",ctx.owner).eq("id",input.request_id).maybeSingle();if(!again.error&&again.data&&again.data.customer_id===input.customer&&again.data.author==="owner"&&again.data.body===input.body.trim())return response({ok:true});return response({error:"unavailable"},503)}return response({ok:true});
 }
 export async function PATCH(request:NextRequest){
- if(request.headers.get("origin")!==testCatalogOrigin)return response({error:"origin"},403);
+ if(request.headers.get("origin")!==webChatOrigin)return response({error:"origin"},403);
  const ctx=await context();if(!ctx)return response({error:"unauthorized"},403);
  const input=await request.json().catch(()=>null);
  if(!input||typeof input.customer!=="string"||typeof input.waiting!=="boolean")return response({error:"invalid"},400);
@@ -47,7 +47,7 @@ export async function PATCH(request:NextRequest){
 }
 
 export async function PUT(request:NextRequest){
- if(request.headers.get("origin")!==testCatalogOrigin)return response({error:"origin"},403);
+ if(request.headers.get("origin")!==webChatOrigin)return response({error:"origin"},403);
  const ctx=await context();if(!ctx)return response({error:"unauthorized"},403);
  const input=await request.json().catch(()=>null),displayName=staffDisplayName(input?.displayName);
  if(!displayName)return response({error:"ชื่อผู้ตอบไม่ถูกต้อง"},400);

@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {webContext,customer,SESSION,sha,cookieOptions} from "@/lib/web-chat/session";
 import {webMessage} from "@/lib/web-chat/validation";
 import {webReply} from "@/lib/web-chat/reply";
-import {testCatalogOrigin} from "@/lib/catalog/public-url";
+import {webChatOrigin} from "@/lib/web-chat/session";
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 export async function GET(){
  const ctx=await webContext();if(!ctx)return json({error:"unavailable"},503);
@@ -13,7 +13,7 @@ export async function GET(){
  return json({attachments:attachments.error?[]:attachments.data,attachmentsReady:!attachments.error,name:user.display_name,waiting:user.waiting,messages:(messages.data??[]).reverse()});
 }
 export async function POST(request:NextRequest){
- if(request.headers.get("origin")!==testCatalogOrigin)return json({error:"origin"},403);
+ if(request.headers.get("origin")!==webChatOrigin)return json({error:"origin"},403);
  const ctx=await webContext();if(!ctx)return json({error:"unavailable"},503);
  const user=await customer(ctx);if(!user)return json({error:"login_required"},401);
  const raw=await request.text();if(raw.length>30000)return json({error:"too_large"},400);
@@ -28,7 +28,7 @@ export async function POST(request:NextRequest){
  return json({ok:true});
 }
 export async function DELETE(request:NextRequest){
- if(request.headers.get("origin")!==testCatalogOrigin)return json({error:"origin"},403);
+ if(request.headers.get("origin")!==webChatOrigin)return json({error:"origin"},403);
  const ctx=await webContext(),token=request.cookies.get(SESSION)?.value;
  if(ctx&&token)await ctx.db.from("web_chat_sessions").delete().eq("owner_id",ctx.owner).eq("token_hash",sha(token));
  const response=json({ok:true});response.cookies.set(SESSION,"",{...cookieOptions,maxAge:0});return response;

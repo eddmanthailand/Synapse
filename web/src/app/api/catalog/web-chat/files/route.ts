@@ -3,7 +3,7 @@ import {webContext,customer} from "@/lib/web-chat/session";
 import {webMessage} from "@/lib/web-chat/validation";
 import {filePath,webChatFileBucket,allowedMime,maxFiles,maxFileSize,maxTotalSize,safeName,fileDownload,visionEligible} from "@/lib/web-chat/attachments";
 import {reserveStorage,quotaErrorResponse} from "@/lib/owner-storage";
-import {testCatalogOrigin} from "@/lib/catalog/public-url";
+import {webChatOrigin} from "@/lib/web-chat/session";
 import {webReply} from "@/lib/web-chat/reply";
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private,no-store"}});
 export async function GET(request:NextRequest){
@@ -16,7 +16,7 @@ export async function GET(request:NextRequest){
  return error||!data?json({error:"not found"},404):fileDownload(data,lookup.data.name);
 }
 export async function POST(request:NextRequest){
- if(request.headers.get("origin")!==testCatalogOrigin)return json({error:"origin"},403);
+ if(request.headers.get("origin")!==webChatOrigin)return json({error:"origin"},403);
  const ctx=await webContext();if(!ctx)return json({error:"unavailable"},503);
  const user=await customer(ctx);if(!user)return json({error:"login_required"},401);
  // Reject unknown/oversize body before multipart parsing.

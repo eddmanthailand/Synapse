@@ -8,7 +8,10 @@ export const sessionSeconds=webSessionSeconds;
 export const sha=(value:string)=>createHash("sha256").update(value).digest("hex");
 export const random=()=>randomBytes(32).toString("base64url");
 export const cookieOptions={httpOnly:true,secure:true,sameSite:"lax" as const,path:"/"};
-export const callbackUrl=testCatalogOrigin+"/api/catalog/web-chat/callback";
+// Only the explicitly configured loopback development server may use the local redirect.
+// Production ignores this setting; never derive the OAuth callback from a request Host.
+export const webChatOrigin=process.env.NODE_ENV==="development" && process.env.SYNAPSE_LOCAL_CATALOG_ORIGIN==="http://localhost:3000"?"http://localhost:3000":testCatalogOrigin;
+export const callbackUrl=webChatOrigin+"/api/catalog/web-chat/callback";
 export function lineConfig(){
  const id=process.env.SYNAPSE_WEB_LINE_CHANNEL_ID,secret=process.env.SYNAPSE_WEB_LINE_CHANNEL_SECRET;
  return process.env.SYNAPSE_WEB_CHAT_ENABLED==="true" && process.env.SYNAPSE_WEB_LINE_PROVIDER_VERIFIED==="true" && id&&secret&&process.env.OPENROUTER_API_KEY?{id,secret}:null;
@@ -36,4 +39,4 @@ export async function customer(ctx:WebContext){
  const result=await ctx.db.from("web_chat_customers").select("id,display_name,waiting").eq("owner_id",ctx.owner).eq("id",session.data.customer_id).maybeSingle();
  return result.error?null:result.data;
 }
-export const catalogReturn=(login?:"cancelled"|"failed")=>testCatalogOrigin+testCatalogPath+"?chat=1"+(login?"&login="+login:"");
+export const catalogReturn=(login?:"cancelled"|"failed")=>webChatOrigin+testCatalogPath+"?chat=1"+(login?"&login="+login:"");
