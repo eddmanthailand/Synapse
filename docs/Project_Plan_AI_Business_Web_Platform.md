@@ -686,3 +686,7 @@ flowchart TD
 - พบแผง Super Admin เดิมมีเพียงข้อความ placeholder ไม่มี composer/POST; เพิ่มแชต OpenRouter ที่ตรวจบัญชี Super Admin, ใช้โมเดล `super_admin_ai_admin`, แสดง cost ที่ยืนยันได้จาก provider ไม่หักเครดิต Owner; ใช้ registry ร่วมเมนู, คำสั่งตรวจ connection/usage ใช้ helper เดียวกับหน้าเว็บ.
 - AI Model ผู้ช่วยเสนอแก้ model/backup/Markup ทั้ง 4 profile ผ่าน confirmation และใช้ PUT เดียวกับฟอร์ม; ตรวจ updated_at ก่อนเขียนเพื่อไม่ทับการแก้จากอีกหน้า; ไม่แก้ค่า production ในรอบนี้.
 - ติดตามช่องที่ยังไม่ครบตาม [Assistant_Capability_Checklist.md](Assistant_Capability_Checklist.md) แยกสิ่งที่มี handler/test และสิ่งที่ยังต้องทดสอบจริง; ยังไม่ประกาศว่าใช้ได้ครบทุกช่อง. ไม่มีการเปิด LINE Login หรือ employee accounts ในรอบนี้.
+
+### มาตรฐาน UI สามขนาดจอ (23 ธ.ค. 2569)
+- Owner และ Super Admin ใช้เมนูแบบรายการบนมือถือและแท็บเล็ต; แล็ปท็อปคง sidebar เดิม หน้า AI ผู้ช่วยลดปุ่มเหลือเครื่องมือ +, ไมค์ (Owner), ส่ง และเมนูประวัติ/ตั้งค่า; ฟังก์ชันเดิมและ confirmation ไม่เปลี่ยน.
+- เกณฑ์ตรวจทุกครั้งและ browser runner: [Responsive_UI_Standard.md](Responsive_UI_Standard.md) และ AGENTS.md. ต้องรายงานผลมือถือ/แท็บเล็ต/แล็ปท็อปจาก browser จริง ไม่ใช้ SSR/build แทนภาพจริง.

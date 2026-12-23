@@ -2,7 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import OwnerAssistantChat from "@/components/owner-assistant-chat";
-import SynapseLogo from "@/components/synapse-logo";
+import {SynapseMark} from "@/components/synapse-logo";
+import type {AssistantMenuAction} from "@/components/assistant-action-menu";
 type InstallPrompt=Event&{prompt:()=>Promise<void>;userChoice:Promise<{outcome:string}>};
 const api="/api/admin/owner-assistant-push";
 function base64Key(key:string){const s=atob(key.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(key.length/4)*4,"="));return Uint8Array.from(s,c=>c.charCodeAt(0));}
@@ -38,14 +39,12 @@ export default function OwnerAssistantMobile(){
    else setStatus("ระบบรับคำขอส่งแจ้งเตือนแล้ว กรุณาดูที่มือถือ");
   }catch(e){setStatus(e instanceof Error?e.message:"ยังเปิดแจ้งเตือนไม่สำเร็จ");}finally{setBusy(false);}
  }
+ const actions:AssistantMenuAction[]=[
+  ...(!installed?[{id:"install",label:canInstall?"ติดตั้ง AI ผู้ช่วย":"เพิ่มไปหน้าจอมือถือ",icon:"install" as const,onSelect:()=>void install()}]:[]),
+  {id:"notify",label:enabled?"ปิดแจ้งเตือน":"เปิดแจ้งเตือน",icon:"bell",disabled:busy,onSelect:()=>void notifications(enabled?"disable":"enable")},
+  ...(enabled?[{id:"test",label:"ทดสอบการแจ้งเตือน",icon:"check" as const,disabled:busy,onSelect:()=>void notifications("test")}]:[]),
+ ];
  return <main className="owner-mobile-assistant">
-  <header className="owner-mobile-head"><SynapseLogo/><span>AI ผู้ช่วย</span><Link href="/admin/business-form-preview">หลังบ้าน →</Link></header>
-  <section className="owner-mobile-controls">
-   {!installed&&<button type="button" onClick={()=>void install()}>{canInstall?"ติดตั้ง AI ผู้ช่วย":"เพิ่มไปหน้าจอมือถือ"}</button>}
-   <button type="button" disabled={busy} onClick={()=>void notifications(enabled?"disable":"enable")}>{enabled?"ปิดแจ้งเตือน":"เปิดแจ้งเตือน"}</button>
-   {enabled&&<button type="button" disabled={busy} onClick={()=>void notifications("test")}>ทดสอบเตือน</button>}
-   {status&&<small role="status">{status}</small>}
-  </section>
-  <OwnerAssistantChat screen="mobile"/>
+  <OwnerAssistantChat screen="mobile" utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span><Link href="/admin/business-form-preview">หลังบ้าน ↗</Link></header>}/>
  </main>;
 }

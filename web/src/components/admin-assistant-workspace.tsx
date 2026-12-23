@@ -2,6 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import {usePathname} from "next/navigation";
+import {superAdminCapabilities} from "@/lib/super-admin-capabilities";
+import {useMobileWorkspaceMenu,MobileWorkspaceMenuButton,MobileWorkspaceBackdrop} from "@/components/workspace-mobile-menu";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import AdminNavigation from "@/components/admin-navigation";
 import SuperAdminAssistantChat from "@/components/super-admin-assistant-chat";
@@ -12,6 +15,9 @@ export default function AdminAssistantWorkspace({
 }: {
   children: ReactNode;
 }) {
+  const mobileMenu=useMobileWorkspaceMenu();
+  const pathname=usePathname();
+  const pageName=superAdminCapabilities.find(c=>c.href===pathname)?.label??"Super Admin";
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [manualCollapsed,setManualCollapsed] = useState(false);
@@ -23,17 +29,19 @@ export default function AdminAssistantWorkspace({
   }
 
   return (
-    <div className={`workspace-shell admin-preview-shell${collapsed?" is-sidebar-collapsed":""}`}>
+    <div className={`workspace-shell admin-preview-shell${collapsed?" is-sidebar-collapsed":""}${mobileMenu.open?" is-mobile-nav-open":""}`}>
+      <MobileWorkspaceBackdrop menu={mobileMenu}/>
       <aside id="admin-preview-sidebar" className="workspace-sidebar admin-preview-sidebar">
         <WorkspaceSidebarToggle collapsed={collapsed} disabled={isOpen} controls="admin-preview-sidebar" onToggle={()=>setManualCollapsed(v=>!v)}/>
         <Link aria-label="Synapse Admin" className="workspace-brand" href="/admin">
           {collapsed?<SynapseMark className="owner-preview-compact-logo"/>:<><SynapseLogo/><span className="workspace-brand-role">ADMIN</span></>}
         </Link>
         {!collapsed&&<p className="workspace-label">SUPER ADMIN</p>}
-        <AdminNavigation collapsed={collapsed}/>
+        <AdminNavigation collapsed={collapsed} onNavigate={()=>mobileMenu.close()}/>
       </aside>
       <div className={`admin-workspace-main${isOpen ? " is-assistant-open" : ""}`}>
       <header className="workspace-topbar admin-workspace-topbar">
+        <div className="admin-mobile-topbar-start"><MobileWorkspaceMenuButton menu={mobileMenu} controls="admin-preview-sidebar" label="เมนู Super Admin"/><span className="owner-mobile-page-title">{pageName}</span></div>
         
         <div className="admin-topbar-actions">
           <button

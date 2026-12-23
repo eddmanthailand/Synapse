@@ -7,3 +7,6 @@
 - Existing transient local-only action previews and image panel do not become model facts. They remain subject to normal explicit action confirmation.
 - Dependency: additive draft SQL `supabase/drafts/owner_assistant_conversations.sql` after `20261223003000_owner_assistant_mobile.sql` and combined pilot migration; migration must be reviewed and applied before activating updated worker. Older clients lack conversationId and must refresh. No migration or live deployment performed by this change.
 - Verification plan: seed legacy rows, check preserved count and owner RLS, confirm reset retains database rows, verify archive and notice behavior, attempt cross-actor and stale-conversation posts; run UI playback and real model credit test once authorized. Offset paging may repeat rows on concurrent inserts; clients deduplicate by request ID/role.
+
+### Responsive UI controls (23 Dec 2026)
+Owner approved a clean chat layout with + for tools, icon mic/send, menu for new/archive and mobile installation/notifications; existing handlers and server permissions remain unchanged. All UI changes follow [Responsive UI standard](Responsive_UI_Standard.md), including phone/tablet/laptop visual acceptance.

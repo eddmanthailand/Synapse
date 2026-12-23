@@ -114,3 +114,63 @@
 .owner-mobile-assistant .owner-assistant-compose{padding:4px 0 10px}
 .owner-mobile-assistant .owner-assistant-bubble.notice{background:#fff4d9;border:1px solid #ebd8a3}
 .owner-assistant-bubble.notice a{font-weight:600;color:#276943}
+
+/* Owner chat only: keep the conversation and text input in focus. */
+.owner-chat-clean{gap:0;position:relative;isolation:isolate}
+.owner-chat-toolbar{display:flex;align-items:center;gap:8px;flex:none;min-height:40px;padding:0 2px 6px;position:relative;z-index:4}
+.owner-chat-toolbar-start{display:flex;align-items:center;flex:1;min-width:0}
+.owner-chat-caption{font-size:12px;color:#627269}
+.owner-chat-clean .owner-assistant-thread{padding:6px 8px;gap:18px;scrollbar-width:thin;overscroll-behavior:contain}
+.owner-chat-clean .owner-assistant-bubble{padding:6px 4px;background:transparent;max-width:100%;border-radius:0}
+.owner-chat-clean .owner-assistant-bubble.user{align-self:flex-end;padding:10px 14px;max-width:86%;background:#e7f0e9;border-radius:18px 18px 5px 18px}
+.owner-chat-clean .owner-assistant-bubble p{font-size:14px;line-height:1.65;margin:2px 0}
+.owner-chat-clean .owner-assistant-bubble.assistant>small:first-child{color:#53775f;font-weight:600}
+.owner-chat-clean .owner-assistant-bubble.user>small:first-child{display:none}
+.owner-chat-empty{margin:auto 0;text-align:center;padding:18px 12px;color:#223c2f}
+.owner-chat-empty h3{margin:0 0 8px;font-size:20px;font-weight:650}
+.owner-chat-empty p{margin:0;color:#728177;font-size:13px;line-height:1.65}
+.owner-chat-clean .owner-assistant-compose{gap:6px;padding:6px 0 0;position:relative;z-index:3}
+.owner-chat-composer-row{display:flex;align-items:flex-end;gap:4px;border:1px solid #ccdad0;background:#fff;border-radius:24px;padding:4px;min-width:0;box-shadow:0 3px 12px #2443330a}
+.owner-chat-composer-row:focus-within{border-color:#8dac97}
+.owner-chat-clean .owner-chat-composer-row textarea{flex:1;width:0;min-width:0;min-height:42px;max-height:120px;border:0;border-radius:0;background:transparent;resize:none;box-shadow:none;padding:10px 4px;font:inherit;font-size:16px;line-height:22px;outline:none;overflow:auto}
+.owner-chat-clean .owner-chat-icon{display:grid;flex:none;place-items:center;min-width:42px;min-height:42px;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:transparent;color:#325c42;cursor:pointer}
+.owner-chat-clean .owner-chat-icon:hover,.owner-chat-clean .owner-chat-icon[aria-expanded=true]{background:#eaf3ed}
+.owner-chat-clean .owner-chat-icon:focus-visible,.owner-chat-clean .owner-action-popover button:focus-visible{outline:2px solid #498761;outline-offset:2px}
+.owner-chat-clean .owner-chat-icon:disabled{cursor:not-allowed;opacity:.45}
+.owner-chat-clean .owner-chat-send{background:#266c46;color:white}
+.owner-chat-clean .owner-chat-send:hover{background:#205b3a}
+.owner-chat-clean .owner-chat-send:disabled{background:#e5eae6;color:#79877e;opacity:1}
+.owner-chat-clean .owner-chat-mic.is-listening{background:#feeee9;color:#a13c24}
+.owner-chat-clean .owner-chat-credit-note{font-size:10px;color:#748077;text-align:center;line-height:1.4}
+.owner-chat-inline-status{text-align:center;color:#276943}
+.owner-action-menu{position:relative;flex:none}
+.owner-action-menu .owner-action-popover{position:absolute;z-index:12;min-width:216px;width:max-content;max-width:min(256px,calc(100vw - 36px));max-height:min(270px,45dvh);overflow-y:auto;overscroll-behavior:contain;padding:5px;background:#fff;border:1px solid #d8e3da;border-radius:16px;box-shadow:0 8px 24px #173b3222}
+.owner-action-menu.below .owner-action-popover{top:calc(100% + 4px);right:0}
+.owner-action-menu.above .owner-action-popover{bottom:calc(100% + 10px);left:0}
+.owner-action-popover button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;text-align:left;border:0;border-radius:10px;padding:9px 10px;background:transparent;color:#244c36;font:inherit;font-size:14px;cursor:pointer}
+.owner-action-popover button svg{flex:none}
+.owner-action-popover button:hover{background:#edf5ef}
+.owner-action-popover button:disabled{opacity:.45;cursor:not-allowed}
+.owner-action-popover button span{min-width:0;overflow-wrap:anywhere}
+.owner-action-popover button small{display:block;font-size:11px;line-height:1.4;margin-top:2px}
+.owner-chat-selected{display:flex;align-items:center;gap:8px;background:#eaf3ed;padding:5px 9px;border-radius:12px;font-size:12px}
+.owner-chat-selected label{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.owner-chat-selected select{flex:1;min-width:0;border:1px solid #b6cebf;background:white;border-radius:8px;padding:5px;color:#234d35;font:inherit}
+.owner-chat-dismiss,.owner-chat-settings-status button{background:none;border:0;color:#325c42;font-size:20px;cursor:pointer;padding:3px 5px;flex:none}
+.owner-chat-settings-status{display:flex;justify-content:space-between;align-items:center;background:#eaf3ed;border-radius:10px;padding:6px 8px;font-size:12px;color:#325c42;flex:none}
+.owner-mobile-assistant{background:#fff;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);gap:0}
+.owner-mobile-assistant .owner-chat-toolbar{border-bottom:1px solid #e1e9e3;padding:5px 0;min-height:54px}
+.owner-mobile-assistant .owner-mobile-head{display:flex;align-items:center;gap:6px;padding:0;border:0;width:100%;min-width:0}
+.owner-mobile-head .owner-mobile-mark{width:32px;height:32px;flex:none;color:#0d6b56}
+.owner-mobile-head>span{font-size:16px;font-weight:650;color:#1e4d35;white-space:nowrap}
+.owner-mobile-head>a{margin-left:auto;font-size:12px;color:#406c50;text-decoration:none;white-space:nowrap}
+.owner-mobile-assistant .owner-chat-clean .owner-assistant-thread{border:0;border-radius:0;background:#fff;padding:12px 7px}
+.owner-mobile-assistant .owner-chat-empty h3{font-size:23px}
+.owner-mobile-assistant .owner-chat-clean .owner-assistant-bubble p{font-size:16px}
+.owner-mobile-assistant .owner-chat-clean .owner-assistant-compose{padding:6px 0 8px}
+.owner-floating-assistant .owner-chat-clean .owner-chat-empty h3{font-size:18px}
+@media(max-width:360px){
+ .owner-chat-clean .owner-chat-icon{width:40px;height:40px;min-width:40px;min-height:40px}
+ .owner-chat-composer-row{gap:2px}
+ .owner-chat-clean .owner-chat-composer-row textarea{font-size:16px}
+}

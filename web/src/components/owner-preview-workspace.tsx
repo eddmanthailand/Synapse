@@ -6,6 +6,7 @@ import {ownerRouteForLabel,ownerCapabilities} from "@/lib/owner-capabilities";
 import FloatingOwnerAssistant from "@/components/floating-owner-assistant";
 import ConfirmActionProvider from "@/components/confirm-action";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
+import {useMobileWorkspaceMenu,MobileWorkspaceMenuButton,MobileWorkspaceBackdrop} from "@/components/workspace-mobile-menu";
 import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import { LineTestInbox } from "@/components/customer-chat/line-test-inbox";
@@ -77,6 +78,7 @@ export default function OwnerPreviewWorkspace({
 }) {
   const [manualCollapsed, setCollapsed] = useState(screen === "customers");
   const [draftRoom,setDraftRoom]=useState<{id:string;label:string}|null>(null);
+  const mobileMenu=useMobileWorkspaceMenu();
   const [assistantOpen, setAssistantOpen] = useState(false),
     [colorOpen, setColorOpen] = useState(false);
   const [productEditing, setProductEditing] = useState(false),
@@ -129,8 +131,9 @@ export default function OwnerPreviewWorkspace({
     <ConfirmActionProvider>
       <div
         ref={shellRef}
-        className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}`}
+        className={`workspace-shell owner-preview-shell${collapsed ? " is-sidebar-collapsed" : ""}${mobileMenu.open?" is-mobile-nav-open":""}`}
       >
+        <MobileWorkspaceBackdrop menu={mobileMenu}/>
         <aside
           id="owner-preview-sidebar"
           className="workspace-sidebar owner-preview-sidebar"
@@ -174,6 +177,7 @@ export default function OwnerPreviewWorkspace({
                     (current ? " owner-preview-current" : "")
                   }
                   href={href}
+                  onClick={()=>mobileMenu.close()}
                   key={label}
                 >
                   {content}
@@ -190,6 +194,7 @@ export default function OwnerPreviewWorkspace({
                 </span>
               );
             })}
+            <Link href="/admin/business-forms" className="workspace-nav-link owner-mobile-menu-admin" onClick={()=>mobileMenu.close()}><MenuIcon path="M10 6l-6 6 6 6M4 12h16"/><span>กลับ Super Admin</span></Link>
           </nav>
         </aside>
         <div className="workspace-main admin-workspace-main">
@@ -198,7 +203,9 @@ export default function OwnerPreviewWorkspace({
             className="workspace-topbar owner-preview-topbar"
           >
             <div className="owner-preview-topbar-start">
+              <MobileWorkspaceMenuButton menu={mobileMenu} controls="owner-preview-sidebar" label="เมนู Owner"/>
               <span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span>
+              <span className="owner-mobile-page-title">{ownerCapabilities[screen]?.label??"ข้อมูลธุรกิจ"}</span>
             </div>
             <div className="admin-topbar-actions"><OwnerStorageMeter/>
               <button
@@ -212,7 +219,7 @@ export default function OwnerPreviewWorkspace({
               >
                 <span aria-hidden="true">✦</span> AI ผู้ช่วย
               </button>
-              <Link href="/admin/business-forms">กลับ Super Admin</Link>
+              <Link className="owner-desktop-admin-link" href="/admin/business-forms">กลับ Super Admin</Link>
             </div>
           </header>
           <div className="admin-workspace-row">

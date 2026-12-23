@@ -120,6 +120,9 @@ export default function BusinessSandbox() {
     <nav className="sandbox-section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">
       {sections.map((section, i) => i===2 ? null : <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={event => onSectionLink(event,i)}>{section.title}</a>)}
     </nav>
+    <select className="sandbox-mobile-section-select" aria-label="หัวข้อข้อมูลธุรกิจ" value={selected} onChange={e=>selectSection(Number(e.target.value))}>
+      {sections.map((section,i)=>i===2?null:<option key={i} value={i}>{section.title}</option>)}
+    </select>
     <div className="sandbox-toolbar-actions">
       {compactStatus&&<span className={"sandbox-save-status"+(compactStatus==="ยังไม่บันทึก"?" is-dirty":"")} role="status" title={status} aria-label={status}>{compactStatus}</span>}
       <button type="submit" form="business-sandbox-form" disabled={!ready||saving||logoBusy}>{saving?"กำลังบันทึก…":"บันทึกข้อมูล"}</button>

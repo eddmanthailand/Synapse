@@ -101,3 +101,77 @@
     flex-wrap: wrap;
   }
 }
+
+/* Compact mobile menu: never occupy rows of workspace until the menu is opened. */
+.owner-mobile-nav-trigger,.owner-mobile-page-title,.owner-mobile-nav-backdrop,.owner-preview-sidebar .owner-mobile-menu-admin,.sandbox-mobile-section-select,.admin-mobile-topbar-start{display:none}
+@media(max-width:900px){
+ :is(.owner-preview-shell,.admin-preview-shell),:is(.owner-preview-shell,.admin-preview-shell).is-sidebar-collapsed{grid-template-columns:minmax(0,1fr)}
+ :is(.owner-preview-shell,.admin-preview-shell) :is(.owner-preview-sidebar,.admin-preview-sidebar){display:none}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar){display:block;position:fixed;top:var(--owner-topbar-height,57px);left:8px;right:auto;bottom:auto;height:auto;max-height:calc(100dvh - var(--owner-topbar-height,57px) - 12px);width:min(310px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;z-index:35;background:#fff;padding:8px!important;border:1px solid #d9e5db;border-radius:16px;box-shadow:0 12px 40px #173b3226}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar) .workspace-sidebar-edge-toggle,:is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open .workspace-brand,:is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open .workspace-label{display:none}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar) .workspace-nav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:3px;overflow:visible;padding:0}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar) .workspace-nav-link{display:flex;align-items:center;justify-content:flex-start;flex:none;width:100%;min-height:44px;white-space:normal;border:0;border-radius:10px;padding:9px 24px 9px 12px;font-size:14px;gap:10px}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar) :is(.owner-preview-menu-label,.admin-menu-label){display:inline;min-width:0;overflow-wrap:anywhere}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar) .workspace-nav-link[aria-current="page"]::after{right:12px;top:50%;transform:translateY(-50%)}
+ :is(.owner-preview-shell,.admin-preview-shell).is-mobile-nav-open :is(.owner-preview-sidebar,.admin-preview-sidebar) .owner-mobile-menu-admin{display:flex;border-top:1px solid #e3e9e4;border-radius:0;margin-top:4px}
+ .owner-mobile-nav-backdrop{display:block;border:0;position:fixed;inset:var(--owner-topbar-height,57px) 0 0;z-index:30;background:#152b2024;padding:0}
+ .owner-preview-shell .owner-preview-topbar{min-height:57px;padding:5px 10px;gap:6px}
+ .owner-preview-shell .owner-preview-topbar-start{flex:1;gap:6px;min-width:0}
+ :is(.owner-preview-shell,.admin-preview-shell) .owner-mobile-nav-trigger{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:0;border-radius:12px;background:transparent;color:#255941;cursor:pointer;padding:0}
+ .owner-mobile-nav-trigger svg{width:23px;height:23px}
+ .owner-mobile-nav-trigger[aria-expanded=true]{background:#e5f1e9}
+ .owner-mobile-nav-trigger:focus-visible{outline:2px solid var(--green)}
+ .owner-preview-shell .workspace-topbar-title{display:none}
+ .owner-mobile-page-title{display:block;font-weight:650;font-size:13px;color:#284936;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .owner-preview-shell .owner-preview-topbar .admin-topbar-actions{flex:none;gap:7px}
+ .owner-preview-shell .owner-preview-topbar .owner-desktop-admin-link{display:none}
+ .owner-preview-shell .owner-preview-topbar .assistant-launcher{white-space:nowrap;flex:none;min-height:36px;padding:0 9px;gap:4px;font-size:11px}
+ .owner-preview-shell .owner-preview-topbar .owner-storage-meter{min-width:68px;max-width:95px}
+ .owner-preview-shell .owner-preview-topbar .owner-storage-meter small{font-size:10px}
+ .owner-preview-shell .business-sandbox{padding-top:8px}
+ .owner-preview-shell .business-sandbox .sandbox-section-nav{display:none}
+ .sandbox-mobile-section-select{display:block;flex:1 1 100px;min-width:0;max-width:100%;border:1px solid #ccdcd0;background:#fff;border-radius:10px;padding:9px 7px;font:inherit;font-size:13px;font-weight:600;color:#315e38}
+ .owner-preview-shell .business-sandbox .sandbox-toolbar{gap:6px;padding:6px 0}
+}
+@media(max-width:900px){
+ .admin-preview-shell .admin-workspace-topbar{position:sticky;top:0;z-index:25;background:#fff;min-height:57px;padding:5px 10px;gap:8px}
+ .admin-mobile-topbar-start{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+ .admin-preview-shell .admin-topbar-actions{flex:none;gap:6px}
+ .admin-preview-shell .assistant-launcher{min-height:36px;white-space:nowrap;padding:0 11px;font-size:12px}
+ .admin-preview-shell .admin-workspace-row,.admin-preview-shell .admin-workspace-main.is-assistant-open .admin-workspace-row{grid-template-columns:minmax(0,1fr);min-width:0}
+ .admin-preview-shell .admin-assistant-panel,.admin-preview-shell .admin-assistant-panel.is-expanded{position:fixed;inset:0;z-index:40;width:100vw;height:100dvh;border:0;padding:0 max(0px,calc((100vw - 760px)/2));background:#fff}
+ .admin-preview-shell .admin-assistant-header{min-height:52px;padding:8px 12px}
+ .admin-preview-shell .super-admin-assistant-body{padding:6px 10px 10px;gap:0}
+ .admin-preview-shell .owner-chat-clean .owner-assistant-bubble p{font-size:16px}
+ .admin-preview-shell .owner-chat-clean .owner-assistant-thread{padding:12px 6px}
+ .admin-preview-shell .business-template-picker .business-type-tabs{grid-template-columns:1fr;gap:8px}
+ .admin-preview-shell .business-template-picker .business-type-choice{min-height:60px;flex-wrap:nowrap}
+ .admin-preview-shell .business-template-picker .business-type-choice small{white-space:nowrap}
+ .admin-preview-shell .ai-model-page{padding:14px 0}
+ .admin-preview-shell .ai-model-profiles{grid-template-columns:minmax(0,1fr)}
+ :is(.owner-preview-shell,.admin-preview-shell) .workspace-content{min-width:0;width:100%;padding-left:12px;padding-right:12px}
+ :is(.owner-preview-shell,.admin-preview-shell) :is(input,select,textarea){min-width:0;max-width:100%}
+ :is(.owner-preview-shell,.admin-preview-shell) :is(.ai-model-card,.catalog-split,.catalog-library,.catalog-editor,.chat-layout,.chat-thread,.chat-crm-layout,.owner-jobs,.connection-card,.usage-card){min-width:0;max-width:100%}
+ :is(.owner-preview-shell,.admin-preview-shell) :is(.ai-model-profile,.usage-list,.connection-description,.catalog-summary,.owner-jobs) {overflow-wrap:anywhere}
+}
+/* Mobile forms use legible input sizing and flexible cards rather than page-wide scrolling. */
+@media(max-width:900px){
+ :is(.owner-preview-shell,.admin-preview-shell) .workspace-content :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px}
+ :is(.owner-preview-shell,.admin-preview-shell) .workspace-content :is(.catalog-row-actions,.chat-thread-controls,.chat-totals){flex-wrap:wrap}
+ .admin-preview-shell .ai-model-details{grid-template-columns:minmax(0,1fr);gap:8px}
+ .admin-preview-shell .ai-model-details>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+ .admin-preview-shell .ai-model-details span,.admin-preview-shell .ai-model-details strong{font-size:12px;overflow-wrap:anywhere}
+ .admin-preview-shell .ai-model-assigned-item{grid-template-columns:65px minmax(0,1fr) auto}
+ .admin-preview-shell .ai-model-assigned-item>strong{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+ .admin-preview-shell .ai-model-assigned-item button{min-height:36px}
+ .admin-preview-shell .ai-model-pricing-row{grid-template-columns:minmax(0,1fr)}
+ .admin-preview-shell .ai-model-pricing-row span{font-size:12px}
+ .owner-preview-shell .catalog-sticky-heading h1{white-space:normal;overflow-wrap:anywhere}
+ .owner-preview-shell .workspace-content>.customer-catalog{padding:12px 0!important;min-width:0}
+ .owner-preview-shell .owner-jobs{gap:12px}
+ .owner-preview-shell .owner-jobs :is(button,select,input:not([type=checkbox])){min-height:40px}
+ .owner-preview-shell .customer-chat-workspace{padding-top:12px}
+ .owner-preview-shell .chat-layout,.owner-preview-shell .chat-layout.profile-hidden{height:max(420px,calc(100dvh - 155px))}
+ .owner-preview-shell .chat-thread-heading{flex-wrap:wrap;min-width:0}
+ .owner-preview-shell .chat-totals{gap:8px}
+}
