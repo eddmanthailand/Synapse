@@ -14,6 +14,7 @@ export function ownerRouteForLabel(label:string){return Object.values(ownerCapab
 export function ownerNavigationCommand(text:string):{path:string;label:string}|null{
  const q=text.trim().replace(/^(?:ช่วย|กรุณา)\s*/,"").replace(/^(?:เปิด|ไปที่|ไป|แสดง|ขอดู)\s*(?:หน้า|เมนู)?\s*/i,"").replace(/\s*(?:ให้หน่อย|หน่อย|ค่ะ|ครับ)$/,"").trim().toLowerCase();
  if(q===text.trim().toLowerCase())return null;
+ if(["แผนที่","ตำแหน่งธุรกิจ","ตำแหน่งบนแผนที่","ปักหมุด"].includes(q))return {path:ownerCapabilities.profile.path+"?map=1",label:"ค้นหาหรือปักหมุด"};
  if(["ทะเบียนลูกค้า","รายชื่อลูกค้า"].includes(q))return {path:ownerCapabilities.customers.path+"?view=customers",label:"ทะเบียนลูกค้า"};
  for(const c of Object.values(ownerCapabilities))if((c.aliases as readonly string[]).includes(q))return {path:c.path,label:c.label};
  return null;

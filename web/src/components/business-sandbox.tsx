@@ -81,7 +81,7 @@ export default function BusinessSandbox() {
     fetch(sandboxApiUrl(), { cache: "no-store" }).then(async (res) => {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
-      if (active) { setValues(body.data); setVersion(body.updatedAt??null); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
+      if (active) { setValues(body.data); setVersion(body.updatedAt??null); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); if (new URLSearchParams(window.location.search).get("map") === "1") { setSelected(0); setPinPickerOpen(true); } setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
     }).catch(() => { if (active) setStatus("โหลดข้อมูลไม่ได้ กรุณาลองใหม่"); });
     return () => { active = false; };
   }, []);

@@ -690,3 +690,11 @@ flowchart TD
 ### มาตรฐาน UI สามขนาดจอ (23 ธ.ค. 2569)
 - Owner และ Super Admin ใช้เมนูแบบรายการบนมือถือและแท็บเล็ต; แล็ปท็อปคง sidebar เดิม หน้า AI ผู้ช่วยลดปุ่มเหลือเครื่องมือ +, ไมค์ (Owner), ส่ง และเมนูประวัติ/ตั้งค่า; ฟังก์ชันเดิมและ confirmation ไม่เปลี่ยน.
 - เกณฑ์ตรวจทุกครั้งและ browser runner: [Responsive_UI_Standard.md](Responsive_UI_Standard.md) และ AGENTS.md. ต้องรายงานผลมือถือ/แท็บเล็ต/แล็ปท็อปจาก browser จริง ไม่ใช้ SSR/build แทนภาพจริง.
+
+### Google Maps business pin integration (23 Dec 2026)
+- Google Cloud project Synapse (`synapse-518409`): Maps JavaScript API and Places API (New) enabled, existing Billing unchanged. Dedicated browser key "Synapse Maps Web" restricted to these two APIs and HTTP referrers for the Synapse production host and localhost:3000. No other Maps services enabled; no key in Git.
+- Owner pilot pin picker loads Maps only after opening, uses Places autocomplete and requests location alone. Search, click map and drag pin all update the same validated draft coordinates; cancel leaves business data unchanged. Persist only after existing form save. Manual coordinates and external Google Maps link work without configured key, or when Maps fails. No schema/RLS changes.
+- Runtime `GOOGLE_MAPS_BROWSER_KEY`: set the restricted key in the ignored local environment and production Worker secret/variable; authenticated admin config endpoint returns only the browser key, never other credentials.
+- Assistant "เปิดแผนที่" / "เปิดตำแหน่งธุรกิจ" navigates directly to picker; confirmed numeric coordinates still use validated pin action. No guessing named-place coordinates.
+- Pricing: 10,000 free monthly events per applicable Essentials SKU, aggregated per Billing account. Owner elects to leave quotas unchanged for now and check actual use after testing. Do not create a subscription or assume a hard cost cap.
+- Source/typecheck/build passed; assistant capability/action checks 8/8. Cloud Chromium unavailable; browser fixture and live API validation on AI Server Center pending prior to production release. Run `web/scripts/test-business-map.mjs` on all five representative viewports with Playwright/Chrome, then live search and selection using restricted key; do not save test coordinates to real business data.

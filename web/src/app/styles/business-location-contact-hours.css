@@ -425,3 +425,9 @@
  .availability-time-controls select{width:48px}
 }
 .business-hours-guidance{display:block;color:#53655b;font-size:12px;line-height:1.6;padding:10px 12px;background:#edf4ec;border:1px solid #d8e6d9;border-radius:8px}
+
+.pin-live-map { width: 100%; height: clamp(220px, 35dvh, 320px); margin-top: 10px; border-radius: 9px; }
+.pin-live-search { min-width: 0; }
+.pin-live-search gmp-place-autocomplete { display: block; width: 100%; box-sizing: border-box; }
+.pin-map-hint { margin: 8px 0 0; font-size: 12px; color: #53655b; }
+.pin-live-map[hidden], .pin-live-search[hidden] { display: none; }
