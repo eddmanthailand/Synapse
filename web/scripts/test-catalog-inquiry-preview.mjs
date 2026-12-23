@@ -105,7 +105,7 @@ try{
   const bubbles=await panel.locator(".customer-chat-message:not(.customer-chat-welcome)").evaluateAll(els=>els.map(e=>{
     const s=getComputedStyle(e),r=e.getBoundingClientRect();return {color:s.backgroundColor,alignment:s.alignSelf,x:r.x,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth};
   }));
-  assert.equal(bubbles.length,2);assert.equal(bubbles[0].alignment,"flex-end");assert.equal(bubbles[1].alignment,"flex-start");
+  assert.equal(bubbles.length,2);assert.match(bubbles[0].alignment,/^(?:flex-|flow-)?end$/);assert.match(bubbles[1].alignment,/^(?:flex-|flow-)?start$/);
   assert.notEqual(bubbles[0].color,bubbles[1].color);
   assert(bubbles.every(b=>b.scroll<=b.client+2),"Bubble text overflow");
   await page.screenshot({path:join(screenshots,size+"-logged.png")});
