@@ -19,10 +19,10 @@ try{
  import {CustomerCatalogView} from "@/components/customer-catalog-preview";
  import {projectCustomerCatalog} from "@/lib/customer-catalog";
  import {demoCatalog} from "@/lib/business-catalog";
- export default async function Page({searchParams}:{searchParams:Promise<{mode?:string}>}){
-  const mode=(await searchParams).mode;
+ export default async function Page({searchParams}:{searchParams:Promise<{mode?:string;chat?:string}>}){
+  const {mode,chat}=await searchParams;
   const catalog=projectCustomerCatalog(demoCatalog,{name:"ร้านตัวอย่าง"});
-  return <main className="customer-preview-full"><CustomerCatalogView catalog={catalog} lineId="@fixture" preview={mode==="preview"} initialProductId={catalog.products[0].id} webChatReady={mode==="ready"}/></main>
+  return <main className="customer-preview-full"><CustomerCatalogView catalog={catalog} lineId="@fixture" preview={mode==="preview"} initialProductId={catalog.products[0].id} webChatReady={mode==="ready"} initialChatOpen={chat==="1"}/></main>
  }`);
  const env={...process.env,SYNAPSE_RESPONSIVE_UI_TEST:"1",NEXT_TELEMETRY_DISABLED:"1",NEXT_PUBLIC_SUPABASE_URL:"",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"",SYNAPSE_WEB_CHAT_ENABLED:"false",SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY:"",OPENROUTER_API_KEY:""};
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","--hostname","127.0.0.1","--port","4321"],{env,stdio:"inherit"});
@@ -31,14 +31,15 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{}),args:["--no-sandbox"]});
  for(const [size,width,height] of sizes){
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:size!=="laptop",isMobile:size==="phone"||size==="narrow"||size==="tablet",serviceWorkers:"block"});
-  let chatRequests=0,session="guest",sent=0;
+  let chatRequests=0,session="guest",sent=0,serverMessageAdded=false;
+  const oldMessages=Array.from({length:20},(_,i)=>({id:"old-"+i,author:i%2?"ai":"customer",body:"ข้อความก่อนหน้า "+i+" รายละเอียดการทดสอบบทสนทนาที่ยาวเพื่อให้เกิดพื้นที่เลื่อน",created_at:"2026-12-23T11:00:00Z"}));
   await ctx.route("**/api/catalog/web-chat**",async r=>{
    chatRequests++;
    const method=r.request().method();
    if(method==="POST"){assert.equal(session,"ready");sent++;return r.fulfill({status:200,json:{ok:true}});}
    if(method==="DELETE"){session="guest";return r.fulfill({status:200,json:{ok:true}});}
    assert.equal(method,"GET");
-   if(session==="ready")return r.fulfill({status:200,json:{messages:[{id:"fixture-customer",author:"customer",body:"มีสินค้าแบบไหนบ้างคะ",created_at:"2026-12-23T12:00:00Z"},{id:"fixture-message",author:"ai",body:"ยินดีต้อนรับค่ะ",created_at:"2026-12-23T12:00:01Z"}],attachments:[],attachmentsReady:true,waiting:false}});
+   if(session==="ready")return r.fulfill({status:200,json:{messages:[...oldMessages,{id:"fixture-customer",author:"customer",body:"มีสินค้าแบบไหนบ้างคะ",created_at:"2026-12-23T12:00:00Z"},{id:"fixture-message",author:"ai",body:"ยินดีต้อนรับค่ะ",created_at:"2026-12-23T12:00:01Z"},...(serverMessageAdded?[{id:"fixture-new",author:"ai",body:"ข้อความใหม่จากระบบ",created_at:"2026-12-23T12:00:02Z"}]:[])],attachments:[],attachmentsReady:true,waiting:false}});
    return r.fulfill({status:session==="error"?503:401,json:{error:"fixture login required"}});
   });
   const page=await ctx.newPage();
@@ -92,8 +93,7 @@ try{
    assert(fit.scroll<=fit.width+2,"Page overflow "+JSON.stringify(fit));
   }
   session="ready";
-  await page.goto(base+"?mode=ready",{waitUntil:"networkidle"});
-  await page.getByRole("button",{name:"คุยกับ AI Admin",exact:true}).first().click();
+  await page.goto(base+"?mode=ready&chat=1",{waitUntil:"networkidle"});
   const panel=page.getByRole("dialog");
   await panel.getByRole("button",{name:"แนบไฟล์"}).waitFor();
   const input=panel.getByRole("textbox",{name:"ข้อความ",exact:true}),send=panel.getByRole("button",{name:"ส่งข้อความ",exact:true});
@@ -105,10 +105,22 @@ try{
   const bubbles=await panel.locator(".customer-chat-message:not(.customer-chat-welcome)").evaluateAll(els=>els.map(e=>{
     const s=getComputedStyle(e),r=e.getBoundingClientRect();return {color:s.backgroundColor,alignment:s.alignSelf,x:r.x,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth};
   }));
-  assert.equal(bubbles.length,2);assert.match(bubbles[0].alignment,/^(?:flex-|flow-)?end$/);assert.match(bubbles[1].alignment,/^(?:flex-|flow-)?start$/);
-  assert.notEqual(bubbles[0].color,bubbles[1].color);
+  assert.equal(bubbles.length,22);assert.match(bubbles.at(-2).alignment,/^(?:flex-|flow-)?end$/);assert.match(bubbles.at(-1).alignment,/^(?:flex-|flow-)?start$/);
+  assert.notEqual(bubbles.at(-2).color,bubbles.at(-1).color);
   assert(bubbles.every(b=>b.scroll<=b.client+2),"Bubble text overflow");
+  const atBottom=()=>page.evaluate(()=>{const e=document.querySelector(".customer-chat-compact .customer-chat-body");return !!e&&e.scrollHeight>e.clientHeight&&e.scrollHeight-e.clientHeight-e.scrollTop<=2;});
+  await page.waitForFunction(()=>{const e=document.querySelector(".customer-chat-compact .customer-chat-body");return e&&e.scrollHeight>e.clientHeight&&e.scrollHeight-e.clientHeight-e.scrollTop<=2;});
+  assert(await atBottom(),"Initial history should start at latest");
   await page.screenshot({path:join(screenshots,size+"-logged.png")});
+  await panel.locator(".customer-chat-body").evaluate(e=>{e.scrollTop=0;e.dispatchEvent(new Event("scroll"));});
+  serverMessageAdded=true;
+  await panel.getByText("ข้อความใหม่จากระบบ",{exact:true}).waitFor({state:"attached",timeout:10000});
+  assert((await panel.locator(".customer-chat-body").evaluate(e=>e.scrollTop))<=2,"Incoming message should not interrupt reading history");
+  await page.reload({waitUntil:"networkidle"});
+  await panel.getByRole("button",{name:"แนบไฟล์"}).waitFor();
+  await page.waitForFunction(()=>{const e=document.querySelector(".customer-chat-compact .customer-chat-body");return e&&e.scrollHeight-e.clientHeight-e.scrollTop<=2;});
+  assert(await atBottom(),"Reload should show newest message");
+  await input.fill("ทดสอบ");
   const before=sent;await send.click();await page.waitForFunction(()=>document.querySelector(".customer-chat-compose-row textarea")?.value==="");assert.equal(sent,before+1);
   await panel.getByRole("button",{name:"เมนูแชท"}).click();
   await panel.getByRole("button",{name:"ออกจากระบบ"}).click();
@@ -119,7 +131,7 @@ try{
   await page.getByRole("button",{name:"คุยกับ AI Admin",exact:true}).first().click();
   await panel.getByRole("link",{name:"ติดต่อร้านผ่าน LINE"}).waitFor();
   assert.equal(await panel.getByRole("button",{name:"ส่งข้อความ"}).count(),0);
-  await ctx.close();console.log(size+" 5/5 passed");
+  await ctx.close();console.log(size+" 5/5 passed (including long history scroll and reload)");
  }
  console.log("Catalog inquiry and chat 25/25 passed; screenshots:",screenshots);
 }finally{

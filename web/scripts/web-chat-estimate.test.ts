@@ -46,3 +46,17 @@ test("named linked decoration rule is priced separately; unknown embroidery is e
  const no=webEstimate(actual,publicCatalog,"BAG-002 ไซซ์ M แคนวาส 12 oz 150 ใบ ปักโลโก้ ราคาเท่าไหร่",[]);
  assert.match(no.text,/16,500 บาท/);assert.match(no.text,/ไม่รวมงานตกแต่ง/);
 });
+
+test("handoff policy: ordinary incomplete details do not pause the chat",async()=>{
+ const {approvedModelHandoff,focusedSpecReply}=await import("../src/lib/web-chat/handoff");
+ const {compactWebContext}=await import("../src/lib/web-chat/conversation");
+ const p=publicCatalog.products.find(p=>p.code==="BAG-004")!;
+ const r=focusedSpecReply("ถ้าเอาแบบที่คุยกัน สีกรมท่า ไซซ์ M ใส่เอกสาร A4 ได้ไหม แล้วหูจับเป็นแบบไหนคะ",p);
+ assert(r);assert.match(r,/35 × 40/);assert.match(r,/หูจับยาว/);assert.match(r,/ช่องเปิดและตะเข็บ/);assert.doesNotMatch(r,/เจ้าของร้านกำลังตรวจสอบ/);
+ assert(!approvedModelHandoff("หูจับยาวแค่ไหน","unverified_commitment"));
+ assert(approvedModelHandoff("ขอคืนเงินเพราะได้รับสินค้าผิดแบบ","complaint"));
+ assert(approvedModelHandoff("ยืนยันว่าจัดส่งทันไหม","unverified_commitment"));
+ assert.equal(focusedSpecReply("ขอราคาและหูจับของแบบเดิม",p),null);
+ const context=compactWebContext(JSON.stringify({business:{name:"ร้าน"},products:[{name:"OTHER"}],productIndex:[{name:"OTHER"}],materialLibrary:[{name:p.materials[0].label},{name:"OTHER"}],decorationLibrary:[]}),p);
+ assert.equal(context.products.length,0);assert.equal(context.productIndex.length,0);assert.equal(context.materialLibrary.length,1);
+});

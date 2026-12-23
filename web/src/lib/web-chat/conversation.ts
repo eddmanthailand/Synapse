@@ -61,3 +61,12 @@ export function focusedPublicRecord(product:CustomerProduct|null){
  for(const d of product.decorations)push(result.decorations,{name:d.name.slice(0,100),specs:d.specs.slice(0,4).map(s=>s.label.slice(0,100))});
  return result;
 }
+
+/** Avoid duplicating large catalog details when there is a focused product. */
+export function compactWebContext(json:string,product:CustomerProduct|null){
+ if(!product)return JSON.parse(json);
+ const data=JSON.parse(json);
+ const materials=new Set(product.materials.map(m=>m.label)),decorations=new Set(product.decorations.map(d=>d.name));
+ return {...data,products:[],productIndex:[],materialLibrary:(data.materialLibrary??[]).filter((m:{name:string})=>materials.has(m.name)).slice(0,4),
+  decorationLibrary:(data.decorationLibrary??[]).filter((d:{name:string})=>decorations.has(d.name)).slice(0,4)};
+}
