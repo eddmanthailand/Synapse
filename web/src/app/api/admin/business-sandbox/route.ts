@@ -6,10 +6,10 @@ import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import { readSandboxTemplate } from "@/lib/business-template-sandbox";
 import { brandFieldKeys } from "@/lib/business-brand";
 import { contactFields, contactLink } from "@/lib/business-contact";
-import { businessPinError, parseBusinessPin } from "@/lib/business-pin";
+import { businessPinError, businessPlaceError, parseBusinessPin, parseBusinessPlace } from "@/lib/business-pin";
 
 export const dynamic = "force-dynamic";
-const keys = ["name", "legal_name", "type", "contact", "hours", "hours_weekly", "holiday_calendar", "location", "physical_address", "service_area", "location_latitude", "location_longitude", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy", ...contactFields.map(field => field.key), ...brandFieldKeys] as const;
+const keys = ["name", "legal_name", "type", "contact", "hours", "hours_weekly", "holiday_calendar", "location", "physical_address", "service_area", "location_latitude", "location_longitude", "location_place_id", "story", "brand", "workflow", "proof", "files", "intake", "ai_rules", "privacy", ...contactFields.map(field => field.key), ...brandFieldKeys] as const;
 
 async function context() {
   if (!hasSupabaseConfig() || !process.env.SUPER_ADMIN_EMAIL) return null;
@@ -58,7 +58,11 @@ export async function PUT(request: Request) {
     const value = values[field.key];
     if (value.length > 2048 || (value && !contactLink(field.key, value))) return Response.json({ error: `กรุณาตรวจสอบ ${field.label}` }, { status: 400 });
   }
-  if (values.location_latitude || values.location_longitude) {
+  if (values.location_place_id) {
+    const place = parseBusinessPlace(values.location_place_id);
+    if (!place || values.location_latitude || values.location_longitude) return Response.json({ error: businessPlaceError }, { status: 400 });
+    values.location_place_id = place.placeId;
+  } else if (values.location_latitude || values.location_longitude) {
     const pin = parseBusinessPin(values.location_latitude, values.location_longitude);
     if (!pin) return Response.json({ error: businessPinError }, { status: 400 });
     values.location_latitude = pin.latitude;

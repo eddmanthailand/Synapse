@@ -13,7 +13,7 @@ import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import BusinessContactFields from "@/components/business-contact-fields";
 import { contactFields, contactLink } from "@/lib/business-contact";
 import BusinessPinPicker from "@/components/business-pin-picker";
-import { businessPinHref, parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
+import { businessPinHref, businessLocationFields, parseBusinessLocation, type BusinessLocation } from "@/lib/business-pin";
 
 import {useOwnerAssistantBridge} from "@/lib/owner-assistant-bridge";
 import {makeAssistantFields,profileLabels} from "@/lib/owner-assistant-context";
@@ -47,9 +47,9 @@ export default function BusinessSandbox() {
   const section=sections[selected]??sections[0];
   const sectionKeys=[...section.fields.map(f=>f[0]),...(selected===0?contactFields.map(f=>f.key):[]),...(selected===1?brandFieldKeys:[])];
   useOwnerAssistantBridge(ready&&!saving?{kind:"profile",target:"profile-"+selected,title:section.title,fields:makeAssistantFields("profile",values,sectionKeys),notes:JSON.stringify(Object.fromEntries(Object.keys(profileLabels).filter(k=>!sectionKeys.includes(k)&&values[k]).map(k=>[k,values[k].slice(0,250)]))).slice(0,3500)}:null,patch=>{setValues(v=>({...v,...patch}));setStatus("AI เติมร่างแล้ว กรุณาตรวจและกดบันทึกข้อมูล");});
-  const pin = parseBusinessPin(values.location_latitude ?? "", values.location_longitude ?? "");
-  function setPin(next: BusinessPin | null) {
-    setValues(current => ({ ...current, location_latitude: next?.latitude ?? "", location_longitude: next?.longitude ?? "" }));
+  const pin = parseBusinessLocation(values);
+  function setPin(next: BusinessLocation | null) {
+    setValues(current => ({ ...current, ...businessLocationFields(next) }));
     setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
     setPinPickerOpen(false);
   }
@@ -167,8 +167,8 @@ export default function BusinessSandbox() {
           <span className="pin-card-icon" aria-hidden="true">⌖</span>
           <div className="business-pin-info">
             <strong>ตำแหน่งบนแผนที่ <span className="pin-optional">ไม่บังคับ</span></strong>
-            <p>{pin ? `พิกัด ${pin.latitude}, ${pin.longitude}` : "เพิ่มหมุดสถานที่จริง เพื่อให้ลูกค้าเปิดลิงก์นำทางได้"}</p>
-            {pin ? <a href={businessPinHref(pin)} target="_blank" rel="noopener noreferrer">ตรวจสอบบน Google Maps ↗</a> : <small>หากไม่มีหน้าร้าน สามารถเว้นว่างไว้ได้</small>}
+            <p>{pin ? ("placeId" in pin ? "เลือกสถานที่บน Google Maps แล้ว" : `พิกัด ${pin.latitude}, ${pin.longitude}`) : "เพิ่มหมุดสถานที่จริง เพื่อให้ลูกค้าเปิดลิงก์นำทางได้"}</p>
+            {pin ? <a href={businessPinHref(pin, values.name)} target="_blank" rel="noopener noreferrer">ตรวจสอบบน Google Maps ↗</a> : <small>หากไม่มีหน้าร้าน สามารถเว้นว่างไว้ได้</small>}
           </div>
           <div className="business-pin-actions">
             <button type="button" className="pin-secondary" disabled={!ready || saving} onClick={() => setPinPickerOpen(true)}>{pin ? "แก้ไขตำแหน่ง" : "ค้นหาหรือปักหมุด"}</button>

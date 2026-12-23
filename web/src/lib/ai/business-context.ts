@@ -1,7 +1,7 @@
 import { contactFields, contactLink } from "@/lib/business-contact";
 import { parseBusinessHours, weekdays, type DayHours } from "@/lib/business-hours";
 import { parseAnnualHolidays, referenceHoliday } from "@/lib/business-holidays";
-import { businessPinHref, parseBusinessPin } from "@/lib/business-pin";
+import { businessPinHref, parseBusinessLocation } from "@/lib/business-pin";
 import {activeAvailability, availabilityTime, type AvailabilityOverride} from "@/lib/business-availability";
 import { brandFieldKeys } from "@/lib/business-brand";
 
@@ -89,9 +89,9 @@ export function businessContext(profile:Record<string,string>,query:string,now=n
  const add=(k:string,v:unknown)=>{if(v===undefined||v===null||v==="")return;output[k]=v;if(bytes(output)>budget)delete output[k];};
  if(scheduleRelevant||schedule.temporary)add("schedule",schedule);
  const contacts=Object.fromEntries(contactFields.filter(f=>text(f.key)&&contactLink(f.key,text(f.key))).map(f=>[f.key,text(f.key)]));
- const pin=parseBusinessPin(text("location_latitude"),text("location_longitude"));
+ const pin=parseBusinessLocation({location_place_id:text("location_place_id"),location_latitude:text("location_latitude"),location_longitude:text("location_longitude")});
  if(Object.keys(contacts).length)add("contacts",contacts);
- if(pin)add("map",businessPinHref(pin));
+ if(pin)add("map",businessPinHref(pin,text("name")));
  if(paymentTerms?.trim())add("paymentTerms",paymentTerms.trim().slice(0,500));
  for(const group of [...groups].sort((a,b)=>Number(b.match.test(query))-Number(a.match.test(query))))for(const key of group.keys){
   // Structured hours are authoritative; legacy text is additional information only.

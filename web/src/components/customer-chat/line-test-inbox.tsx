@@ -37,7 +37,7 @@ export function LineTestInbox() {
   const [sending, setSending] = useState(false);
   const [changingControl,setChangingControl]=useState(false);
   const [view, setView] = useState<"chat" | "customers">("chat");
-  useEffect(()=>{const p=new URLSearchParams(location.search);if(p.get("view")==="customers")setView("customers");const id=p.get("customer");if(id)setSelected(id);},[])
+  useEffect(()=>{const p=new URLSearchParams(location.search);if(p.get("view")==="customers")setView("customers");const id=p.get("customer");if(id&&/^U[0-9a-f]{32}$/i.test(id)){setSelected(id);setMobilePane("chat");}},[])
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [profileOpen, setProfileOpen] = useState(true);

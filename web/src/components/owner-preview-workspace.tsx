@@ -12,6 +12,7 @@ import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import { LineTestInbox } from "@/components/customer-chat/line-test-inbox";
 import OwnerJobsWorkspace from "@/components/owner-jobs-workspace";
 import OwnerWebChatWorkspace from "@/components/owner-web-chat-workspace";
+import OwnerChatAlerts from "@/components/owner-chat-alerts";
 import OwnerStorageMeter from "@/components/owner-storage-meter";
 import OwnerAiCredit from "@/components/owner-ai-credit";
 import BusinessSandbox from "@/components/business-sandbox";
@@ -207,7 +208,7 @@ export default function OwnerPreviewWorkspace({
               <span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span>
               <span className="owner-mobile-page-title">{ownerCapabilities[screen]?.label??"ข้อมูลธุรกิจ"}</span>
             </div>
-            <div className="admin-topbar-actions"><OwnerStorageMeter/>
+            <div className="admin-topbar-actions"><OwnerStorageMeter/><OwnerChatAlerts/>
               <button
                 type="button"
                 className={

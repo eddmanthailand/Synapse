@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleBusinessMap, onGoogleMapAuthError } from "@/lib/google-business-map";
-import { parseBusinessPin, type BusinessPin } from "@/lib/business-pin";
+import { parseBusinessPin, parseBusinessPlace, type BusinessPin, type BusinessPlace } from "@/lib/business-pin";
 
-type Props = { pin: BusinessPin | null; onSelect: (pin: BusinessPin) => void };
+type Props = { pin: BusinessPin | null; savedPlaceId?: string; onSelect: (pin: BusinessPin, place?: BusinessPlace) => void; onRestorePreview: (pin: BusinessPin, place: BusinessPlace) => void };
 const fallback = { lat: 13.7563, lng: 100.5018 };
 const toPosition = (pin: BusinessPin) => ({ lat: Number(pin.latitude), lng: Number(pin.longitude) });
 
-export default function BusinessLiveMap({ pin, onSelect }: Props) {
+export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestorePreview }: Props) {
   const canvas = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
@@ -23,10 +23,10 @@ export default function BusinessLiveMap({ pin, onSelect }: Props) {
     const listeners: google.maps.MapsEventListener[] = [];
     let autocomplete: google.maps.places.PlaceAutocompleteElement | undefined;
     const authCleanup = onGoogleMapAuthError(() => { authFailed = true; if (active) setStatus("error"); });
-    const select = (position?: google.maps.LatLng | null) => {
+    const select = (position?: google.maps.LatLng | null, place?: BusinessPlace) => {
       if (!active || !position) return;
       const next = parseBusinessPin(position.lat().toFixed(6), position.lng().toFixed(6));
-      if (next) onSelect(next);
+      if (next) onSelect(next, place);
     };
     const init = async () => {
       try {
@@ -36,7 +36,7 @@ export default function BusinessLiveMap({ pin, onSelect }: Props) {
         if (!active) return;
         if (!browserKey) { setStatus("unconfigured"); return; }
         const maps = await loadGoogleBusinessMap(browserKey);
-        const [{ Map }, { Marker }, { PlaceAutocompleteElement }] = await Promise.all([
+        const [{ Map }, { Marker }, { PlaceAutocompleteElement, Place }] = await Promise.all([
           maps.importLibrary("maps") as Promise<google.maps.MapsLibrary>,
           maps.importLibrary("marker") as Promise<google.maps.MarkerLibrary>,
           maps.importLibrary("places") as Promise<google.maps.PlacesLibrary>,
@@ -52,7 +52,10 @@ export default function BusinessLiveMap({ pin, onSelect }: Props) {
         const placed = new Marker({ map: initial ? instance : null, position: initial ? toPosition(initial) : undefined, draggable: true, title: "ตำแหน่งธุรกิจ" });
         marker.current = placed;
         listeners.push(instance.addListener("click", (event: google.maps.MapMouseEvent) => {
-          selection++; select(event.latLng);
+          selection++;
+          const placeId = (event as google.maps.IconMouseEvent).placeId;
+          if (placeId) { (event as google.maps.IconMouseEvent).stop(); const place = parseBusinessPlace(placeId); if (place) select(event.latLng, place); }
+          else select(event.latLng);
         }), placed.addListener("dragend", (event: google.maps.MapMouseEvent) => {
           selection++; select(event.latLng);
         }));
@@ -63,10 +66,12 @@ export default function BusinessLiveMap({ pin, onSelect }: Props) {
           setSearchError(false);
           try {
             const place = event.placePrediction.toPlace();
+            const identity = parseBusinessPlace(event.placePrediction.placeId);
+            if (!identity) throw new Error("missing Place ID");
             // Location only: do not request Pro/Enterprise fields or photo/review data.
             await place.fetchFields({ fields: ["location"] });
             if (active && request === selection && place.location) {
-              select(place.location);
+              select(place.location, identity);
               instance.setZoom(16);
             }
           } catch { if (active && request === selection) setSearchError(true); }
@@ -74,6 +79,15 @@ export default function BusinessLiveMap({ pin, onSelect }: Props) {
         autocomplete.addEventListener("gmp-error", () => { if (active) setSearchError(true); });
         search.current.replaceChildren(autocomplete);
         if (active && !authFailed) setStatus("ready");
+        if (savedPlaceId) {
+          const request = ++selection;
+          try {
+            const saved = new Place({ id: savedPlaceId });
+            await saved.fetchFields({ fields: ["location"] });
+            const identity = parseBusinessPlace(savedPlaceId);
+            if (active && request === selection && saved.location && identity && !latestPin.current) { const preview = parseBusinessPin(saved.location.lat().toFixed(6), saved.location.lng().toFixed(6)); if (preview) onRestorePreview(preview, identity); instance.setZoom(16); }
+          } catch { if (active && request === selection) setSearchError(true); }
+        }
       } catch { if (active) setStatus("error"); }
     };
     void init();
@@ -86,7 +100,7 @@ export default function BusinessLiveMap({ pin, onSelect }: Props) {
       marker.current = null;
       map.current = null;
     };
-  }, [onSelect]);
+  }, [onSelect, savedPlaceId, onRestorePreview]);
 
   useEffect(() => {
     if (status !== "ready" || !map.current || !marker.current) return;

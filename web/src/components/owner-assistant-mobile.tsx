@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import OwnerChatAlerts from "@/components/owner-chat-alerts";
 import OwnerAssistantChat from "@/components/owner-assistant-chat";
 import {SynapseMark} from "@/components/synapse-logo";
 import type {AssistantMenuAction} from "@/components/assistant-action-menu";
@@ -45,6 +46,6 @@ export default function OwnerAssistantMobile(){
   ...(enabled?[{id:"test",label:"ทดสอบการแจ้งเตือน",icon:"check" as const,disabled:busy,onSelect:()=>void notifications("test")}]:[]),
  ];
  return <main className="owner-mobile-assistant">
-  <OwnerAssistantChat screen="mobile" utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span><Link href="/admin/business-form-preview">หลังบ้าน ↗</Link></header>}/>
+  <OwnerAssistantChat screen="mobile" utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span><OwnerChatAlerts/><Link href="/admin/business-form-preview">หลังบ้าน ↗</Link></header>}/>
  </main>;
 }

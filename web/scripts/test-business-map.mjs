@@ -19,12 +19,13 @@ class FakeMap {
  panTo(center){this.center=center;} setZoom(){}
 }
 class Marker{constructor(options){this.options=options;}setPosition(){}setMap(){}addListener(){return {remove(){}};}}
+class Place {constructor(){this.location=position(13.75,100.50)} async fetchFields(){}}
 class PlaceAutocompleteElement extends HTMLElement {
  constructor(){super();const button=document.createElement("button");button.textContent="สถานที่ตัวอย่าง";button.type="button";button.addEventListener("click",()=>{
- const e=new Event("gmp-select");e.placePrediction={toPlace:()=>({location:position(13.75,100.50),fetchFields:async({fields})=>{if(fields.join(",")!=="location")throw Error("Unexpected fields")}})};this.dispatchEvent(e);});this.append(button);}
+ const e=new Event("gmp-select");e.placePrediction={placeId:"ChIJfixture",toPlace:()=>({location:position(13.75,100.50),fetchFields:async({fields})=>{if(fields.join(",")!=="location")throw Error("Unexpected fields")}})};this.dispatchEvent(e);});this.append(button);}
 }
 customElements.define("gmp-place-autocomplete", PlaceAutocompleteElement);
-window.google={maps:{importLibrary:async(name)=>name==="maps"?{Map:FakeMap}:name==="marker"?{Marker}:{PlaceAutocompleteElement}}};
+window.google={maps:{importLibrary:async(name)=>name==="maps"?{Map:FakeMap}:name==="marker"?{Marker}:{PlaceAutocompleteElement,Place}}};
 window.synapseMapsReady();
 `;
 let browser, server, created=false;
@@ -55,7 +56,15 @@ try{
   await map.waitFor({state:"visible"});
   assert(await dialog.getByRole("button",{name:"ยืนยันตำแหน่ง"}).isDisabled());
   await dialog.getByRole("button",{name:"สถานที่ตัวอย่าง"}).click();
-  assert.equal(await dialog.getByRole("textbox",{name:/ละติจูด/}).inputValue(),"13.75");
+  assert.equal(await dialog.getByRole("textbox",{name:/ละติจูด/}).inputValue(),"");
+  await dialog.getByText(/เลือกสถานที่จาก Google Maps แล้ว/).waitFor();
+  await dialog.getByRole("button",{name:"ยืนยันตำแหน่ง"}).click();
+  await page.getByRole("button",{name:"บันทึกข้อมูล",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector(".sandbox-save-status")?.getAttribute("title")==="บันทึกข้อมูลทดสอบแล้ว");
+  assert.equal(saved.location_place_id,"ChIJfixture"); assert.equal(saved.location_latitude,""); assert.equal(saved.location_longitude,"");
+  saved=null;
+  await page.getByRole("button",{name:"แก้ไขตำแหน่ง"}).click();
+  await map.waitFor({state:"visible"});
   await map.click();
   assert.equal(await dialog.getByRole("textbox",{name:/ละติจูด/}).inputValue(),"13.81");
   assert.equal(await dialog.getByRole("textbox",{name:/ลองจิจูด/}).inputValue(),"100.62");
@@ -67,7 +76,7 @@ try{
   assert.equal(saved,null);
   await page.getByRole("button",{name:"บันทึกข้อมูล",exact:true}).click();
   await page.waitForFunction(()=>document.body.innerText.includes("บันทึกข้อมูลทดสอบแล้ว")||document.querySelector(".sandbox-save-status")?.getAttribute("title")==="บันทึกข้อมูลทดสอบแล้ว");
-  assert.equal(saved.location_latitude,"13.81");assert.equal(saved.location_longitude,"100.62");
+  assert.equal(saved.location_latitude,"13.81");assert.equal(saved.location_longitude,"100.62");assert.equal(saved.location_place_id,"");
   configured=false;
   await page.getByRole("button",{name:"แก้ไขตำแหน่ง"}).click();
   await dialog.getByText("แผนที่ยังไม่ได้ตั้งค่า",{exact:true}).waitFor();
