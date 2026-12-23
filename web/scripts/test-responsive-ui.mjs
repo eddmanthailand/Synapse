@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {existsSync,mkdirSync,writeFileSync,rmSync,mkdtempSync} from "node:fs";
+import {existsSync,mkdirSync,writeFileSync,rmSync,mkdtempSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {createRequire} from "node:module";
@@ -41,7 +41,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
  return <AdminAssistantWorkspace>{page==="admin-connections"?<Connections/>:page==="admin-ai-model"?<AiModel/>:page==="admin-business-forms"?<BusinessForms/>:<Home/>}</AdminAssistantWorkspace>;
 }
 `);
- const env={...process.env};
+ const env={...process.env,SYNAPSE_RESPONSIVE_UI_TEST:"1",NEXT_TELEMETRY_DISABLED:"1"};
  for(const k of ["CLOUDFLARE_ACCOUNT_ID","CLOUDFLARE_USAGE_READ_TOKEN","OPENROUTER_API_KEY","SUPABASE_MANAGEMENT_API_TOKEN","SUPABASE_ORGANIZATION_SLUG","THUNDER_API_KEY","NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY"])env[k]="";
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","--hostname","127.0.0.1","--port","4319"],{env,stdio:"inherit"});
  let running=false;
@@ -126,5 +126,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
 }finally{
  if(browser)await browser.close();
  if(server)server.kill();
- if(created)rmSync(fixture,{recursive:true,force:true});
+ if(created){rmSync(fixture,{recursive:true,force:true});
+  for(const name of ["validator.ts","routes.d.ts"]){const generated=resolve(".next/dev/types",name);if(existsSync(generated)&&readFileSync(generated,"utf8").includes("owner-responsive-local-check"))rmSync(generated); }
+ }
 }

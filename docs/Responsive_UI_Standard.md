@@ -20,3 +20,6 @@ Local runner: from `web`, install Playwright in a development environment (pinne
 - React SSR/source checks and build are separate from the mandatory interactive 3-viewport browser checks.
 
 Phone: check software-keyboard viewport keeps +/send reachable; Thai IME composition must not submit, and Shift+Enter inserts a newline. Tablet: rotate while typing and verify draft retains content; verify file-picker fallback. Laptop: verify the sidebar and drag/drop path. Browser emulation gives layout/interaction evidence, not a physical phone keyboard, touch-file gesture, or live model response. Report those separately when unavailable.
+
+## Verified browser acceptance (23 Dec 2026)
+AI Server Center Chrome: 60/60 local fixture cases passed across 390 x 844, 768 x 1024, 1366 x 900, 320 x 640 and 1024 x 768. First run 57/60 due to Next development badge intercepting +, corrected by disabling dev indicator only for the UI runner. Reviewed screenshots for compact mobile/tablet menu and composer plus desktop sidebar; simulated attachment/send/history, keyboard composition and rotation passed. Physical touch/software keyboard and live model responses were not tested in the fixture. Generated dev fixture type metadata cleaned before final build. No production data or LINE configuration changed.
