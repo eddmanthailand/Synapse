@@ -743,3 +743,5 @@
 .credit-row>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .credit-row>div:last-child{text-align:right}
 @container(max-width:550px){.credit-summary{grid-template-columns:1fr;gap:6px}.credit-summary>div{display:flex;justify-content:space-between;align-items:center;padding:10px}.credit-summary strong{font-size:18px}}
+
+.owner-storage-meter{min-width:100px;max-width:140px;color:#365647;display:grid;gap:4px}.owner-storage-meter small{font-size:11px;white-space:nowrap}@media(max-width:600px){.owner-storage-meter{min-width:75px;max-width:95px}.owner-storage-meter small{font-size:10px}}

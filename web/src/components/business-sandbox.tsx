@@ -22,7 +22,7 @@ import {brandFieldKeys} from "@/lib/business-brand";
 const sections = [
   { title: "ข้อมูลพื้นฐาน", fields: [["name", "ชื่อร้าน / แบรนด์ที่ลูกค้าเห็น"], ["legal_name", "ชื่อบริษัทตามกฎหมาย (ไม่บังคับ)"], ["type", "ลักษณะงานรับสั่งผลิต"], ["contact", "รายละเอียดติดต่อเพิ่มเติม (ไม่บังคับ)"], ["hours", "หมายเหตุเวลาให้บริการหน้าร้าน (ไม่บังคับ)"], ["physical_address", "ที่อยู่จริงของธุรกิจ"], ["service_area", "พื้นที่ให้บริการ / จัดส่ง"], ["location", "ข้อมูลที่ตั้งและพื้นที่เดิม (ถ้ามี)"]] },
   { title: "แบรนด์และเรื่องราว", fields: [["story", "เรื่องราว วิสัยทัศน์ และพันธกิจ"], ["brand", "จุดเด่นและกลุ่มลูกค้า"]] },
-  { title: "รายการธุรกิจ", fields: [] },
+  { title: "", fields: [] }, // Former section-2; keep other deep links.
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
   { title: "ผลงานและความน่าเชื่อถือ", fields: [["proof", "ผลงาน ประสบการณ์ และใบรับรอง"]] },
   { title: "รูปภาพและไฟล์", fields: [["files", "รายละเอียดสื่อและเอกสารธุรกิจ"]] },
@@ -32,6 +32,7 @@ const sections = [
 
 export default function BusinessSandbox() {
   const confirm=useConfirmAction();
+  const [version,setVersion]=useState<string|null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [status, setStatus] = useState("กำลังโหลดข้อมูลทดสอบ…");
   const [ready, setReady] = useState(false);
@@ -67,7 +68,7 @@ export default function BusinessSandbox() {
     const syncSection = () => {
       const match = /^#section-(\d+)$/.exec(window.location.hash);
       const index = match ? Number(match[1]) : 0;
-      setSelected(index >= 0 && index < sections.length ? index : 0);
+      setSelected(index === 2 ? 0 : index >= 0 && index < sections.length ? index : 0);
       window.scrollTo({top:0,behavior:"instant"});
     };
     syncSection();
@@ -80,7 +81,7 @@ export default function BusinessSandbox() {
     fetch(sandboxApiUrl(), { cache: "no-store" }).then(async (res) => {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
-      if (active) { setValues(body.data); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
+      if (active) { setValues(body.data); setVersion(body.updatedAt??null); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
     }).catch(() => { if (active) setStatus("โหลดข้อมูลไม่ได้ กรุณาลองใหม่"); });
     return () => { active = false; };
   }, []);
@@ -93,7 +94,7 @@ export default function BusinessSandbox() {
     if (!parseBusinessHours(values.hours_weekly ?? "")) { selectSection(0); setStatus(hoursError); return; }
     setSaving(true); setStatus("กำลังบันทึก…");
     try {
-      const payload={...values, remove_logo: removeLogo};
+      const payload={...values, remove_logo: removeLogo,expectedUpdatedAt:version};
       let res: Response;
       if(logoDraft) {
         const body=new FormData();
@@ -107,16 +108,17 @@ export default function BusinessSandbox() {
       } else res=await fetch(sandboxApiUrl(),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const result=await res.json();
       if (!res.ok) throw new Error(result.error || "บันทึกไม่สำเร็จ");
-      setValues(current=>({...current,logo_asset:result.logoAsset??""}));
+      setValues(current=>({...current,logo_asset:result.logoAsset??""}));setVersion(result.updatedAt??null);
       setLogoDraft(null); setRemoveLogo(false);
       setStatus("บันทึกข้อมูลทดสอบแล้ว");
     } catch (error) { setStatus(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { setSaving(false); }
   }
+  useEffect(()=>{const changed=()=>setStatus("ผู้ช่วยบันทึกข้อมูลแล้ว กรุณารีเฟรชหลังตรวจข้อมูลที่กรอกค้างไว้");window.addEventListener("owner-data-changed",changed);return()=>window.removeEventListener("owner-data-changed",changed)},[]);
   const compactStatus=saving?"กำลังบันทึก":/ยังไม่ได้บันทึก|กรุณากดบันทึก|กรุณาตรวจและกดบันทึก/.test(status)?"ยังไม่บันทึก":/บันทึกข้อมูลทดสอบแล้ว|โหลดข้อมูลที่บันทึกแล้ว/.test(status)?"บันทึกแล้ว":/กำลังโหลด/.test(status)?"กำลังโหลด":/ยังไม่มีข้อมูล/.test(status)?"ยังไม่มีข้อมูล":null;
   return <div className="business-page business-sandbox">
     <div className="sandbox-toolbar">
     <nav className="sandbox-section-nav" aria-label="หัวข้อข้อมูลธุรกิจ">
-      {sections.map((section, i) => <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={event => onSectionLink(event,i)}>{section.title}</a>)}
+      {sections.map((section, i) => i===2 ? null : <a key={section.title} href={`#section-${i}`} aria-current={selected === i ? "location" : undefined} onClick={event => onSectionLink(event,i)}>{section.title}</a>)}
     </nav>
     <div className="sandbox-toolbar-actions">
       {compactStatus&&<span className={"sandbox-save-status"+(compactStatus==="ยังไม่บันทึก"?" is-dirty":"")} role="status" title={status} aria-label={status}>{compactStatus}</span>}
@@ -125,7 +127,7 @@ export default function BusinessSandbox() {
     {!compactStatus&&<p className="sandbox-toolbar-message" role="status">{status}</p>}
     </div>
     <form id="business-sandbox-form" className="profile-sections" onSubmit={save}>
-      {sections.map((section, i) => <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
+      {sections.map((section, i) => i===2 ? null : <section className="profile-section sandbox-section" id={`section-${i}`} key={section.title} hidden={selected !== i}>
         <div className="profile-section-heading"><div><h2>{section.title}</h2></div></div>
         <div className="profile-fields sandbox-fields">
         {i === 0 && <div className="sandbox-template-label sandbox-field-wide"><span>แม่แบบธุรกิจ</span><strong>รับสั่งผลิตสินค้า</strong><small>ปรับรายละเอียดเฉพาะธุรกิจของคุณได้</small></div>}

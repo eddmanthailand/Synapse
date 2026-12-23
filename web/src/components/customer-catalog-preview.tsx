@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { publicCatalogImageUrl } from "@/lib/catalog/public-url";
 import Link from "next/link";
+import {CatalogWebChat} from "./catalog-web-chat";
 import {
   projectCustomerCatalog,
   emptyInquiry,
@@ -208,11 +209,13 @@ function ProductDetail({
   onBack,
   lineId,
   preview,
+  onRequestQuote,
 }: {
   product: CustomerProduct;
   onBack: () => void;
   lineId: string;
   preview: boolean;
+  onRequestQuote?: (summary:string)=>void;
 }) {
   const [selection, setSelection] = useState<InquirySelection>(emptyInquiry),
     [photo, setPhoto] = useState(0),
@@ -556,7 +559,7 @@ function ProductDetail({
               >
                 คัดลอกข้อความ
               </button>
-              {url && !preview ? (
+              {onRequestQuote ? <button className="customer-primary" disabled={!result} onClick={()=>result&&onRequestQuote("ขอใบเสนอราคา\n"+result.text)}>ส่งรายละเอียดเพื่อขอใบเสนอราคา</button> : url && !preview ? (
                 <a className="customer-primary" href={url}>
                   ส่งรายละเอียดผ่าน LINE
                 </a>
@@ -570,7 +573,7 @@ function ProductDetail({
             <small>
               {preview
                 ? "พื้นที่ทดสอบ: ยังไม่เชื่อม LINE OA จริง"
-                : "เปิดแชท LINE OA และกดส่งข้อความจากบัญชีของคุณ"}
+                : onRequestQuote ? "เปิดแชทของร้าน ตรวจข้อความและกดส่ง" : "เปิดแชท LINE OA และกดส่งข้อความจากบัญชีของคุณ"}
             </small>
           </section>
         </div>
@@ -583,16 +586,23 @@ export function CustomerCatalogView({
   lineId = "",
   preview = true,
   initialProductId,
+  webChatReady=false,
+  initialChatOpen=false,
 }: {
   catalog: CustomerCatalog;
   lineId?: string;
   preview?: boolean;
   initialProductId?: string;
+  webChatReady?:boolean;
+  initialChatOpen?:boolean;
 }) {
   const [search, setSearch] = useState(""),
     [selected, setSelected] = useState<CustomerProduct | null>(()=>catalog.products.find(p=>p.id===initialProductId)??null),
-    [chatOpen, setChatOpen] = useState(false),
-    [chatText, setChatText] = useState("");
+    [chatOpen, setChatOpen] = useState(initialChatOpen&&webChatReady),
+    [quote,setQuote]=useState(""),
+    [chatText, setChatText] = useState(""),[showChatLauncher,setShowChatLauncher]=useState(false);
+  const brandRef=useRef<HTMLElement>(null);
+  useEffect(()=>{const el=brandRef.current;if(!el)return;const observer=new IntersectionObserver(([entry])=>setShowChatLauncher(!entry.isIntersecting),{threshold:0.1});observer.observe(el);return()=>observer.disconnect()},[]);
   const filtered = catalog.products.filter((p) =>
     [p.name, p.code, p.description, ...p.materials.map((m) => m.label)]
       .join(" ")
@@ -602,13 +612,13 @@ export function CustomerCatalogView({
   const chatUrl = lineInquiryUrl(lineId);
   return (
     <PublicCatalogContext.Provider value={!preview}><section className="customer-catalog">
-      <header className="customer-brand">
+      <header className="customer-brand" ref={brandRef}>
         <div className="customer-brand-icon">✦</div>
         <div>
           <strong>{catalog.name}</strong>
           <small>MADE TO ORDER · PRODUCT CATALOG</small>
         </div>
-        {!preview && chatUrl ? <a className="customer-secondary" href={chatUrl}>คุยกับ AI Admin ทาง LINE</a> : <button
+        {!preview && chatUrl && !webChatReady ? <a className="customer-secondary" href={chatUrl}>คุยกับ AI Admin ทาง LINE</a> : <button
           className="customer-secondary"
           aria-expanded={chatOpen}
           onClick={() => setChatOpen((v) => !v)}
@@ -623,6 +633,7 @@ export function CustomerCatalogView({
           onBack={() => setSelected(null)}
           lineId={lineId}
           preview={preview}
+          onRequestQuote={!preview&&webChatReady?(summary)=>{setQuote(summary);setChatOpen(true);}:undefined}
         />
       ) : (
         <>
@@ -705,7 +716,9 @@ export function CustomerCatalogView({
           ? " · " + catalog.presentation.footerNote
           : ""}
       </footer>
-      {chatOpen && (
+      {showChatLauncher&&!chatOpen&&(!preview&&chatUrl&&!webChatReady?<a className="customer-chat-launcher" href={chatUrl} aria-label="คุยกับ AI Admin ทาง LINE"><span aria-hidden="true">✦</span> คุยกับ AI Admin</a>:<button type="button" className="customer-chat-launcher" onClick={()=>setChatOpen(true)} aria-label="คุยกับ AI Admin"><span aria-hidden="true">✦</span> คุยกับ AI Admin</button>)}
+      {chatOpen&&webChatReady&&!preview&&<CatalogWebChat name={catalog.name} onClose={()=>{setChatOpen(false);setQuote("");}} quote={quote} chatUrl={chatUrl}/>}
+      {chatOpen && (!webChatReady||preview) && (
         <aside
           className="customer-chat-panel"
           role="dialog"

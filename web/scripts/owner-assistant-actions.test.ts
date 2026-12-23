@@ -1,0 +1,8 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {propose,type Snapshot} from "../src/lib/owner-assistant-actions";
+import {demoCatalog,type Catalog} from "../src/lib/business-catalog";
+const source=():Snapshot=>({profile:{data:{name:"ร้าน",holiday_calendar:'{"2026":["2026-12-31"]}',privacy:"เดิม"},updated_at:"v1"},catalog:{data:structuredClone(demoCatalog),updated_at:"v2"}});
+test("profile allowlist and version",()=>{const s=source(),r=propose(s,{kind:"profile",patch:{name:"ใหม่"}});assert.equal(r.proposal.version,"v1");assert.deepEqual(r.next,{...s.profile.data,name:"ใหม่"});assert.throws(()=>propose(s,{kind:"profile",patch:{owner_id:"other"}}))});
+test("holiday preserves other years and rejects invalid date",()=>{const s=source(),r=propose(s,{kind:"holiday",closed:true,dates:["2027-01-01"]});assert.deepEqual(JSON.parse((r.next as Record<string,string>).holiday_calendar),{"2026":["2026-12-31"],"2027":["2027-01-01"]});assert.throws(()=>propose(s,{kind:"holiday",closed:true,dates:["2027-02-30"]}));});
+test("catalog preserves unrelated products and rejects imputed relationships",()=>{const s=source(),id=s.catalog.data.products[0].id,r=propose(s,{kind:"product",id,patch:{name:"ใหม่"}});assert.deepEqual((r.next as Catalog).products[1],s.catalog.data.products[1]);assert.throws(()=>propose(s,{kind:"product",id,patch:{images:[]}}));assert.throws(()=>propose(s,{kind:"product",id,patch:{materialIds:["no"]}}));});
+test("time checks and creates disabled product",()=>{const s=source();assert.throws(()=>propose(s,{kind:"hours",day:0,hours:{mode:"open",ranges:[{start:"09:00",end:"09:00"}]}}));const r=propose(s,{kind:"product",id:"new",patch:{name:"ใหม่"}});assert.equal((r.next as Catalog).products.at(-1)?.enabled,false);});

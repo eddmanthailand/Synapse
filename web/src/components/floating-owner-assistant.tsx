@@ -13,9 +13,11 @@ import OwnerAssistantChat from "@/components/owner-assistant-chat";
 type FloatingPosition = { x: number; y: number };
 export default function FloatingOwnerAssistant({
   screen,
+  initialRoom,
   onClose,
 }: {
-  screen: "profile" | "catalog" | "showcase";
+  screen: "profile" | "catalog" | "showcase" | "management";
+  initialRoom?:{id:string;label:string}|null;
   onClose: () => void;
 }) {
   const panel = useRef<HTMLElement>(null);
@@ -150,7 +152,7 @@ export default function FloatingOwnerAssistant({
               : "ข้อมูลธุรกิจ"}
         </div>
         <a className="owner-assistant-mobile-link" href="/admin/owner-assistant-mobile">เปิดผู้ช่วยเต็มจอ / ติดตั้งบนมือถือ ↗</a>
-        <OwnerAssistantChat screen={screen} />
+        <OwnerAssistantChat screen={screen==="management"?"mobile":screen} initialRoom={initialRoom} />
       </div>
     </aside>
   );

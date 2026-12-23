@@ -38,6 +38,7 @@ const url = "/api/admin/business-catalog?template=make-to-order";
 type View = "products" | "materials" | "decorations" | "policy";
 export default function BusinessCatalogWorkspace() {
   const confirm = useConfirmAction();
+  const [version,setVersion]=useState<string|null>(null);
   const [catalog, setCatalog] = useState<Catalog>(emptyCatalog);
   const workspaceRef = useRef<HTMLDivElement>(null),
     headingRef = useRef<HTMLElement>(null);
@@ -80,7 +81,7 @@ export default function BusinessCatalogWorkspace() {
         const body = await res.json();
         if (!res.ok) throw Error(body.error);
         if (active) {
-          setCatalog(body.data);
+          setCatalog(body.data);setVersion(body.updatedAt??null);
           setReady(true);
           setStatus(
             body.updatedAt
@@ -336,11 +337,11 @@ export default function BusinessCatalogWorkspace() {
       const res = await fetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(catalog),
+        body: JSON.stringify({...catalog,expectedUpdatedAt:version}),
       });
       const body = await res.json();
       if (!res.ok) throw Error(body.error);
-      setStatus("บันทึกข้อมูลแคตตาล็อกแล้ว");
+      setVersion(body.updatedAt??null);setStatus("บันทึกข้อมูลแคตตาล็อกแล้ว");
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
     } finally {

@@ -40,3 +40,9 @@
 - Secrets must be entered directly in the target provider's dashboard or approved vault. Never put secret values into the delegation prompt or ask the user to paste them back into chat. Ask for a masked status or redacted screenshot instead.
 - For DNS, production data, charges, destructive changes, or other consequential settings, state the expected effect and stop for the required user decision before the delegated AI applies the change.
 - After the user reports completion, verify the result independently through available Cloud connectors or read-only checks where possible, then update the project plan and continue. If Cloud cannot verify it, say which part remains unverified.
+
+## Owner Assistant capability parity (Owner decision, 2026-12-23)
+
+- Every new or changed Owner workflow must ship with companion capability metadata, permitted inputs, route or server handler, and tests in the same change. Use the shared capability registry for navigation and assistant tools; do not hard-code a second divergent list in prompts.
+- If the user may do an operation in a form, the Owner assistant must be able to find it, navigate to its page with validated filters, or propose and execute the same authorized operation after confirmation. Use identical tenant permissions and validators on both paths, including mobile where possible. Do not advertise disabled or incomplete routes.
+- Test actual result counts, before/after confirmation, stale updates, owner isolation, duplicate prevention and refresh. Do not confuse AI Admin/customer-facing permissions with Owner assistant permissions. New capability may be marked pending until both paths are complete; do not claim parity before verification.

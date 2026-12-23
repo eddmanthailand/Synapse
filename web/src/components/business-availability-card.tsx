@@ -27,21 +27,21 @@ export default function BusinessAvailabilityCard({disabled}:{disabled:boolean}){
   if(editing&&mode==="closed"){setEditing(false);return;}
   edit("closed");
  }
- return <div className="business-hours-card sandbox-field-wide availability-card" aria-label="สถานะร้านชั่วคราว">
-  <header><strong>สถานะร้านชั่วคราว</strong><p>แยกจากตารางเวลาทำการประจำ ใช้เมื่อออกไปทำธุระหรือไม่สะดวกพบลูกค้า</p></header>
+ return <div className="business-hours-card sandbox-field-wide availability-card" aria-label="เปิด–ปิดร้านชั่วคราว">
+  <header><strong>เปิด–ปิดร้านชั่วคราว</strong><p>แยกจากตารางเวลาทำการประจำ ใช้เมื่อออกไปทำธุระหรือไม่สะดวกพบลูกค้า และกลับสู่เวลาทำการปกติอัตโนมัติเมื่อถึงเวลาที่ตั้งไว้</p></header>
   <div className="availability-control-line">
    <div className="availability-switch-area">
-    <span className={!isClosed?"selected":""}>ตามเวลาปกติ</span>
+    <span className={!isClosed?"selected":""}>เปิด</span>
     <button type="button" role="switch" aria-label="ปิดร้านชั่วคราว" aria-checked={isClosed} aria-expanded={editing} className={"availability-toggle"+(isClosed?" is-on":"")} disabled={disabled||busy} onClick={toggle}><span/></button>
-    <span className={isClosed?"selected":""}>ปิดชั่วคราว</span>
+    <span className={isClosed?"selected":""}>ปิด</span>
    </div>
    {editing?<div className="availability-settings">
      <div className="availability-time" role="group" aria-label="เปิดร้านอีกครั้ง (เวลาไทย)"><span>{mode==="closed"?"เปิดร้านอีกครั้ง":"เปิดนอกเวลาปกติถึง"} (เวลาไทย)</span><div className="availability-time-controls"><input type="date" aria-label="วันที่เปิดร้านอีกครั้ง" value={day} onChange={e=>{if(e.target.value)setUntil(e.target.value+"T"+hour+":"+minute);}} disabled={unknown||disabled||busy}/><select aria-label="ชั่วโมงเปิดร้านอีกครั้ง" value={hour} onChange={e=>setUntil(day+"T"+e.target.value+":"+minute)} disabled={unknown||disabled||busy}>{Array.from({length:24},(_,i)=><option key={i}>{padded(i)}</option>)}</select><b aria-hidden="true">:</b><select aria-label="นาทีเปิดร้านอีกครั้ง" value={minute} onChange={e=>setUntil(day+"T"+hour+":"+e.target.value)} disabled={unknown||disabled||busy}>{Array.from({length:60},(_,i)=><option key={i}>{padded(i)}</option>)}</select></div></div>
      {mode==="closed"&&<label className="availability-unknown"><input type="checkbox" checked={unknown} disabled={disabled||busy} onChange={e=>setUnknown(e.target.checked)}/> ยังไม่ทราบเวลา</label>}
      <div className="availability-actions"><button type="button" className="pin-clear" onClick={()=>setEditing(false)}>ยกเลิก</button><button type="button" className="pin-primary" disabled={disabled||busy} onClick={()=>void change(mode==="closed"?{mode,until:unknown?null:until+"+07:00"}:{mode,until:until+"+07:00"})}>ยืนยัน</button></div>
-    </div>:active?<div className="availability-status" role="status"><span className={"availability-dot "+(active.mode==="closed"?"is-closed":"is-open")}/><strong>{label}</strong><span>{active.until?"จนถึง "+availabilityTime(active.until):"ยังไม่ทราบเวลากลับ · จนกว่าจะเปิดเอง"}</span><button type="button" className="pin-clear" disabled={disabled||busy} onClick={()=>edit(active.mode)}>แก้ไข</button>{active.mode==="open"&&<button type="button" className="pin-clear" disabled={disabled||busy} onClick={()=>void change({mode:"clear"})}>กลับเวลาปกติ</button>}</div>
-    :<div className="availability-status" role="status"><span className="availability-dot"/><strong>{label}</strong><button type="button" className="pin-clear" disabled={disabled||busy} onClick={()=>edit("open")}>เปิดนอกเวลาปกติ</button></div>}
+    </div>:active?<div className="availability-status" role="status"><span className={"availability-dot "+(active.mode==="closed"?"is-closed":"is-open")}/><span>{active.until?"เปิดร้านอีกครั้ง "+availabilityTime(active.until):"ยังไม่ทราบเวลากลับ · จนกว่าจะเปิดเอง"}</span><button type="button" className="pin-clear" disabled={disabled||busy} onClick={()=>edit(active.mode)}>แก้ไข</button>{active.mode==="open"&&<button type="button" className="pin-clear" disabled={disabled||busy} onClick={()=>void change({mode:"clear"})}>กลับเวลาปกติ</button>}</div>
+    :<div className="availability-status" role="status"><span className="availability-dot"/><button type="button" className="pin-clear" disabled={disabled||busy} onClick={()=>edit("open")}>เปิดนอกเวลาปกติ</button></div>}
   </div>
-  <small>บันทึกแยกทันทีเมื่อยืนยัน · {editing?"ยังไม่เปลี่ยนสถานะจริงจนกดยืนยัน":active?.until===null?"ปิดสวิตช์เมื่อกลับมา":"เมื่อครบเวลาจะกลับไปใช้ตารางเดิม"}{status?" · "+status:""}</small>
+  {status&&!/สำเร็จ|บันทึกแล้ว/.test(status)&&<small role="status">{status}</small>}
  </div>;
 }

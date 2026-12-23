@@ -59,6 +59,8 @@ export async function PUT(request: Request) {
   } catch {
     return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
   }
+  const version=input&&typeof input==="object"&&"expectedUpdatedAt" in input?input.expectedUpdatedAt:undefined;
+  if(input&&typeof input==="object"&&"expectedUpdatedAt" in input)delete (input as Record<string,unknown>).expectedUpdatedAt;
   const validation = validateCatalog(input);
   if (validation) return Response.json({ error: validation }, { status: 400 });
   const rawCatalog = input as Catalog;
@@ -81,12 +83,13 @@ export async function PUT(request: Request) {
     );
   const { data: old, error: lookup } = await ctx.client
     .from("business_catalog_template_sandbox")
-    .select("data")
+    .select("data,updated_at")
     .eq("owner_id", ctx.owner)
     .eq("template_id", ctx.template)
     .maybeSingle();
   if (lookup)
     return Response.json({ error: "ตรวจข้อมูลเดิมไม่สำเร็จ" }, { status: 500 });
+  if(version!==undefined&&version!==(old?.updated_at??null))return Response.json({error:"ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่ก่อนบันทึก"},{status:409});
   const existing = ids(old?.data ?? emptyCatalog()),
     added = [...ids(catalog)].filter((id) => !existing.has(id));
   if (added.length > 50)
@@ -110,23 +113,10 @@ export async function PUT(request: Request) {
       );
   }
 
-  const { error } = await ctx.client
-    .from("business_catalog_template_sandbox")
-    .upsert(
-      {
-        owner_id: ctx.owner,
-        template_id: ctx.template,
-        data: {
-          ...catalog,
-          presentation: old?.data?.presentation ?? catalog.presentation,
-        },
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "owner_id,template_id" },
-    );
-  return error
-    ? Response.json({ error: "บันทึกไม่สำเร็จ" }, { status: 500 })
-    : Response.json({ ok: true });
+  const updatedAt=new Date().toISOString(),data={...catalog,presentation:old?.data?.presentation??catalog.presentation};
+  const row={owner_id:ctx.owner,template_id:ctx.template,data,updated_at:updatedAt};
+  const write=old?await ctx.client.from("business_catalog_template_sandbox").update({data,updated_at:updatedAt}).eq("owner_id",ctx.owner).eq("template_id",ctx.template).eq("updated_at",old.updated_at).select("updated_at").maybeSingle():await ctx.client.from("business_catalog_template_sandbox").insert(row).select("updated_at").maybeSingle();
+  return write.error||!write.data?Response.json({error:"บันทึกไม่สำเร็จหรือข้อมูลเปลี่ยน กรุณาโหลดใหม่"},{status:409}):Response.json({ok:true,updatedAt});
 }
 
 /** Update presentation only; compare the record version and preserve all products/materials. */

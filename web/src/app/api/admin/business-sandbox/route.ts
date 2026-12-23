@@ -1,3 +1,4 @@
+import {reserveStorage,quotaErrorResponse} from "@/lib/owner-storage";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 import { isLogoMime, logoBucket, logoError, logoSizeFor, webpDimensions, matchesLogoMagic, maxLogoBytes, parseLogoAsset, validLogoDimensions, type LogoAsset } from "@/lib/business-logo";
 import { parseAnnualHolidays } from "@/lib/business-holidays";
@@ -63,8 +64,9 @@ export async function PUT(request: Request) {
     values.location_latitude = pin.latitude;
     values.location_longitude = pin.longitude;
   }
-  const {data: previous, error: logoLookupError} = await ctx.client.from("business_form_template_sandbox").select("data").eq("owner_id",ctx.id).eq("template_id",template).maybeSingle();
+  const {data: previous, error: logoLookupError} = await ctx.client.from("business_form_template_sandbox").select("data,updated_at").eq("owner_id",ctx.id).eq("template_id",template).maybeSingle();
   if (logoLookupError) return Response.json({error:"ตรวจข้อมูลเดิมไม่สำเร็จ"},{status:500});
+  if(Object.hasOwn(source,"expectedUpdatedAt")&&source.expectedUpdatedAt!==(previous?.updated_at??null))return Response.json({error:"ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่ก่อนบันทึก"},{status:409});
   const existingLogo=parseLogoAsset(previous?.data?.logo_asset);
   let savedLogo=source.remove_logo===true ? null : existingLogo;
   const uploadedPaths: string[] = [];
@@ -82,25 +84,36 @@ export async function PUT(request: Request) {
       const expected=logoSizeFor(width,height,max);
       if (!actual || actual.width!==expected.width || actual.height!==expected.height) return Response.json({error:"ขนาดรูป WebP ไม่ตรงกับสัดส่วนเดิม"},{status:400});
     }
+    let reservation;try{reservation=await reserveStorage(ctx.id,[original,small,display]);}catch(e){return quotaErrorResponse(e);}
+    try{
     const asset: LogoAsset={id:crypto.randomUUID(),originalMime:original.type,width,height};
     const prefix=`${ctx.id}/${asset.id}/`;
     const files=[["original",original,original.type==="image/svg+xml"?"application/octet-stream":original.type],["small.webp",small,"image/webp"],["display.webp",display,"image/webp"]] as const;
     for (const [name,file,contentType] of files) {
-      const path=prefix+name;
-      const {error: uploadError}=await ctx.client.storage.from(logoBucket).upload(path,file,{contentType,upsert:false,cacheControl:"0"});
-      if (uploadError) {
-        if (uploadedPaths.length) await ctx.client.storage.from(logoBucket).remove(uploadedPaths);
-        return Response.json({error:"เก็บโลโก้ไม่สำเร็จ กรุณาตรวจพื้นที่จัดเก็บ"},{status:500});
-      }
-      uploadedPaths.push(path);
+      const path=prefix+name;uploadedPaths.push(path);
+      const {error: uploadError}=await reservation.db.storage.from(logoBucket).upload(path,file,{contentType,upsert:false,cacheControl:"0"});
+      if (uploadError) throw Error("upload failed");
     }
     savedLogo=asset;
+    }catch{
+      if(uploadedPaths.length)try{await reservation.db.storage.from(logoBucket).remove(uploadedPaths)}catch{/* objects remain counted if cleanup fails */}
+      return Response.json({error:"เก็บโลโก้ไม่สำเร็จ กรุณาตรวจพื้นที่จัดเก็บ"},{status:500});
+    }finally{await reservation.release()}
   }
   values.logo_asset=savedLogo?JSON.stringify(savedLogo):"";
-  const { error } = await ctx.client.from("business_form_template_sandbox").upsert({ owner_id: ctx.id, template_id: template, data: {...(previous?.data??{}), ...values}, updated_at: new Date().toISOString() }, { onConflict:"owner_id,template_id" });
-  if (error) {
-    if (uploadedPaths.length) await ctx.client.storage.from(logoBucket).remove(uploadedPaths);
-    return Response.json({ error: "บันทึกข้อมูลทดสอบไม่สำเร็จ" }, { status: 500 });
+  const updatedAt=new Date().toISOString(),row={owner_id:ctx.id,template_id:template,data:{...(previous?.data??{}),...values},updated_at:updatedAt};
+  try{
+    const write=previous?await ctx.client.from("business_form_template_sandbox").update({data:row.data,updated_at:updatedAt}).eq("owner_id",ctx.id).eq("template_id",template).eq("updated_at",previous.updated_at).select("updated_at").maybeSingle():await ctx.client.from("business_form_template_sandbox").insert(row).select("updated_at").maybeSingle();
+    if(write.error||!write.data)throw Error("profile write failed");
+  }catch{
+    // A transport failure can occur after the row commits. Verify the new asset
+    // is not referenced before cleaning up; uncertain objects remain charged.
+    if(uploadedPaths.length)try{
+      const current=await ctx.client.from("business_form_template_sandbox").select("data").eq("owner_id",ctx.id).eq("template_id",template).maybeSingle();
+      if(!current.error&&parseLogoAsset(current.data?.data?.logo_asset)?.id!==savedLogo?.id)
+        await ctx.client.storage.from(logoBucket).remove(uploadedPaths);
+    }catch{/* failed or uncertain cleanup still consumes quota */}
+    return Response.json({error:"บันทึกข้อมูลทดสอบไม่สำเร็จ"},{status:500});
   }
-  return Response.json({ ok: true, logoAsset: values.logo_asset });
+  return Response.json({ ok: true, logoAsset: values.logo_asset,updatedAt });
 }

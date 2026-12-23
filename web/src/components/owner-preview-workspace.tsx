@@ -2,12 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {ownerRouteForLabel,ownerCapabilities} from "@/lib/owner-capabilities";
 import FloatingOwnerAssistant from "@/components/floating-owner-assistant";
 import ConfirmActionProvider from "@/components/confirm-action";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import { LineTestInbox } from "@/components/customer-chat/line-test-inbox";
+import OwnerJobsWorkspace from "@/components/owner-jobs-workspace";
+import OwnerWebChatWorkspace from "@/components/owner-web-chat-workspace";
+import OwnerStorageMeter from "@/components/owner-storage-meter";
 import OwnerAiCredit from "@/components/owner-ai-credit";
 import BusinessSandbox from "@/components/business-sandbox";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
@@ -31,7 +35,7 @@ const navigation = [
   },
   { label: "ลูกค้าและ Chat", path: "M4 5h16v13H9l-5 4z M8 10h8 M8 14h5" },
   {
-    label: "รายการงานและใบเสนอราคา",
+    label: "จัดการงาน",
     path: "M6 3h8l4 4v14H6z M14 3v5h5 M9 12h6 M9 16h6",
   },
   {
@@ -69,13 +73,16 @@ function MenuIcon({ path }: { path: string }) {
 export default function OwnerPreviewWorkspace({
   screen = "profile",
 }: {
-  screen?: "profile" | "catalog" | "showcase" | "customers" | "credits";
+  screen?: "profile" | "catalog" | "showcase" | "customers" | "credits" | "jobs" | "webchat";
 }) {
   const [manualCollapsed, setCollapsed] = useState(screen === "customers");
+  const [draftRoom,setDraftRoom]=useState<{id:string;label:string}|null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false),
     [colorOpen, setColorOpen] = useState(false);
   const [productEditing, setProductEditing] = useState(false),
     [productOverride, setProductOverride] = useState<boolean | null>(null);
+  useEffect(()=>{if(sessionStorage.getItem("synapse-keep-assistant")==="1"){sessionStorage.removeItem("synapse-keep-assistant");setAssistantOpen(true);}},[]);
+  useEffect(()=>{const handle=(e:Event)=>{setDraftRoom((e as CustomEvent<{id:string;label:string}>).detail);setAssistantOpen(true)};window.addEventListener("owner-assistant-draft-line",handle);return()=>window.removeEventListener("owner-assistant-draft-line",handle)},[]);
   const collapsed =
     colorOpen || (productEditing ? (productOverride ?? true) : manualCollapsed);
   const shellRef = useRef<HTMLDivElement>(null),
@@ -155,24 +162,8 @@ export default function OwnerPreviewWorkspace({
                 </>
               );
               const tooltip = collapsed ? label : undefined;
-              const href =
-                label === "ข้อมูลธุรกิจ"
-                  ? "/admin/business-form-preview"
-                  : label === "สินค้าและวัตถุดิบ"
-                    ? "/admin/business-catalog-preview"
-                    : label === "แค็ตตาล็อกสินค้า"
-                      ? "/admin/business-showcase-preview"
-                      : label === "ลูกค้าและ Chat"
-                        ? "/admin/customer-chat-preview"
-                        : label === "AI Credit" ? "/admin/ai-credit-preview" : null;
-              const current =
-                screen === "profile"
-                  ? label === "ข้อมูลธุรกิจ"
-                  : screen === "catalog"
-                    ? label === "สินค้าและวัตถุดิบ"
-                    : screen === "showcase"
-                      ? label === "แค็ตตาล็อกสินค้า"
-                      : screen === "credits" ? label === "AI Credit" : label === "ลูกค้าและ Chat";
+              const href = ownerRouteForLabel(label);
+              const current = ownerCapabilities[screen]?.label===label || (screen==="webchat"&&label==="ลูกค้าและ Chat");
               return href ? (
                 <Link
                   aria-label={label}
@@ -209,7 +200,7 @@ export default function OwnerPreviewWorkspace({
             <div className="owner-preview-topbar-start">
               <span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span>
             </div>
-            <div className="admin-topbar-actions">
+            <div className="admin-topbar-actions"><OwnerStorageMeter/>
               <button
                 type="button"
                 className={
@@ -232,6 +223,10 @@ export default function OwnerPreviewWorkspace({
                 <BusinessCatalogWorkspace />
               ) : screen === "showcase" ? (
                 <CustomerCatalogPreview />
+              ) : screen === "jobs" ? (
+                <OwnerJobsWorkspace />
+              ) : screen === "webchat" ? (
+                <OwnerWebChatWorkspace />
               ) : screen === "credits" ? (
                 <OwnerAiCredit />
               ) : (
@@ -240,8 +235,9 @@ export default function OwnerPreviewWorkspace({
             </main>
             {assistantOpen && (
               <FloatingOwnerAssistant
-                screen={screen === "customers" || screen === "credits" ? "profile" : screen}
-                onClose={() => setAssistantOpen(false)}
+                screen={screen === "catalog" || screen==="showcase" || screen==="profile"?screen:"management"}
+                initialRoom={draftRoom}
+                onClose={() => {setAssistantOpen(false);setDraftRoom(null)}}
               />
             )}
           </div>

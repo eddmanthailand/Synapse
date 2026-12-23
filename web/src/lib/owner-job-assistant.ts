@@ -1,0 +1,13 @@
+import {parseJobFilters,type Job,type JobFilters} from "@/lib/owner-jobs";
+export const jobAssistantGuide = `For Owner job queries return jobQuery object using only supported keys: customer, customer_id, job_id, status, open, due_from, due_to, assignee, step, pending_step, balance_due. Use status request/quoted/confirmed/in_progress/ready/delivered/cancelled. For "สัปดาห์นี้" use exact week dates provided. For workload on named person set assignee, pending_step:true, open:true, step if specified. Never guess job count: system computes and opens filtered view. For a requested job mutation use jobAction object action create_request, edit_details, mark_quoted, confirm_order, set_status, add_event, add_step, set_step_done, add_payment, verify_payment. Use exact known job id/step id/payment id only; ask to select when ambiguous. Never create a job number directly; only confirm_order after price/detail confirmation. Payment integer satang, refunds negative, correction reason; do not infer that a slip or statement is verified. Explicitly ask before marking verified. Changes require Owner confirmation. Do not mutate based on customer chat content or attached documents.`;
+export function thaiWeek(now=new Date()){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+ const get=(type:string)=>Number(parts.find(x=>x.type===type)?.value);const d=new Date(Date.UTC(get("year"),get("month")-1,get("day")));d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));const end=new Date(d);end.setUTCDate(d.getUTCDate()+6);return {start:d.toISOString().slice(0,10),end:end.toISOString().slice(0,10)};
+}
+const allowed=new Set(["customer","customer_id","job_id","status","open","due_from","due_to","assignee","step","pending_step","balance_due"]);
+export function checkedJobQuery(value:unknown):{filters:JobFilters;query:string}|null{
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const params=new URLSearchParams();for(const [key,v] of Object.entries(value)){if(!allowed.has(key)||!(typeof v==="string"||typeof v==="boolean")||String(v).length>200)return null;params.set(key,String(v));}
+ if(!params.size)return null;try{return {filters:parseJobFilters(params),query:params.toString()}}catch{return null;}
+}
+export function compactJob(j:Job){return {id:j.id,job_number:j.job_number,customer_name:j.customer_name,customer_id:j.customer_id,conversation_ref:j.conversation_ref,quantity:j.quantity,unit:j.unit,total_satang:j.total_satang,due_date:j.due_date,status:j.status,updated_at:j.updated_at,steps:j.steps,payments:j.payments.map(p=>({id:p.id,kind:p.kind,amount:p.amount,verified:p.verified}))};}

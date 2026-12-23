@@ -1,4 +1,5 @@
 "use client";
+import {OwnerCustomerRegistry} from "@/components/owner-customer-registry";
 import {testCatalogUrl} from "@/lib/catalog/public-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -36,6 +37,7 @@ export function LineTestInbox() {
   const [sending, setSending] = useState(false);
   const [changingControl,setChangingControl]=useState(false);
   const [view, setView] = useState<"chat" | "customers">("chat");
+  useEffect(()=>{const p=new URLSearchParams(location.search);if(p.get("view")==="customers")setView("customers");const id=p.get("customer");if(id)setSelected(id);},[])
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [profileOpen, setProfileOpen] = useState(true);
@@ -143,7 +145,7 @@ export function LineTestInbox() {
       <section className="chat-info-section"><small>ข้อความล่าสุดที่โหลด</small><p>{thread.length ? displayTime(thread[thread.length-1].occurred_at) : "ยังไม่มี"}</p></section>
       <section className="chat-info-section"><small>ข้อมูลติดต่อ / บริษัท</small><p className="chat-muted">ยังไม่มีข้อมูลที่บันทึก</p></section>
       <section className="chat-info-section"><small>สรุปจาก AI</small><p className="chat-muted">ยังไม่เปิดการสรุปอัตโนมัติ</p></section>
-      <section className="chat-info-section"><small>รายการงานและใบเสนอราคา</small><p className="chat-muted">ยังไม่ได้เชื่อมระบบงาน</p></section>
+      <section className="chat-info-section"><small>จัดการงาน</small><p className="chat-muted">ยังไม่ได้เชื่อมระบบงาน</p></section>
     </aside>
   ) : <aside className="chat-profile"><h2>ข้อมูลลูกค้า</h2><p className="chat-muted">เลือกลูกค้าเพื่อดูข้อมูล</p></aside>;
   const customerList = <div className="chat-inbox-items">{filtered.map(id => {
@@ -167,16 +169,11 @@ export function LineTestInbox() {
         <div className="chat-totals"><span><strong>{senders.length}</strong> ลูกค้าในประวัติที่โหลด</span><span>{inbox?.configured ? "● LINE เชื่อมต่อแล้ว" : inbox ? "ยังไม่ได้เชื่อมต่อ" : "กำลังตรวจการเชื่อมต่อ"}</span></div>
       </div>
       {(error || notice) && <p className="chat-notice" role="status">{error || notice}</p>}
-      {view==="customers" ? <div className="chat-crm-layout">
-        <section className="chat-crm-list"><div className="chat-panel-heading"><h2>รายชื่อลูกค้า</h2><span>{filtered.length} ราย</span></div>
-          <input aria-label="ค้นหาลูกค้า" placeholder="ค้นหาลูกค้า…" value={query} onChange={e=>setQuery(e.target.value)}/>{customerList}
-          {active && <button className="chat-text-button" onClick={()=>{setView("chat");setMobilePane("chat")}}>เปิด Chat ↗</button>}
-        </section>{customerProfile}
-      </div> : <div className={"chat-layout live-chat-layout"+(!profileOpen?" profile-hidden":"")} data-mobile-pane={mobilePane}>
+      {view==="customers" ? <OwnerCustomerRegistry/> : <div className={"chat-layout live-chat-layout"+(!profileOpen?" profile-hidden":"")} data-mobile-pane={mobilePane}>
         <aside className="chat-inbox" aria-label="กล่องข้อความ">
           <div className="chat-inbox-toolbar"><div className="chat-panel-heading"><h2>กล่องข้อความ</h2><span className="chat-tag">{filtered.length} รายการ</span></div>
             <input aria-label="ค้นหา Chat" placeholder="ค้นหาลูกค้า…" value={query} onChange={e=>setQuery(e.target.value)}/>
-            <div className="chat-filter-row"><button aria-pressed={true} disabled>LINE OA</button><button disabled title="ยังไม่ได้เชื่อมเว็บ AI Admin">Web Chat</button></div>
+            <div className="chat-filter-row"><button aria-pressed={true} disabled>LINE OA</button><a className="chat-text-button" href="/admin/web-chat">Web Chat</a></div>
             <label className="chat-care-filter"><span>สถานะผู้ดูแล</span><select aria-label="กรองสถานะผู้ดูแล" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">ทั้งหมด</option><option value="human">แอดมินดูแล</option><option value="ai">AI ดูแล</option><option value="waiting">รอแอดมิน</option></select></label>
           </div>{customerList}
         </aside>
@@ -207,12 +204,12 @@ export function LineTestInbox() {
             {!thread.length && <p className="chat-empty">ยังไม่มีข้อความในห้องนี้</p>}
           </div>
           <form className="chat-composer" onSubmit={e=>{e.preventDefault(); if(active)void send(active,draft.text,draft.requestId??crypto.randomUUID(),true)}}>
-            <div className="chat-compose-top"><span>ตอบผ่าน LINE OA</span><button className="chat-text-button" type="button" disabled>✦ AI ช่วยร่าง</button></div>
+            <div className="chat-compose-top"><span>ตอบผ่าน LINE OA</span><button className="chat-text-button" type="button" disabled={!active} onClick={()=>{if(active)window.dispatchEvent(new CustomEvent("owner-assistant-draft-line",{detail:{id:active,label:name(active)}}))}}>✦ AI ช่วยร่าง</button></div>
             <div className="chat-compose-box"><textarea aria-label="พิมพ์ข้อความจริง" placeholder="พิมพ์ข้อความถึงลูกค้า…"
               value={draft.text} maxLength={5000} disabled={!active||sending||!!draft.requestId||!inbox?.configured}
               onChange={e=>{if(active)setDrafts(prev=>({...prev,[active]:{text:e.target.value}}))}}/>
               <button type="submit" className="pin-primary" disabled={!active||sending||!inbox?.configured||!draft.text.trim()}>{sending?"กำลังส่ง…":draft.requestId?"ส่งซ้ำรหัสเดิม":"ส่งข้อความ ↗"}</button></div>
-            <small>ใช้โควตา LINE 1 ข้อความเมื่อส่งสำเร็จ · ไม่หัก AI Credit</small>
+            <small>ใช้โควตา LINE 1 ข้อความเมื่อส่งสำเร็จ · ไม่หัก AI Credit</small><div className="chat-compose-top"><button type="button" className="chat-text-button" disabled={!draft.text.trim()} onClick={async()=>{try{await navigator.clipboard.writeText(draft.text);setNotice("คัดลอกแล้ว · ส่งใน LINE OA ได้โดยไม่ใช้ Push")}catch{setNotice("คัดลอกไม่ได้ กรุณาเลือกข้อความเอง")}}}>คัดลอกข้อความ</button><a className="chat-text-button" href="https://chat.line.biz/account/@381nncre" target="_blank" rel="noopener noreferrer">เปิด LINE OA ↗</a></div><small>ข้อความที่ส่งจาก LINE OA โดยตรงอาจไม่ปรากฏในประวัติ Synapse</small>
           </form>
         </section>
         {profileOpen && <div className="chat-profile-wrap"><button className="chat-mobile-back chat-text-button" onClick={()=>setMobilePane("chat")}>‹ กลับ Chat</button>{customerProfile}</div>}

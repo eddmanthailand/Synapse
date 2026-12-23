@@ -1,0 +1,35 @@
+.owner-jobs { display:grid; gap:20px; min-width:0; }
+.owner-jobs :is(.space-y-2,.space-y-3,.space-y-4) {display:grid;gap:12px}
+.owner-jobs .grid {display:grid}
+.owner-jobs .gap-2 {gap:8px}
+.owner-jobs .gap-3 {gap:12px}
+.owner-jobs .gap-4 {gap:16px}
+.owner-jobs .flex {display:flex}
+.owner-jobs .flex-wrap {flex-wrap:wrap}
+.owner-jobs .justify-between {justify-content:space-between}
+.owner-jobs .items-center {align-items:center}
+.owner-jobs :is(.rounded-lg,.rounded-xl) {border-radius:12px}
+.owner-jobs .border {border:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+.owner-jobs .p-2 {padding:8px}
+.owner-jobs .p-3 {padding:12px}
+.owner-jobs .p-4 {padding:16px}
+.owner-jobs :is(button,input:not([type=checkbox]),textarea,select) {padding:8px 12px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:8px;color:inherit;background:transparent;font:inherit}
+.owner-jobs :is(input:not([type=checkbox]),textarea,select) {width:100%;box-sizing:border-box;margin-top:5px}
+.owner-jobs select option {color:#173b2d;background:#f1f8f4}
+.owner-jobs button {cursor:pointer}
+.owner-jobs button:disabled {opacity:.5;cursor:not-allowed}
+.owner-jobs .text-left{text-align:left}
+.owner-jobs .w-full{width:100%}
+.owner-jobs .text-sm{font-size:.9rem}
+.owner-jobs .text-lg{font-size:1.2rem}
+.owner-jobs .text-2xl{font-size:1.5rem}
+.owner-jobs .font-semibold{font-weight:600}
+.owner-jobs .opacity-70{opacity:.7}
+.owner-jobs .whitespace-pre-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.owner-jobs .truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-jobs [role=alert]{border-color:#d76868}
+@media(min-width:768px){.owner-jobs .md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-jobs .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1024px){.owner-jobs .lg\:grid-cols-2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
+.owner-jobs .owner-job-history{max-height:24rem;overflow:auto;margin-top:12px}
+.owner-jobs .owner-job-history>div{border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);padding:8px}
+.owner-jobs a{display:inline-block;text-decoration:underline;overflow-wrap:anywhere;margin-right:6px}
