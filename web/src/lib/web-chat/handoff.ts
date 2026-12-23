@@ -31,6 +31,6 @@ export function focusedSpecReply(body:string,product:CustomerProduct|null){
   }else rows.push("มีขนาด "+product.sizes.map(s=>s.label).join(", ")+" สนใจไซซ์ไหนสำหรับใส่ A4 คะ");
  }else if(/ไซ[ซ์ส์]|ขนาด|size/i.test(body))rows.push("ไซซ์ที่มี: "+(product.sizes.map(s=>s.label).join(", ")||"ยังไม่กำหนด"));
  if(/หูจับ|สายสะพาย/.test(body))rows.push(/หูจับ|สายสะพาย/.test(product.description)?"รายละเอียดแบบที่ร้านระบุ: "+product.description.slice(0,300):"ยังไม่ได้ระบุลักษณะหูจับหรือสายสะพายในแค็ตตาล็อกค่ะ");
- if(/วัสดุ|วัตถุดิบ|สี/.test(body)){const main=product.materials.filter(m=>m.role==="primary");const colors=[...new Set(main.flatMap(m=>m.colors.map(c=>c.name)))];rows.push("วัสดุหลัก: "+(main.map(m=>m.label).join(", ")||"ยังไม่ระบุ")+"; สีที่เลือกได้: "+(colors.join(", ")||"ยังไม่ระบุ"));}
+ if(/วัสดุ|วัตถุดิบ|สี/.test(body)){const main=product.materials.filter(m=>m.role==="primary");rows.push("วัสดุหลักและสีที่เลือกได้:\n"+(main.map(m=>m.label+": "+(m.colors.map(c=>c.name).join(", ")||"ยังไม่ระบุสี")).join("\n")||"ยังไม่ระบุ"));}
  return rows.length>1?rows.join("\n").slice(0,1600):null;
 }

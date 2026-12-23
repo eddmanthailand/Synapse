@@ -60,3 +60,51 @@ test("handoff policy: ordinary incomplete details do not pause the chat",async()
  const context=compactWebContext(JSON.stringify({business:{name:"ร้าน"},products:[{name:"OTHER"}],productIndex:[{name:"OTHER"}],materialLibrary:[{name:p.materials[0].label},{name:"OTHER"}],decorationLibrary:[]}),p);
  assert.equal(context.products.length,0);assert.equal(context.productIndex.length,0);assert.equal(context.materialLibrary.length,1);
 });
+
+test("natural Thai product shorthand, spoken quantities, and valid colors",()=>{
+ const r=webEstimate(actual,publicCatalog,"กระเป๋าทรงแบน ไซซ์ M ผ้าดิบ 8 ออนซ์ สีธรรมชาติ หนึ่งร้อยห้าสิบใบ ราคาประเมินเท่าไหร่",[]);
+ assert.match(r.text,/8,250 บาท/);assert.match(r.text,/ขั้นต่ำ 50/);assert.match(r.text,/ขั้นราคา 100/);
+ const bad=webEstimate(actual,publicCatalog,"กระเป๋าทรงแบน ไซซ์ M ผ้าดิบ 8 ออนซ์ สีแดง 150 ใบ ราคาเท่าไหร่",[]);
+ assert.match(bad.text,/สีที่ระบุยังไม่ตรง/);assert.doesNotMatch(bad.text,/บาท =/);
+ const wrong=webEstimate(actual,publicCatalog,"BAG-004 ไซซ์ M ผ้าดิบ 12 ออนซ์ 150 ใบ ราคาเท่าไหร่",[]);
+ assert.match(wrong.text,/ขอทราบ วัสดุ/);assert.doesNotMatch(wrong.text,/บาท =/);
+});
+test("explicit multiple size/material allocations use each verified price and tier",()=>{
+ const r=webEstimate(actual,publicCatalog,"กระเป๋าทรงแบน ไซซ์ S ผ้าดิบ 8 ออนซ์ ห้าสิบใบ และไซซ์ L แคนวาส 12 ออนซ์ หนึ่งร้อยใบ สกรีน 1 สี ขนาด A4 ทุกใบ ขอประเมินราคา",[]);
+ assert.match(r.text,/2,500 บาท/);assert.match(r.text,/11,500 บาท/);assert.match(r.text,/รวม 150 หน่วย: 14,000 บาท/);assert.match(r.text,/4,500 บาท/);assert.match(r.text,/18,500 บาท/);
+ const ambiguous=webEstimate(actual,publicCatalog,"ทรงแบน S กับ L ผ้าดิบ 8 ออนซ์และแคนวาส 12 ออนซ์ รวม 150 ใบ ราคาเท่าไหร่",[]);
+ assert.doesNotMatch(ambiguous.text,/บาท =/);
+});
+test("catalog mixed-size distribution validates total and does not infer missing material",()=>{
+ const body="ขอใบเสนอราคา\nสินค้า: BAG-001\nไซซ์/ขนาด: S · 25 × 30 ซม., M · 30 × 35 ซม.\nวัตถุดิบหลัก: ผ้าดิบไม่ฟอก · 8 oz\nสีหลัก: ธรรมชาติ\nจำนวนแยกตามไซซ์:\nS · 25 × 30 ซม.: 50 หน่วย\nM · 30 × 35 ซม.: 100 หน่วย\nจำนวนรวม: 150 หน่วย";
+ const r=webEstimate(actual,publicCatalog,body,[]);assert(r.handoff,r.text);assert.match(r.text,/รวม 150 หน่วย: 8,000 บาท/);
+ const wrong=webEstimate(actual,publicCatalog,body.replace("จำนวนรวม: 150","จำนวนรวม: 149"),[]);assert.match(wrong.text,/ไม่ตรงกัน/);assert.doesNotMatch(wrong.text,/บาท =/);
+});
+test("registry uses shared core but refuses unsupported business template",async()=>{
+ const {resolveBusinessHarness}=await import("../src/lib/ai/business-harness");
+ const {aiAdminCorePolicy}=await import("../src/lib/ai/admin-core");
+ const h=resolveBusinessHarness("make-to-order");assert(h);assert(h.modelPolicy.startsWith(aiAdminCorePolicy));assert.equal(h.estimate,webEstimate);
+ for(const id of ["projects","classes","services","accommodation","rentals"] as const)assert.equal(resolveBusinessHarness(id),null);
+});
+
+test("common material after split quantity rows and contradictory decoration are handled safely",()=>{
+ const r=webEstimate(actual,publicCatalog,"กระเป๋าทรงแบน S 50 ใบ และ M 100 ใบ ใช้ผ้าดิบ 8 oz ทั้งสองไซซ์ ราคาเท่าไหร่",[]);
+ assert.match(r.text,/รวม 150 หน่วย: 8,000 บาท/);
+ const bad=webEstimate(actual,publicCatalog,"BAG-001 ไซซ์ M ผ้าดิบ 8 oz 150 ใบ สกรีน 1 สี ไม่เกิน A4 แต่ขนาดจริง 30 × 40 ซม. ราคาเท่าไหร่",[]);
+ assert.match(bad.text,/8,250 บาท/);assert.doesNotMatch(bad.text,/4,500 บาท/);
+ const multi=webEstimate(actual,publicCatalog,"BAG-001 ไซซ์ S ผ้าดิบ 8 oz 50 ใบ และไซซ์ M ผ้าดิบ 8 oz 100 ใบ ขอราคาสกรีน 1 สี ขนาด 20 × 25 ซม. ทุกใบ",[]);
+ assert.match(multi.text,/12,500 บาท/);
+});
+
+test("new zero or negative quantities never reuse old positive quantity; discounts go to Owner",()=>{
+ const history=[customer("BAG-004 ไซซ์ M แคนวาส 12 oz จำนวน 150 ใบ"),ai("ราคาประเมิน")];
+ for(const q of ["ถ้าเอา 0 ใบ ราคาเท่าไหร่","เปลี่ยนเป็น -50 ใบ ราคาเท่าไหร่"]){const r=webEstimate(actual,publicCatalog,q,history);assert.doesNotMatch(r.text,/บาท =/);}
+ assert(wantsWebEstimate("ขอส่วนลดพิเศษหน่อยค่ะ"));assert(webEstimate(actual,publicCatalog,"ขอส่วนลดพิเศษหน่อยค่ะ",history).handoff);
+});
+
+test("a color correction continues the previous estimate without asking all specs again",()=>{
+ const history=[customer("กระเป๋าซิปทรงซอง ไซซ์ M แคนวาส 12 oz สีแดง จำนวน 150 ใบ ราคาเท่าไหร่")];
+ assert(wantsWebEstimate("เปลี่ยนเป็นสีดำค่ะ",history));
+ const r=webEstimate(actual,publicCatalog,"เปลี่ยนเป็นสีดำค่ะ",history);
+ assert.match(r.text,/สี ดำ/);assert.match(r.text,/11,250 บาท/);assert(!r.handoff);
+});
