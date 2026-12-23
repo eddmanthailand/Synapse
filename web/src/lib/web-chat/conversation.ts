@@ -50,12 +50,12 @@ export function conversationFocus(catalog:CustomerCatalog,body:string,history:We
 }
 /** Include a compact focused record rather than hoping rich details survive
  * the general 6.8 KB selection budget. No prices, private data or image paths. */
-export function focusedPublicRecord(product:CustomerProduct|null){
+export function focusedPublicRecord(product:CustomerProduct|null,budget=3000){
  if(!product)return null;
  const result={id:product.id,code:product.code,name:product.name,description:product.description.slice(0,350),
   sizeCount:product.sizes.length,materialCount:product.materials.length,decorationCount:product.decorations.length,
   sizes:[] as string[],materials:[] as {label:string;role:string;colors:string[]}[],decorations:[] as {name:string;specs:string[]}[]};
- const push=<T>(list:T[],value:T)=>{list.push(value);if(Buffer.byteLength(JSON.stringify(result),"utf8")>3000)list.pop();};
+ const push=<T>(list:T[],value:T)=>{list.push(value);if(Buffer.byteLength(JSON.stringify(result),"utf8")>budget)list.pop();};
  for(const s of product.sizes)push(result.sizes,s.label.slice(0,100));
  for(const m of product.materials)push(result.materials,{label:m.label.slice(0,100),role:m.role,colors:m.colors.slice(0,12).map(c=>c.name.slice(0,60))});
  for(const d of product.decorations)push(result.decorations,{name:d.name.slice(0,100),specs:d.specs.slice(0,4).map(s=>s.label.slice(0,100))});
@@ -63,10 +63,11 @@ export function focusedPublicRecord(product:CustomerProduct|null){
 }
 
 /** Avoid duplicating large catalog details when there is a focused product. */
-export function compactWebContext(json:string,product:CustomerProduct|null){
- if(!product)return JSON.parse(json);
+export function compactWebContext(json:string,product:CustomerProduct|null,comparison:CustomerProduct[]=[]){
+ const selected=product?[product]:comparison;
+ if(!selected.length)return JSON.parse(json);
  const data=JSON.parse(json);
- const materials=new Set(product.materials.map(m=>m.label)),decorations=new Set(product.decorations.map(d=>d.name));
+ const materials=new Set(selected.flatMap(p=>p.materials.map(m=>m.label))),decorations=new Set(selected.flatMap(p=>p.decorations.map(d=>d.name)));
  return {...data,products:[],productIndex:[],materialLibrary:(data.materialLibrary??[]).filter((m:{name:string})=>materials.has(m.name)).slice(0,4),
   decorationLibrary:(data.decorationLibrary??[]).filter((d:{name:string})=>decorations.has(d.name)).slice(0,4)};
 }
