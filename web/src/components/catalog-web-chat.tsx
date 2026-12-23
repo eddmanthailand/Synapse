@@ -7,7 +7,9 @@ const path="/api/catalog/web-chat";
 const draftKey="synapse-web-chat-quote";
 export function CatalogWebChat({name,onClose,quote,chatUrl}:{name:string;onClose:()=>void;quote:string;chatUrl:string|null}){
  const [messages,setMessages]=useState<Message[]>([]),[text,setText]=useState(quote),[status,setStatus]=useState("กำลังโหลด…"),[logged,setLogged]=useState(false),[waiting,setWaiting]=useState(false),[busy,setBusy]=useState(false);
- const [attachments,setAttachments]=useState<Attachment[]>([]),[attachmentsReady,setAttachmentsReady]=useState(false),[files,setFiles]=useState<File[]>([]);const inputRef=useRef<HTMLInputElement>(null),pending=useRef<{id:string;body:string;files:File[]}|null>(null);
+ const [loginFeedback,setLoginFeedback]=useState("");
+ const [auth,setAuth]=useState<"loading"|"guest"|"ready"|"error">("loading"),[showLogin,setShowLogin]=useState(false),[showMenu,setShowMenu]=useState(false);
+ const [attachments,setAttachments]=useState<Attachment[]>([]),[attachmentsReady,setAttachmentsReady]=useState(false),[files,setFiles]=useState<File[]>([]);const sending=useRef(false);const inputRef=useRef<HTMLInputElement>(null),pending=useRef<{id:string;body:string;files:File[]}|null>(null);
  function addFiles(next:File[]){
   const merged=[...files,...next];
   if(merged.length>maxFiles||merged.some(f=>!acceptedFileTypes.some(t=>t===f.type)||f.size<=0||f.size>maxFileSize)||merged.reduce((n,f)=>n+f.size,0)>maxTotalSize){setStatus("แนบ PDF, PNG, JPEG ได้ไม่เกิน 3 ไฟล์ ไฟล์ละ 4 MB รวม 6 MB");return;}
@@ -15,16 +17,16 @@ export function CatalogWebChat({name,onClose,quote,chatUrl}:{name:string;onClose
  }
  async function refresh(){
   try{
-   const res=await fetch(path,{cache:"no-store"});if(res.status===401){setMessages([]);setAttachments([]);setFiles([]);pending.current=null;setLogged(false);setStatus("เข้าสู่ระบบด้วย LINE เพื่อเก็บประวัติแชทของคุณ");return;}
+   const res=await fetch(path,{cache:"no-store"});if(res.status===401){setMessages([]);setAttachments([]);setFiles([]);pending.current=null;setLogged(false);setAuth("guest");setStatus("");return;}
    if(!res.ok)throw Error("unavailable");
-   const data=await res.json();setMessages(data.messages);setAttachments(data.attachments??[]);setAttachmentsReady(data.attachmentsReady===true);setWaiting(data.waiting);setLogged(true);setStatus("");
-  }catch{setLogged(false);setStatus("แชทไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่หรือติดต่อร้านทาง LINE");}
+   const data=await res.json();setMessages(data.messages);setAttachments(data.attachments??[]);setAttachmentsReady(data.attachmentsReady===true);setWaiting(data.waiting);setLogged(true);setAuth("ready");setShowLogin(false);setLoginFeedback("");setStatus("");
+  }catch{setLogged(false);setAuth("error");setMessages([]);setAttachments([]);setWaiting(false);setStatus("แชทไม่พร้อมใช้งานในขณะนี้");}
  }
- useEffect(()=>{const initial=setTimeout(()=>{try{const pending=sessionStorage.getItem(draftKey);if(pending)setText(pending);}catch{}void refresh();},0);const timer=setInterval(()=>void refresh(),5000);return()=>{clearTimeout(initial);clearInterval(timer);};},[]);
+ useEffect(()=>{const initial=setTimeout(()=>{try{const pending=sessionStorage.getItem(draftKey);if(pending)setText(pending);const url=new URL(window.location.href);const feedback=url.searchParams.get("login");if(feedback==="cancelled"||feedback==="failed"){setLoginFeedback(feedback==="cancelled"?"ยังไม่ได้เข้าสู่ระบบ คุณสามารถลองใหม่ได้":"เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง");url.searchParams.delete("login");window.history.replaceState(null,"",url.toString());}}catch{}void refresh();},0);const timer=setInterval(()=>void refresh(),5000);return()=>{clearTimeout(initial);clearInterval(timer);};},[]);
  useEffect(()=>{const update=setTimeout(()=>{if(quote){setText(quote);try{sessionStorage.setItem(draftKey,quote);}catch{}}},0);return()=>clearTimeout(update);},[quote]);
  async function send(){
-  if((!text.trim()&&!files.length)||busy||!logged)return;
-  setBusy(true);setStatus("กำลังส่ง…");
+  if((!text.trim()&&!files.length)||sending.current||!logged)return;
+  sending.current=true;setBusy(true);setStatus("กำลังส่ง…");
   try{
    if(!pending.current||pending.current.body!==text||pending.current.files!==files)pending.current={id:crypto.randomUUID(),body:text,files};
    const id=pending.current.id;
@@ -33,25 +35,33 @@ export function CatalogWebChat({name,onClose,quote,chatUrl}:{name:string;onClose
    else res=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,body:text})});
    if(!res.ok){const failure=await res.json().catch(()=>null);setStatus(res.status===429?"ส่งข้อความบ่อยเกินไป กรุณารอสักครู่":typeof failure?.error==="string"&&/[ก-๙]/.test(failure.error)?failure.error:"ยังส่งข้อความไม่สำเร็จ");return;}
    setText("");setFiles([]);pending.current=null;try{sessionStorage.removeItem(draftKey);}catch{}await refresh();
-  }catch{setStatus("ยังไม่ยืนยันว่าข้อความส่งสำเร็จ โปรดตรวจประวัติก่อนลองใหม่");}finally{setBusy(false);}
+  }catch{setStatus("ยังไม่ยืนยันว่าข้อความส่งสำเร็จ โปรดตรวจประวัติก่อนลองใหม่");}finally{sending.current=false;setBusy(false);}
  }
- return <aside className="customer-chat-panel" role="dialog" aria-label="คุยกับ AI Admin">
-  <header><div><strong>✦ AI Admin</strong><small>{name} · แชทกับร้าน</small></div><button className="customer-secondary" onClick={onClose}>ปิด</button></header>
+ const saveDraft=()=>{try{if(text)sessionStorage.setItem(draftKey,text);else sessionStorage.removeItem(draftKey);}catch{}};
+ async function logout(){const res=await fetch(path,{method:"DELETE"}).catch(()=>null);if(!res?.ok){setStatus("ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง");return;}setMessages([]);setAttachments([]);setFiles([]);pending.current=null;setLogged(false);setAuth("guest");setShowMenu(false);setText("");try{sessionStorage.removeItem(draftKey);}catch{}}
+ return <aside className="customer-chat-panel customer-chat-compact" role="dialog" aria-label="คุยกับ AI Admin" onKeyDown={e=>{if(e.key==="Escape"){if(showMenu)setShowMenu(false);else if(showLogin)setShowLogin(false);else onClose();}}}>
+  <header><div><strong>✦ AI Admin</strong><small>{name} · แชทกับร้าน</small></div><div className="customer-chat-header-actions">
+   {logged&&<div className="customer-chat-menu-wrap"><button type="button" className="customer-chat-header-button" aria-label="เมนูแชท" aria-expanded={showMenu} onClick={()=>setShowMenu(!showMenu)}>⋯</button>{showMenu&&<div className="customer-chat-menu"><button type="button" onClick={()=>void logout()}>ออกจากระบบ</button></div>}</div>}
+   <button type="button" className="customer-chat-header-button" aria-label="ปิด" onClick={onClose}>×</button></div></header>
   <div className="customer-chat-body" aria-live="polite">
    <p className="customer-note">สวัสดีค่ะ เลือกสินค้าหรือสอบถามรายละเอียดได้เลยนะคะ</p>
-   {messages.map(m=><div key={m.id} className="customer-note" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",textAlign:m.author==="customer"?"right":"left"}}><small>{senderLabel(m.author,m.sender_display_name)}</small><p>{m.body}</p>{attachments.filter(a=>a.message_id===m.id).map(a=><p key={a.id}><a href={path+"/files?id="+encodeURIComponent(a.id)}>{a.name} ↓</a></p>)}</div>)}
-   {waiting&&<p>เจ้าของร้านกำลังตรวจสอบรายละเอียด คุณสามารถฝากข้อความเพิ่มเติมได้ค่ะ</p>}
+   {logged&&messages.map(m=><div key={m.id} className="customer-note customer-chat-message" style={{textAlign:m.author==="customer"?"right":"left"}}><small>{senderLabel(m.author,m.sender_display_name)}</small><p>{m.body}</p>{attachments.filter(a=>a.message_id===m.id).map(a=><p key={a.id}><a href={path+"/files?id="+encodeURIComponent(a.id)}>{a.name} ↓</a></p>)}</div>)}
+   {logged&&waiting&&<p>เจ้าของร้านกำลังตรวจสอบรายละเอียด คุณสามารถฝากข้อความเพิ่มเติมได้ค่ะ</p>}
    {status&&<p role="status">{status}</p>}
-   {!logged&&<a className="customer-primary" href={path+"/login"} onClick={()=>{try{if(text)sessionStorage.setItem(draftKey,text);}catch{}}}>เข้าสู่ระบบด้วย LINE</a>}
+   {!logged&&auth==="guest"&&<div className="customer-chat-auth">
+    {text&&<label className="customer-field customer-chat-draft">ร่างข้อความก่อนส่ง<textarea aria-label="ข้อความ" rows={3} value={text} maxLength={8000} onChange={e=>setText(e.target.value)}/></label>}
+    <strong>เริ่มต้นสนทนา</strong>{loginFeedback&&<p role="status">{loginFeedback}</p>}<p>เข้าสู่ระบบเพื่อเก็บประวัติแชทของคุณ</p>
+    {!showLogin?<button type="button" className="customer-primary" onClick={()=>{setLoginFeedback("");setShowLogin(true);}}>เข้าสู่ระบบ</button>:<div className="customer-chat-login-options"><p>เลือกวิธีเข้าสู่ระบบ</p><a className="customer-primary" href={path+"/login"} onClick={saveDraft}>เข้าสู่ระบบด้วย LINE</a><button className="customer-secondary" type="button" onClick={()=>setShowLogin(false)}>ย้อนกลับ</button></div>}
+   </div>}
+   {!logged&&auth==="error"&&<div className="customer-chat-auth"><button className="customer-primary" onClick={()=>void refresh()}>ลองอีกครั้ง</button>{chatUrl&&<a className="customer-secondary" href={chatUrl} onClick={saveDraft}>ติดต่อร้านผ่าน LINE</a>}</div>}
   </div>
-  <footer><label className="customer-field">ข้อความ<textarea rows={4} value={text} maxLength={8000} onChange={e=>setText(e.target.value)} placeholder="พิมพ์ความต้องการของคุณ"/></label>
-  {logged&&attachmentsReady&&<div onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)addFiles(Array.from(e.dataTransfer.files));}} style={{border:"1px dashed currentColor",borderRadius:8,padding:8}}>
-   <input ref={inputRef} type="file" accept={acceptedFileTypes.join(",")} multiple hidden onChange={e=>{addFiles(Array.from(e.target.files??[]));e.target.value="";}}/>
-   <button type="button" className="customer-secondary" disabled={busy} onClick={()=>inputRef.current?.click()}>เลือกไฟล์ / ลากไฟล์มาวางที่นี่</button><small> PDF, PNG, JPEG · เจ้าของร้านตรวจไฟล์อ้างอิง</small>
-   {files.map((f,i)=><p key={i}>{f.name} <button disabled={busy} onClick={()=>{setFiles(files.filter((_,j)=>j!==i));pending.current=null;}}>ลบ</button></p>)}
-  </div>}
-  <button className="customer-primary" disabled={!logged||busy||(!text.trim()&&!files.length)} onClick={()=>void send()}>ส่งข้อความ</button>
-  {logged&&<button className="customer-secondary" onClick={async()=>{await fetch(path,{method:"DELETE"});setMessages([]);setAttachments([]);setFiles([]);pending.current=null;setLogged(false);setText("");try{sessionStorage.removeItem(draftKey);}catch{}}}>ออกจากระบบ</button>}
-  {chatUrl&&<a className="customer-secondary" href={chatUrl}>ติดต่อร้านผ่าน LINE</a>}</footer>
+  {logged&&<footer className="customer-chat-composer" onDragOver={e=>{if(attachmentsReady)e.preventDefault();}} onDrop={e=>{if(attachmentsReady){e.preventDefault();if(!busy)addFiles(Array.from(e.dataTransfer.files));}}}>
+   {files.length>0&&<div className="customer-chat-files">{files.map((f,i)=><span key={i}>{f.name}<button type="button" disabled={busy} aria-label={"ลบ "+f.name} onClick={()=>{setFiles(files.filter((_,j)=>j!==i));pending.current=null;}}>×</button></span>)}</div>}
+   <div className="customer-chat-compose-row">
+    {attachmentsReady&&<><input ref={inputRef} type="file" accept={acceptedFileTypes.join(",")} multiple hidden onChange={e=>{addFiles(Array.from(e.target.files??[]));e.target.value="";}}/><button type="button" className="customer-secondary customer-chat-icon" disabled={busy} aria-label="แนบไฟล์" title="แนบ PDF, PNG, JPEG" onClick={()=>inputRef.current?.click()}>+</button></>}
+    <textarea aria-label="ข้อความ" rows={1} value={text} maxLength={8000} onChange={e=>{setText(e.target.value);}} placeholder="พิมพ์ข้อความ" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229&&!e.repeat){e.preventDefault();void send();}}}/>
+    <button className="customer-primary customer-chat-icon" type="button" aria-label="ส่งข้อความ" title="ส่งข้อความ" disabled={busy||(!text.trim()&&!files.length)} onClick={()=>void send()}>↑</button>
+   </div>
+  </footer>}
  </aside>;
 }

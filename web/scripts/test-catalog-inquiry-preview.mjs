@@ -31,8 +31,16 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{}),args:["--no-sandbox"]});
  for(const [size,width,height] of sizes){
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:size!=="laptop",isMobile:size==="phone"||size==="narrow"||size==="tablet",serviceWorkers:"block"});
-  let chatRequests=0;
-  await ctx.route("**/api/catalog/web-chat**",r=>{chatRequests++;assert.equal(r.request().method(),"GET");return r.fulfill({status:401,json:{error:"fixture login required"}})});
+  let chatRequests=0,session="guest",sent=0;
+  await ctx.route("**/api/catalog/web-chat**",async r=>{
+   chatRequests++;
+   const method=r.request().method();
+   if(method==="POST"){assert.equal(session,"ready");sent++;return r.fulfill({status:200,json:{ok:true}});}
+   if(method==="DELETE"){session="guest";return r.fulfill({status:200,json:{ok:true}});}
+   assert.equal(method,"GET");
+   if(session==="ready")return r.fulfill({status:200,json:{messages:[{id:"fixture-message",author:"ai",body:"ยินดีต้อนรับค่ะ",created_at:"2026-12-23T12:00:00Z"}],attachments:[],attachmentsReady:true,waiting:false}});
+   return r.fulfill({status:session==="error"?503:401,json:{error:"fixture login required"}});
+  });
   const page=await ctx.newPage();
   for(const mode of ["preview","fallback","ready"]){
    chatRequests=0;
@@ -54,10 +62,18 @@ try{
     await btn.click();
     const dialog=page.getByRole("dialog");
     await dialog.waitFor();
+    await dialog.getByRole("textbox",{name:"ข้อความ",exact:true}).waitFor();
     assert.equal(await dialog.getByRole("textbox",{name:"ข้อความ",exact:true}).inputValue(),"ขอใบเสนอราคา\n"+summary);
-    assert(await dialog.getByRole("button",{name:"ส่งข้อความ",exact:true}).isDisabled());
-    if(mode==="preview"){assert.equal(chatRequests,0);assert(await dialog.getByText(/ยังไม่เชื่อม AI Admin จริง/).isVisible());}
-    else{await dialog.getByText("เข้าสู่ระบบด้วย LINE เพื่อเก็บประวัติแชทของคุณ",{exact:true}).waitFor();await dialog.getByRole("link",{name:"เข้าสู่ระบบด้วย LINE"}).waitFor();assert(chatRequests>0);}
+    if(mode==="preview"){assert(await dialog.getByRole("button",{name:"ส่งข้อความ",exact:true}).isDisabled());assert.equal(chatRequests,0);assert(await dialog.getByText(/ยังไม่เชื่อม AI Admin จริง/).isVisible());}
+    else{
+     await dialog.getByRole("button",{name:"เข้าสู่ระบบ",exact:true}).waitFor();
+     assert.equal(await dialog.getByRole("button",{name:"ส่งข้อความ",exact:true}).count(),0);
+     assert.equal(await dialog.getByRole("link",{name:"ติดต่อร้านผ่าน LINE"}).count(),0);
+     await dialog.getByRole("button",{name:"เข้าสู่ระบบ",exact:true}).click();
+     await dialog.getByRole("link",{name:"เข้าสู่ระบบด้วย LINE"}).waitFor();
+     await dialog.getByRole("button",{name:"ย้อนกลับ"}).click();
+     assert(chatRequests>0);
+    }
     await page.screenshot({path:join(screenshots,size+"-"+mode+"-draft.png")});
     const fit=await dialog.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,viewport:innerWidth}));
     assert(fit.scroll<=fit.width+2&&fit.width<=fit.viewport,"Chat overflow "+JSON.stringify(fit));
@@ -75,9 +91,31 @@ try{
    const fit=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert(fit.scroll<=fit.width+2,"Page overflow "+JSON.stringify(fit));
   }
-  await ctx.close();console.log(size+" 3/3 passed");
+  session="ready";
+  await page.goto(base+"?mode=ready",{waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"คุยกับ AI Admin",exact:true}).first().click();
+  const panel=page.getByRole("dialog");
+  await panel.getByRole("button",{name:"แนบไฟล์"}).waitFor();
+  const input=panel.getByRole("textbox",{name:"ข้อความ",exact:true}),send=panel.getByRole("button",{name:"ส่งข้อความ",exact:true});
+  await input.fill("ทดสอบ");
+  const [ib,sb,ab]=await Promise.all([input.boundingBox(),send.boundingBox(),panel.getByRole("button",{name:"แนบไฟล์"}).boundingBox()]);
+  assert(ib&&sb&&ab&&Math.abs(ib.y-sb.y)<5&&Math.abs(sb.y-ab.y)<5&&ab.x<ib.x&&ib.x<sb.x,"Composer is not in one row");
+  assert(sb.width>=44&&sb.height>=44&&ab.width>=44&&ab.height>=44);
+  assert.equal(await panel.getByRole("link",{name:"ติดต่อร้านผ่าน LINE"}).count(),0);
+  await page.screenshot({path:join(screenshots,size+"-logged.png")});
+  const before=sent;await send.click();await page.waitForFunction(()=>document.querySelector(".customer-chat-compose-row textarea")?.value==="");assert.equal(sent,before+1);
+  await panel.getByRole("button",{name:"เมนูแชท"}).click();
+  await panel.getByRole("button",{name:"ออกจากระบบ"}).click();
+  await panel.getByRole("button",{name:"เข้าสู่ระบบ",exact:true}).waitFor();
+  assert.equal(await panel.getByText("ยินดีต้อนรับค่ะ").count(),0);
+  await panel.getByRole("button",{name:"ปิด",exact:true}).click();
+  session="error";
+  await page.getByRole("button",{name:"คุยกับ AI Admin",exact:true}).first().click();
+  await panel.getByRole("link",{name:"ติดต่อร้านผ่าน LINE"}).waitFor();
+  assert.equal(await panel.getByRole("button",{name:"ส่งข้อความ"}).count(),0);
+  await ctx.close();console.log(size+" 5/5 passed");
  }
- console.log("Catalog inquiry 15/15 passed; screenshots:",screenshots);
+ console.log("Catalog inquiry and chat 25/25 passed; screenshots:",screenshots);
 }finally{
  if(browser)await browser.close();if(server)server.kill();
  if(created){rmSync(fixture,{recursive:true,force:true});for(const name of ["validator.ts","routes.d.ts"]){const p=resolve(".next/dev/types",name);if(existsSync(p)&&readFileSync(p,"utf8").includes("catalog-inquiry-local-check"))rmSync(p);}}

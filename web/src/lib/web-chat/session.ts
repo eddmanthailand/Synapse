@@ -36,4 +36,4 @@ export async function customer(ctx:WebContext){
  const result=await ctx.db.from("web_chat_customers").select("id,display_name,waiting").eq("owner_id",ctx.owner).eq("id",session.data.customer_id).maybeSingle();
  return result.error?null:result.data;
 }
-export const catalogReturn=()=>testCatalogOrigin+testCatalogPath+"?chat=1";
+export const catalogReturn=(login?:"cancelled"|"failed")=>testCatalogOrigin+testCatalogPath+"?chat=1"+(login?"&login="+login:"");

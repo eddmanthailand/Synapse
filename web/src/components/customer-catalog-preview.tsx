@@ -720,7 +720,7 @@ export function CustomerCatalogView({
       {chatOpen&&webChatReady&&!preview&&<CatalogWebChat name={catalog.name} onClose={()=>{setChatOpen(false);setQuote("");}} quote={quote} chatUrl={chatUrl}/>}
       {chatOpen && (!webChatReady||preview) && (
         <aside
-          className="customer-chat-panel"
+          className="customer-chat-panel customer-chat-compact"
           role="dialog"
           aria-label="AI Admin ช่วยเลือกสินค้า"
         >
@@ -757,19 +757,16 @@ export function CustomerCatalogView({
               และยังไม่เก็บข้อมูลผู้เยี่ยมชม
             </p>
           </div>
-          <footer>
-            <label className="customer-field">
-              ข้อความ
-              <textarea
+          <footer className="customer-chat-composer">
+            <div className="customer-chat-compose-row">
+              <textarea aria-label="ข้อความ"
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                rows={quote?5:2}
-                placeholder="พิมพ์ความต้องการของคุณ"
+                rows={1}
+                placeholder="พิมพ์ข้อความ"
               />
-            </label>
-            <button className="customer-primary" disabled>
-              ส่งข้อความ
-            </button>
+              <button className="customer-primary customer-chat-icon" aria-label="ส่งข้อความ" disabled>↑</button>
+            </div>
             {chatUrl && !preview && (
               <a
                 className="customer-secondary"

@@ -678,3 +678,29 @@
 .customer-chat-launcher { position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:209;display:inline-flex;align-items:center;gap:8px;background:#214d3e;color:white;border:1px solid #fff8;border-radius:999px;padding:10px 16px;font:650 14px inherit;min-height:44px;box-shadow:0 6px 22px #173b3230;text-decoration:none;cursor:pointer }
 .customer-chat-launcher span{font-size:18px}.customer-chat-launcher:focus-visible{outline:3px solid #81b297;outline-offset:3px}.customer-catalog:has(.customer-chat-launcher) .customer-footer{padding-bottom:80px}
 @media(max-width:600px){.customer-chat-launcher{font-size:13px;padding:9px 12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom))}}
+
+/* Web Chat: a compact, responsive composer and a separate sign-in state. */
+.customer-chat-compact { height: min(580px, calc(100dvh - 32px)); }
+.customer-chat-compact .customer-chat-body { display: flex; flex-direction: column; gap: 10px; }
+.customer-chat-compact .customer-chat-body > * { flex-shrink: 0; }
+.customer-chat-header-actions { display: flex; gap: 4px; align-items: center; }
+.customer-chat-header-button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: white; font-size: 24px; cursor: pointer; }
+.customer-chat-header-button:hover { background: #ffffff22; }
+.customer-chat-menu-wrap { position: relative; }
+.customer-chat-menu { position: absolute; right: 0; top: 46px; z-index: 2; background: white; border: 1px solid #d5e4d5; border-radius: 10px; box-shadow: 0 6px 15px #203c3220; white-space: nowrap; }
+.customer-chat-menu button { border: 0; background: transparent; color: #244a39; padding: 12px 16px; min-height: 44px; cursor: pointer; }
+.customer-chat-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.customer-chat-message p { margin: 4px 0 0; }
+.customer-chat-auth { display: grid; gap: 10px; text-align: center; padding: 14px 10px; margin: auto 0; }
+.customer-chat-auth p { margin: 0; font-size: 13px; }
+.customer-chat-login-options { display: grid; gap: 8px; }
+.customer-chat-draft { text-align: left; }
+.customer-chat-draft textarea { max-width: 100%; min-height: 80px; }
+.customer-chat-compact .customer-chat-composer { padding: 8px; }
+.customer-chat-compose-row { display: flex; align-items: flex-end; gap: 6px; }
+.customer-chat-compose-row textarea { min-width: 0; flex: 1; min-height: 44px; max-height: 120px; field-sizing: content; resize: none; padding: 11px; border: 1px solid #adc2b1; border-radius: 18px; background: white; color: #244a39; line-height: 20px; font: inherit; font-size: 16px; }
+.customer-chat-compact footer .customer-chat-icon { width: 44px; height: 44px; min-width: 44px; flex: 0 0 44px; padding: 0; border-radius: 50%; font-size: 23px; }
+.customer-chat-files { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 6px; max-height: 86px; overflow: auto; }
+.customer-chat-files span { display: flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; font-size: 12px; background: #edf4ee; padding: 3px 6px; border-radius: 8px; }
+.customer-chat-files button { min-width: 28px; min-height: 28px; border: 0; background: transparent; cursor: pointer; }
+@media (max-width: 480px) { .customer-chat-compact { right: 8px; bottom: 8px; width: calc(100vw - 16px); height: min(620px, calc(100dvh - 16px)); max-height: calc(100dvh - 16px); } }

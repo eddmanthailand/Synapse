@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {lineConfig,webContext,catalogReturn,LOGIN,SESSION,callbackUrl,sessionSeconds,cookieOptions,sha,random} from "@/lib/web-chat/session";
 import {verifiedLineIdentity} from "@/lib/web-chat/validation";
 export async function GET(request:NextRequest){
- const response=NextResponse.redirect(catalogReturn());
+ const response=NextResponse.redirect(catalogReturn(request.nextUrl.searchParams.get("error")==="access_denied"?"cancelled":"failed"));
  response.cookies.set(LOGIN,"",{...cookieOptions,maxAge:0});
  try{
  const config=lineConfig(),ctx=await webContext();
@@ -29,6 +29,7 @@ export async function GET(request:NextRequest){
  const created=await ctx.db.from("web_chat_sessions").insert({token_hash:sha(session),owner_id:ctx.owner,customer_id:saved.data.id,expires_at:new Date(Date.now()+sessionSeconds*1000).toISOString()});
  if(created.error)return response;
  const old=request.cookies.get(SESSION)?.value;if(old)await ctx.db.from("web_chat_sessions").delete().eq("owner_id",ctx.owner).eq("token_hash",sha(old));
+ response.headers.set("Location",catalogReturn());
  response.cookies.set(SESSION,session,{...cookieOptions,maxAge:sessionSeconds});
  }catch{/* keep login failure private */}
  return response;
