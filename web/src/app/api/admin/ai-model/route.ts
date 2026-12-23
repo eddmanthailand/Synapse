@@ -142,6 +142,7 @@ export async function GET(request:Request) {
 }
 
 export async function PUT(request: Request) {
+  if(request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"คำขอไม่ถูกต้อง"},{status:403});
   const admin = await getAdminContext();
   if ("response" in admin) return admin.response;
 
@@ -161,6 +162,9 @@ export async function PUT(request: Request) {
     ? payload.backupModelId.trim()
     : null;
   const markupInput = payload?.markupMultiplier;
+  const checkVersion=payload!==null&&Object.hasOwn(payload,"expectedUpdatedAt");
+  const expected=payload?.expectedUpdatedAt;
+  if(checkVersion&&(expected!==null&&(typeof expected!=="string"||!Number.isFinite(Date.parse(expected)))))return Response.json({error:"ข้อมูลการยืนยันไม่ถูกต้อง"},{status:400});
 
   if (
     typeof profile !== "string" ||
@@ -205,22 +209,12 @@ export async function PUT(request: Request) {
     }
   }
 
-  const { data, error } = await admin.supabase
-    .from("platform_ai_model_settings")
-    .upsert({
-      profile,
-      model_id: modelId,
-      backup_model_id: backupModelId,
-      markup_multiplier: markupMultiplier,
-      updated_by: admin.userId,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "profile" })
-    .select("profile, model_id, backup_model_id, markup_multiplier, updated_at")
-    .single();
-
-  if (error || !data) {
-    return Response.json({ error: "บันทึกการตั้งค่าไม่สำเร็จ" }, { status: 500 });
-  }
+  const values={profile,model_id:modelId,backup_model_id:backupModelId,markup_multiplier:markupMultiplier,updated_by:admin.userId,updated_at:new Date().toISOString()};
+  const table=admin.supabase.from("platform_ai_model_settings");
+  const mutation=checkVersion?(expected===null?table.insert(values):table.update(values).eq("profile",profile).eq("updated_at",expected as string)):table.upsert(values,{onConflict:"profile"});
+  const {data,error}=await mutation.select("profile, model_id, backup_model_id, markup_multiplier, updated_at").maybeSingle();
+  if(checkVersion&&!error&&!data||checkVersion&&error?.code==="23505")return Response.json({error:"การตั้งค่าเปลี่ยนแล้ว กรุณาตรวจค่าเดิมและสั่งใหม่"},{status:409});
+  if(error||!data)return Response.json({error:"บันทึกการตั้งค่าไม่สำเร็จ"},{status:500});
 
   return Response.json({ setting: data as SavedSetting });
 }

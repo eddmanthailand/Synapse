@@ -135,8 +135,17 @@ export default function AdminAiModelPage() {
       }
     }
 
+    function assistantChanged(e:Event){
+      const saved=(e as CustomEvent<Setting>).detail;if(!saved||!profiles.some(p=>p.key===saved.profile))return;
+      setSettings(c=>({...c,[saved.profile]:saved}));
+      setModelIds(c=>({...c,[saved.profile]:saved.model_id??""}));
+      setBackupModelIds(c=>({...c,[saved.profile]:saved.backup_model_id??""}));
+      setMarkups(c=>({...c,[saved.profile]:saved.markup_multiplier===null?"":String(saved.markup_multiplier)}));
+      setNotice("อัปเดตค่าที่ AI ผู้ช่วยบันทึกแล้ว");
+    }
     void loadSettings();
-    return () => { active = false; };
+    window.addEventListener("synapse-admin-model-changed",assistantChanged);
+    return () => { active = false;window.removeEventListener("synapse-admin-model-changed",assistantChanged); };
   }, []);
 
   const modelsById = useMemo(
@@ -203,7 +212,7 @@ export default function AdminAiModelPage() {
       const response = await fetch("/api/admin/ai-model", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: profile.key, modelId, backupModelId, markupMultiplier }),
+        body: JSON.stringify({ profile: profile.key, modelId, backupModelId, markupMultiplier,expectedUpdatedAt:settings[profile.key]?.updated_at??null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "บันทึกการตั้งค่าไม่สำเร็จ");

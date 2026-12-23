@@ -366,3 +366,7 @@ a.workspace-nav-link:hover {
   background: #f1f7f2;
   color: #55715d;
 }
+
+.super-admin-assistant-body{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;gap:10px;padding:12px}
+.super-admin-assistant-body .owner-assistant-chat{min-height:0;flex:1}
+.super-admin-assistant-body .owner-assistant-thread{min-height:0;flex:1;overflow-y:auto}

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
 import AdminNavigation from "@/components/admin-navigation";
+import SuperAdminAssistantChat from "@/components/super-admin-assistant-chat";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
 export default function AdminAssistantWorkspace({
@@ -52,11 +53,12 @@ export default function AdminAssistantWorkspace({
       <div className="admin-workspace-row">
         <main className="workspace-content admin-workspace-content">{children}</main>
 
-        {isOpen && (
+        {(
           <aside
             aria-label="AI ผู้ช่วยระดับแพลตฟอร์ม"
             className={`admin-assistant-panel${isExpanded ? " is-expanded" : ""}`}
             id="admin-assistant-panel"
+            style={isOpen?undefined:{display:"none"}}
           >
             <header className="admin-assistant-header">
               <div>
@@ -83,37 +85,8 @@ export default function AdminAssistantWorkspace({
               </div>
             </header>
 
-            <div className="admin-assistant-body">
-              <div className="admin-assistant-scope">
-                <span aria-hidden="true">▱</span>
-                <span>ขอบเขต: ข้อมูลระดับแพลตฟอร์ม</span>
-              </div>
+            <SuperAdminAssistantChat/>
 
-              <div className="admin-assistant-intro">
-                <span className="admin-assistant-mark" aria-hidden="true">S</span>
-                <h3>ผู้ช่วยสำหรับการดูแล Synapse</h3>
-                <p>
-                  แผงนี้จะช่วยสรุปธุรกิจ สมาชิก และสถานะระบบตามสิทธิ์ Super Admin
-                  หลังเชื่อมต่อบริการ AI
-                </p>
-              </div>
-
-              <section className="admin-assistant-capabilities" aria-label="ความสามารถที่วางแผนไว้">
-                <h3>ผู้ช่วยจะช่วยตรวจดู</h3>
-                <div>ธุรกิจหรือสมาชิกที่รอตรวจ</div>
-                <div>แพ็กเกจและวันต่ออายุ</div>
-                <div>สถานะการเชื่อมต่อของแพลตฟอร์ม</div>
-              </section>
-
-              <div className="admin-assistant-notice" role="status">
-                <strong>กำลังเตรียมการเชื่อมต่อ AI</strong>
-                <span>ตอนนี้แผงผู้ช่วยยังไม่ส่งคำถามหรือแก้ไขข้อมูลจริง</span>
-              </div>
-
-              <div className="admin-assistant-approval-note">
-                ข้อเสนอเปลี่ยนแปลงในอนาคตจะแสดงให้ตรวจและอนุมัติก่อนบันทึก
-              </div>
-            </div>
           </aside>
         )}
       </div>
