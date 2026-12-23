@@ -250,7 +250,7 @@ function ProductDetail({
       : result.needsReview
         ? "ร้านจะตรวจรายละเอียดเพิ่มเติมก่อนเสนอราคา"
         : "ร้านจะตรวจสอบและยืนยันราคาอีกครั้ง"
-    : "กรุณากรอกจำนวนให้ครบทุกไซซ์ที่เลือกก่อนส่ง (ยังคัดลอกข้อความได้)";
+    : "กรุณาระบุจำนวนที่ต้องการก่อนส่ง หากแยกตามไซซ์ให้กรอกครบทุกไซซ์ (ยังคัดลอกข้อความได้)";
   async function copy() {
     if(!summary)return;
     try {
@@ -572,7 +572,7 @@ function ProductDetail({
             {message && <p role="status" className="customer-note">{message}</p>}
             <small>
               {preview
-                ? "พื้นที่ทดสอบ: ยังไม่เชื่อม LINE OA จริง"
+                ? "พื้นที่ตัวอย่าง: เปิดแชทและตรวจข้อความได้ แต่ยังไม่ส่งจริง"
                 : onRequestQuote ? "เปิดแชทของร้าน ตรวจข้อความและกดส่ง" : "เปิดแชท LINE OA และกดส่งข้อความจากบัญชีของคุณ"}
             </small>
           </section>
@@ -633,7 +633,7 @@ export function CustomerCatalogView({
           onBack={() => setSelected(null)}
           lineId={lineId}
           preview={preview}
-          onRequestQuote={!preview&&webChatReady?(summary)=>{setQuote(summary);setChatOpen(true);}:undefined}
+          onRequestQuote={preview||webChatReady?(summary)=>{setQuote(summary);if(preview)setChatText(summary);setChatOpen(true);}:undefined}
         />
       ) : (
         <>
@@ -731,7 +731,7 @@ export function CustomerCatalogView({
             </div>
             <button
               className="customer-secondary"
-              onClick={() => setChatOpen(false)}
+              onClick={() => {setChatOpen(false);setQuote("");}}
             >
               ปิด
             </button>
@@ -741,7 +741,7 @@ export function CustomerCatalogView({
               สวัสดีค่ะ หากยังไม่แน่ใจว่าจะเลือกทรง ขนาด หรือวัสดุแบบไหน
               เล่าโจทย์ของคุณให้เราฟังได้เลย
             </div>
-            <div className="customer-options">
+            {!(preview&&quote)&&<div className="customer-options">
               {[
                 "ช่วยแนะนำสินค้า",
                 "อยากทำตามแบบของตัวเอง",
@@ -751,7 +751,7 @@ export function CustomerCatalogView({
                   {t}
                 </button>
               ))}
-            </div>
+            </div>}
             <p className="customer-note">
               ตัวอย่างหน้าต่างแชท ยังไม่เชื่อม AI Admin จริง
               และยังไม่เก็บข้อมูลผู้เยี่ยมชม
@@ -763,7 +763,7 @@ export function CustomerCatalogView({
               <textarea
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                rows={2}
+                rows={quote?5:2}
                 placeholder="พิมพ์ความต้องการของคุณ"
               />
             </label>

@@ -1,0 +1,84 @@
+/** Local browser fixture: owner preview, public LINE fallback and enabled Web Chat.
+ * No external messages, no OAuth, no production data. */
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {existsSync,mkdirSync,writeFileSync,rmSync,mkdtempSync,readFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {chromium} from "playwright";
+const fixture=resolve("src/app/catalog-inquiry-local-check");
+const base="http://127.0.0.1:4321/catalog-inquiry-local-check";
+const sizes=[["phone",390,844],["tablet",768,1024],["laptop",1366,900],["narrow",320,640],["landscape",1024,768]];
+const screenshots=mkdtempSync(join(tmpdir(),"synapse-catalog-inquiry-"));
+let browser,server,created=false;
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+try{
+ assert(!existsSync(fixture),"Fixture path already exists");
+ mkdirSync(fixture,{recursive:true});created=true;
+ writeFileSync(join(fixture,"page.tsx"),`
+ import {CustomerCatalogView} from "@/components/customer-catalog-preview";
+ import {projectCustomerCatalog} from "@/lib/customer-catalog";
+ import {demoCatalog} from "@/lib/business-catalog";
+ export default async function Page({searchParams}:{searchParams:Promise<{mode?:string}>}){
+  const mode=(await searchParams).mode;
+  const catalog=projectCustomerCatalog(demoCatalog,{name:"ร้านตัวอย่าง"});
+  return <main className="customer-preview-full"><CustomerCatalogView catalog={catalog} lineId="@fixture" preview={mode==="preview"} initialProductId={catalog.products[0].id} webChatReady={mode==="ready"}/></main>
+ }`);
+ const env={...process.env,SYNAPSE_RESPONSIVE_UI_TEST:"1",NEXT_TELEMETRY_DISABLED:"1",NEXT_PUBLIC_SUPABASE_URL:"",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:""};
+ server=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","--hostname","127.0.0.1","--port","4321"],{env,stdio:"inherit"});
+ let running=false;for(let i=0;i<90;i++){try{if((await fetch(base+"?mode=preview")).ok){running=true;break}}catch{}await delay(500)}
+ assert(running,"Catalog fixture did not start");
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{}),args:["--no-sandbox"]});
+ for(const [size,width,height] of sizes){
+  const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:size!=="laptop",isMobile:size==="phone"||size==="narrow"||size==="tablet",serviceWorkers:"block"});
+  let chatRequests=0;
+  await ctx.route("**/api/catalog/web-chat**",r=>{chatRequests++;assert.equal(r.request().method(),"GET");return r.fulfill({status:401,json:{error:"fixture login required"}})});
+  const page=await ctx.newPage();
+  for(const mode of ["preview","fallback","ready"]){
+   chatRequests=0;
+   await page.goto(base+"?mode="+mode,{waitUntil:"networkidle"});
+   const label=mode==="fallback"?"ส่งรายละเอียดผ่าน LINE":"ส่งรายละเอียดเพื่อขอใบเสนอราคา";
+   const btn=page.getByRole("button",{name:label,exact:true});
+   assert(await btn.isDisabled(),mode+" initial missing quantity");
+   await page.getByRole("spinbutton",{name:"จำนวนที่ต้องการ",exact:true}).fill("150");
+   const summary=await page.getByRole("textbox",{name:"ข้อความสรุปขอราคา"}).inputValue();
+   assert.match(summary,/จำนวน: 150 หน่วย/);
+   if(mode==="fallback"){
+    const link=page.getByRole("link",{name:label,exact:true});
+    assert.equal(decodeURIComponent((await link.getAttribute("href")).split("/?")[1]),summary);
+    assert.equal(chatRequests,0);
+   }else{
+    assert(await btn.isEnabled());
+    await btn.scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(screenshots,size+"-"+mode+"-button.png")});
+    await btn.click();
+    const dialog=page.getByRole("dialog");
+    await dialog.waitFor();
+    assert.equal(await dialog.getByRole("textbox",{name:"ข้อความ",exact:true}).inputValue(),"ขอใบเสนอราคา\n"+summary);
+    assert(await dialog.getByRole("button",{name:"ส่งข้อความ",exact:true}).isDisabled());
+    if(mode==="preview"){assert.equal(chatRequests,0);assert(await dialog.getByText(/ยังไม่เชื่อม AI Admin จริง/).isVisible());}
+    else{await dialog.getByRole("link",{name:"เข้าสู่ระบบด้วย LINE"}).waitFor();assert(chatRequests>0);}
+    await page.screenshot({path:join(screenshots,size+"-"+mode+"-draft.png")});
+    const fit=await dialog.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,viewport:innerWidth}));
+    assert(fit.scroll<=fit.width+2&&fit.width<=fit.viewport,"Chat overflow "+JSON.stringify(fit));
+    await dialog.getByRole("button",{name:"ปิด",exact:true}).click();
+    assert.equal(await dialog.count(),0);
+    assert.equal(await page.getByRole("spinbutton",{name:"จำนวนที่ต้องการ",exact:true}).inputValue(),"150");
+    if(mode==="preview"){
+     await page.getByRole("spinbutton",{name:"จำนวนที่ต้องการ",exact:true}).fill("200");
+     await btn.click();
+     assert.match(await dialog.getByRole("textbox",{name:"ข้อความ",exact:true}).inputValue(),/จำนวน: 200 หน่วย/);
+     assert.equal(chatRequests,0);
+     await dialog.getByRole("button",{name:"ปิด",exact:true}).click();
+    }
+   }
+   const fit=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+   assert(fit.scroll<=fit.width+2,"Page overflow "+JSON.stringify(fit));
+  }
+  await ctx.close();console.log(size+" 3/3 passed");
+ }
+ console.log("Catalog inquiry 15/15 passed; screenshots:",screenshots);
+}finally{
+ if(browser)await browser.close();if(server)server.kill();
+ if(created){rmSync(fixture,{recursive:true,force:true});for(const name of ["validator.ts","routes.d.ts"]){const p=resolve(".next/dev/types",name);if(existsSync(p)&&readFileSync(p,"utf8").includes("catalog-inquiry-local-check"))rmSync(p);}}
+}
