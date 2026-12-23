@@ -42,3 +42,5 @@ Apply `web_chat_sender_identity.sql` after `web_chat.sql` before enabling this b
 
 ### Owner catalog preview button
 The authenticated customer-view preview uses the planned “ส่งรายละเอียดเพื่อขอใบเสนอราคา” action, opens the simulated AI Admin panel, and fills the exact validated inquiry draft. It does not call the chat API, send a message, or open LINE Login. Public catalogs use the same action only when Web Chat is ready; otherwise the existing LINE OA fallback remains. Quantity validation and copy are unchanged. Browser acceptance covers preview, ready (mock login), and fallback on five viewports; actual LINE Login and message send remain gated.
+
+Acceptance 2026-12-23: TypeScript and production build passed; 5/5 inquiry/session validation tests passed; Windows Chrome fixture passed 15/15 (preview, LINE fallback and mock-ready login across 390x844, 768x1024, 1366x900, 320x640, 1024x768). Screenshots reviewed. Preview makes zero chat API calls; quantity validation, draft updates, close/reopen and public fallback verified. No real sends or LINE Login changes. Deployment awaits owner approval.

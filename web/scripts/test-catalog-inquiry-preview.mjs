@@ -57,7 +57,7 @@ try{
     assert.equal(await dialog.getByRole("textbox",{name:"ข้อความ",exact:true}).inputValue(),"ขอใบเสนอราคา\n"+summary);
     assert(await dialog.getByRole("button",{name:"ส่งข้อความ",exact:true}).isDisabled());
     if(mode==="preview"){assert.equal(chatRequests,0);assert(await dialog.getByText(/ยังไม่เชื่อม AI Admin จริง/).isVisible());}
-    else{await dialog.getByRole("link",{name:"เข้าสู่ระบบด้วย LINE"}).waitFor();assert(chatRequests>0);}
+    else{await dialog.getByText("เข้าสู่ระบบด้วย LINE เพื่อเก็บประวัติแชทของคุณ",{exact:true}).waitFor();await dialog.getByRole("link",{name:"เข้าสู่ระบบด้วย LINE"}).waitFor();assert(chatRequests>0);}
     await page.screenshot({path:join(screenshots,size+"-"+mode+"-draft.png")});
     const fit=await dialog.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,viewport:innerWidth}));
     assert(fit.scroll<=fit.width+2&&fit.width<=fit.viewport,"Chat overflow "+JSON.stringify(fit));
