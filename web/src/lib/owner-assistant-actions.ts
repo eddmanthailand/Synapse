@@ -140,7 +140,7 @@ export function propose(s:Snapshot,raw:unknown):{proposal:FormProposal;next:Reco
      item[key]={enabled:v.enabled??old.enabled,bases,surcharges:{...old.surcharges,...(v.surcharges??{})}};
     }else item[key]=v;
    }
-   if(k==="product"&&Array.isArray(item.offers))item.offers=(item.offers as Catalog["products"][number]["offers"]).map(o=>Array.isArray(o?.tiers)&&o.tiers.length?{...o,moq:""}:o);
+   if(k==="product"&&Object.hasOwn(patch,"offers")&&Array.isArray(item.offers))item.offers=(item.offers as Catalog["products"][number]["offers"]).map(o=>Array.isArray(o?.tiers)&&o.tiers.length?{...o,moq:""}:o);
    if(k==="product"){const invalid=validateCatalog(c)??validateProductChanges(s.catalog.data,c);if(invalid)return bad(invalid);}
    if((k==="material"||k==="decoration")&&typeof item.code==="string"&&item.code.trim()&&item.code!==beforeItem.code&&items.some(other=>other!==item&&typeof other.code==="string"&&other.code.trim().toLocaleLowerCase()===String(item.code).trim().toLocaleLowerCase()))return bad("รหัสรายการซ้ำ กรุณาตรวจสอบรหัสเดิมก่อน");
    if(a.id==="new"&&(k==="material"||k==="decoration")&&item.enabled===false)changes.push({label:"สถานะเปิดใช้งาน",before:null,after:"ยังไม่เปิดใช้งาน"});

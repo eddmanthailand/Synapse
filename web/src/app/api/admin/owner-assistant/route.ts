@@ -8,6 +8,7 @@ import {wantsBusinessOverview,businessOverview} from "@/lib/owner-business-overv
 import {quoteCommand,quoteListReply,quoteDisplay,normalizeQuoteReply} from "@/lib/owner-quote-command";
 import {readOpenQuotes} from "@/lib/chat-quote-requests";
 import {validChatIdentity} from "@/lib/owner-chat-profile";
+import {directBaseSurchargeCommand,resolveBaseSurcharge} from "@/lib/owner-base-price-command";
 import {directBulkPriceCommand} from "@/lib/owner-bulk-price-command"; import {ownerOperationGuide,directOwnerOperation} from "@/lib/owner-operation";
 import {prepareOwnerOperation,ownerOperationContext} from "@/lib/owner-operation-server";
 import {allowsPreliminaryEstimates,preliminaryEstimateCommand} from "@/lib/ai/shop-response-settings";
@@ -103,6 +104,15 @@ export async function POST(request:Request){
   }
   const stored=await db.from("owner_assistant_messages").insert([{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"user",body:data.message.trim(),file_names:[]},{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:reply,file_names:[]}]);
   if(stored.error)return error("บันทึกประวัติไม่สำเร็จ",409);
+  return Response.json({reply,changes:[],proposal,requestId:data.requestId,historySaved:true});
+ }
+ const baseCommand=attachments.length?null:directBaseSurchargeCommand(data.message);
+ if(baseCommand){
+  let proposal;let reply:string;
+  try{const saved=await snapshot(userClient,owner);const resolved=resolveBaseSurcharge(saved.catalog.data,baseCommand);reply=resolved.reply;if(resolved.action)proposal=propose(saved,resolved.action).proposal;}
+  catch(e){reply=e instanceof Error?e.message:"ยังตรวจราคาส่วนเพิ่มไม่ได้";}
+  const stored=await db.from("owner_assistant_messages").insert([{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"user",body:data.message.trim(),file_names:[]},{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:reply,file_names:[]}]);
+  if(stored.error)return error("บันทึกประวัติไม่สำเร็จ ยังไม่ได้เปลี่ยนราคา",409);
   return Response.json({reply,changes:[],proposal,requestId:data.requestId,historySaved:true});
  }
  const bulk=attachments.length?null:directBulkPriceCommand(data.message);

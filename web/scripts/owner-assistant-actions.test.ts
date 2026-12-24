@@ -79,3 +79,24 @@ test("base tiers preserve ranges, exact cents and reject invalid surcharge relat
  assert.throws(()=>propose(s,{kind:"product",id:p.id,patch:{basePricing:{...basePricing,surcharges:{webbing:"10"}}}}));
  assert.throws(()=>propose(s,{kind:"product",id:p.id,patch:{basePricing:{...basePricing,surcharges:{"cotton-8":"-1"}}}}));
 });
+
+import {directBaseSurchargeCommand,resolveBaseSurcharge} from "../src/lib/owner-base-price-command";
+test("exact surcharge command resolves one material and product without editing offers",()=>{
+ const s=source(),p=s.catalog.data.products[0],m=s.catalog.data.materials.find(m=>m.id==="canvas-8")!;
+ const c=propose(s,{kind:"product",id:p.id,patch:{basePricing:{enabled:true,bases:[{sizeId:"s",price:"300",moq:"50",tiers:[]}],surcharges:{[m.id]:"20","cotton-8":"0"}}}}).next as Catalog;
+ const saved={...s,catalog:{...s.catalog,data:c}},cmd=directBaseSurchargeCommand("ช่วยเปลี่ยนส่วนเพิ่มราคาขายของวัตถุดิบ "+m.code+" ในสินค้า "+p.code+" จาก 20 เป็น 25 บาทต่อชิ้น ขอเสนอก่อนยืนยัน")!;
+ assert(cmd);
+ const r=resolveBaseSurcharge(c,cmd),next=propose(saved,r.action).next as Catalog;
+ assert.deepEqual(next.products[0].offers,c.products[0].offers);
+ assert.deepEqual(next.products[0].basePricing?.bases,c.products[0].basePricing?.bases);
+ assert.equal(next.products[0].basePricing?.surcharges[m.id],"25");
+ assert.equal(next.products[0].basePricing?.surcharges["cotton-8"],"0");
+ assert.deepEqual(next.products.slice(1),c.products.slice(1));assert.deepEqual(next.materials,c.materials);
+ assert.throws(()=>resolveBaseSurcharge(c,{...cmd,expected:"21"}));
+ assert.throws(()=>resolveBaseSurcharge(s.catalog.data,cmd));
+ assert.throws(()=>resolveBaseSurcharge(c,{...cmd,productCode:"UNKNOWN"}));
+ assert.equal(resolveBaseSurcharge(c,{...cmd,value:"20"}).action,null);
+});
+test("complex or ambiguous surcharge commands must use planner",()=>{
+ for(const q of ["เปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 เป็น 25 บาท","เปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น -25 บาท","เปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น 25 บาท และปรับ MOQ ด้วย","เปลี่ยนต้นทุนวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น 25 บาท","ไม่ต้องเปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น 25 บาท"])assert.equal(directBaseSurchargeCommand(q),null);
+});

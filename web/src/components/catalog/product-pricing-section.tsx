@@ -36,8 +36,7 @@ function PairPricingSection({
         <div>
           <h2>{baseMode?"ราคาฐานและ MOQ ตามไซซ์":"ราคาและ MOQ ตามคู่ไซซ์ / วัตถุดิบ"}</h2>
           <p>
-            กำหนดราคาตามไซซ์และวัตถุดิบหลักเท่านั้น หากไม่มี
-            ให้เจ้าหน้าที่ประเมิน
+            {baseMode?"กำหนดราคาฐานต่อไซซ์ จากนั้นระบบบวกส่วนเพิ่มวัตถุดิบ หากไม่ระบุราคา ให้เจ้าหน้าที่ประเมิน":"กำหนดราคาตามไซซ์และวัตถุดิบหลักเท่านั้น หากไม่มี ให้เจ้าหน้าที่ประเมิน"}
           </p>
         </div>
       </div>
@@ -54,10 +53,10 @@ function PairPricingSection({
             >
               <div>
                 <strong>
-                  {size ? sizeLabel(size) || "ไซซ์ใหม่" : "ไม่ระบุไซซ์"} ·{" "}
+                  {size ? sizeLabel(size) || "ไซซ์ใหม่" : "ไม่ระบุไซซ์"}{!baseMode&&<> ·{" "}
                   {material
                     ? materialDisplayName(catalog, material)
-                    : "ไม่ระบุวัสดุ"}
+                    : "ไม่ระบุวัสดุ"}</>}
                 </strong>
                 <small>
                   {!product.enabled || material?.enabled === false
@@ -200,7 +199,7 @@ export default function ProductPricingSection(props:Props){
   <section className="catalog-panel" data-owner-field="product:basePricing">
    <h2>วิธีกำหนดราคาขาย</h2>
    <p>{pricing.enabled?"ราคาฐาน + ส่วนเพิ่มวัตถุดิบ":"ราคาสำเร็จตามคู่ไซซ์และวัตถุดิบ"}</p>
-   <button className="pin-secondary" onClick={()=>confirm(pricing.enabled?"กลับไปใช้ราคาสำเร็จเดิมหรือไม่? ราคาฐานที่ตั้งไว้จะยังอยู่":"ใช้ราคาฐานและส่วนเพิ่มแทนราคาสำเร็จเดิมหรือไม่? ราคาสำเร็จเดิมจะยังเก็บไว้ ต้องระบุราคาฐานและส่วนเพิ่มก่อนเสนอราคา",()=>{savePricing({...pricing,enabled:!pricing.enabled});props.setOpenOffer(null);})}>{pricing.enabled?"กลับไปใช้ราคาสำเร็จ":"ใช้ราคาฐาน + ส่วนเพิ่ม"}</button>
+   <button className="pin-secondary" onClick={()=>confirm(pricing.enabled?"กลับไปใช้ราคาสำเร็จเดิมหรือไม่? ราคาฐานที่ตั้งไว้จะยังอยู่":"ใช้ราคาฐานและส่วนเพิ่มแทนราคาสำเร็จเดิมหรือไม่? ราคาสำเร็จเดิมจะยังเก็บไว้ ต้องระบุราคาฐานและส่วนเพิ่มก่อนเสนอราคา",()=>{savePricing({...pricing,enabled:!pricing.enabled});props.setOpenOffer(null);},"ยืนยันเปลี่ยนวิธีคิดราคา","เปลี่ยนวิธีคิดราคา")}>{pricing.enabled?"กลับไปใช้ราคาสำเร็จ":"ใช้ราคาฐาน + ส่วนเพิ่ม"}</button>
    {pricing.enabled&&<><h3>ส่วนเพิ่มของวัตถุดิบหลัก (บาท/ชิ้น)</h3><p>ใส่ 0 ถ้าไม่คิดเพิ่ม เว้นว่างหมายถึงรอประเมินราคา</p><div className="catalog-fields">
    {catalog.materials.filter(m=>product.materialIds.includes(m.id)&&product.materialRoles[m.id]==="primary").map(m=><Field key={m.id} label={materialDisplayName(catalog,m)} value={pricing.surcharges[m.id]??""} onChange={value=>savePricing({...pricing,surcharges:{...pricing.surcharges,[m.id]:value}})}/>)}</div></>}
   </section>

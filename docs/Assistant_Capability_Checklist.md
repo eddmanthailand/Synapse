@@ -102,3 +102,6 @@
 - Catalog private cost: manual + confirmed AI update of saved unit cost, separately authorized and audited; never in customer catalog. Profit reporting not implemented.
 - Product action supports optional basePricing fields with explicit enable/disable and partial surcharge/base changes; legacy offers preserved, 0 vs blank distinguished, quote calculator uses resolved pricing. Bulk selling price action supports legacy product/material/decoration scopes and fails closed for active base-price product. Code tests passed; live AI and responsive base-price checks pending.
 - Voice UI and configuration done; actual model handshake passed, voice audio/credit settlement disabled pending safe relay. See QA and pilot docs; do not describe voice as ready.
+
+### 25 Dec 00:12 local pricing acceptance
+- Actual disabled test product: base 300 + 0/20/50, save/reload, 5 viewports; fixed mode confirmation label. Exact code-based Assistant surcharge proposal 20 -> 25 confirmed and read back actual 325, other two resolved values unchanged. Legacy tiers 80/70 remained accessible; no price changes in enabled products. Broad request without action safely rejected; exact deterministic command passes; bulk active base policy pending. Targeted 30 tests and TypeScript passed.
