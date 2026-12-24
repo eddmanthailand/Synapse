@@ -182,13 +182,26 @@ export async function POST(request:Request){
  if(!usage||usage.model!==settings.data.model_id){await settle(null);return error("ยังยืนยันค่าใช้จ่ายไม่ได้",502);}
  const settled=await settle(usage);if(settled.error||settled.data!=="settled")return error("ต้องตรวจสอบเครดิตก่อนใช้งานต่อ",409);
  let answer,rawAnswer;try{rawAnswer=JSON.parse(result.choices[0].message.content);answer=parseAssistantResult(rawAnswer,ctx);}catch{answer=null;}
+ // The original provider usage is already settled. Allow at most one repair pass,
+ // then an independent review. Never replay an unsettled generation or mutate during repair.
+ let repairUsed=false;
+ const repair=async(reason:string,previous?:unknown)=>{
+  if(repairUsed||images.length)return null;repairUsed=true;
+  const fixed=await runOwnerStage({db,owner,parentId:data.requestId,stage:"repair",model:settings.data.model_id,apiKey,system:system+" ตรวจคำเตือนจากตัวตรวจสอบและแก้คำตอบทั้งชุดให้ตรงคำขอ ถ้า Owner ตกลงคำแนะนำ จงเตรียมข้อเสนอที่แก้ได้ทุกข้อพร้อมค่าจริง ไม่ถามให้คิดข้อความแทนคุณ. ส่ง JSON รูปแบบเดิมเท่านั้น",input:JSON.stringify({evidence:JSON.parse(input),previous,reviewIssue:reason}),rate,multiplier,maxTokens:3200,caps:mainCaps});
+  if(!fixed.ok)return null;const parsed=parseAssistantResult(fixed.value,ctx);return parsed?{raw:fixed.value,answer:parsed}:null;
+ };
+ if(!answer){const fixed=await repair("คำตอบแรกไม่สมบูรณ์หรือไม่ตรงโครงสร้าง JSON");if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;}}
  if(!answer)return error(result.choices?.[0]?.finish_reason==="length"?"คำตอบยาวเกินขนาดที่ประมวลผลได้ ยังไม่มีการแก้ไขข้อมูล":"AI ตอบกลับไม่สมบูรณ์ ไม่มีการแก้ไขข้อมูล",502);
- // A separate model pass reviews risky answers and any proposed mutation. Failure is fail-closed.
  if(needsReview(plan,rawAnswer)){
-  const reviewed=await runOwnerStage({db,owner,parentId:data.requestId,stage:"reviewer",model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate:rawAnswer}),rate,multiplier,maxTokens:400,caps:mainCaps});
-  const verdict=reviewed.ok?parseReview(reviewed.value):null;
-  if(!verdict?.approved){
-   answer={reply:verdict?"ตรวจสอบแล้ว ยังไม่ควรดำเนินการค่ะ: "+verdict.reason:"ผู้ช่วยประมวลผลแล้ว แต่ยังตรวจสอบข้อเสนอให้ครบไม่ได้ค่ะ จึงยังไม่เสนอให้บันทึกหรือส่งข้อความ",changes:[]};
+  const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
+   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate}),rate,multiplier,maxTokens:1400,caps:mainCaps});
+   return {verdict:checked.ok?parseReview(checked.value):null,failure:checked.ok?"format":checked.reason};
+  };
+  let checked=await review("reviewer",rawAnswer);
+  if(checked.verdict&&!checked.verdict.approved&&!repairUsed){const fixed=await repair(checked.verdict.reason,rawAnswer);if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;checked=await review("reviewerRetry",rawAnswer);}}
+  else if(!checked.verdict&&["format","length"].includes(checked.failure))checked=await review("reviewerRetry",rawAnswer);
+  if(!checked.verdict?.approved){
+   answer={reply:checked.verdict?"ตรวจสอบแล้ว ยังไม่ควรดำเนินการค่ะ: "+checked.verdict.reason:"ผู้ช่วยประมวลผลแล้ว แต่ยังตรวจสอบข้อเสนอให้ครบไม่ได้ค่ะ จึงยังไม่เสนอให้บันทึกหรือส่งข้อความ",changes:[]};
    rawAnswer={reply:answer.reply,changes:[]};
   }
  }
