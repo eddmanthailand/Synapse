@@ -40,6 +40,9 @@
 
 | P05 | Plain text product and unsupported color | Fresh conversation preserved archive. Actual confirmed QA-PLAIN-01 ID e2811728-8cc0-4cd7-a9d1-5ff1a13c67d8 is disabled, no image, offers or materials invented. Followup requests fluorescent red in FAB-002, assistant accurately lists cream, black, navy and refuses to write/add material color. Deterministic product change validator added for newly duplicated nonempty codes and colors not present in selected primary specs, preserving unrelated legacy edits; targeted tests passed. |
 
+| P06 | Duplicate product / contextual tier update | Actual duplicate QA-PLAIN-01 rejected, retained exactly one row and no unrequested material change. Follow-up “งั้นใช้รายการเดิมนั้น...” resolved correct product, confirmed S 20×25, black FAB-002 primary, 50–99=80/100+=70, disabled, no image. Exact DB readback and in-memory enabled calculator boundaries 49 minimum, 50=4,000, 99=7,920, 100=7,000; actual disabled unavailable. Human-readable visual proposal shows name/spec/tiers. |
+| QA current | 07557bf | 150 TS + 23 MJS (173 total), TypeScript and isolated webpack build passed. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
