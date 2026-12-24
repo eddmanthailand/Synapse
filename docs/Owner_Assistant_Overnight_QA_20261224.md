@@ -63,6 +63,9 @@
 | C07 | CSV import preview | Chrome extension file attachment blocked before data transmission because file URL access disabled; user informed. Actual synthetic CSV parsed and complete owner-scoped DB read-only duplicate preview correctly returned existing-name row review and new row new. Isolated responsive browser fixture now exercises actual UI file chooser/CSV parser, mocked server preview and selecting only new row; 40/40 across five viewports. Actual browser-to-DB file import remains pending permission. |
 | B10 | Competing stale proposals | Actual two proposals prepared from same version, B saved, A attempted afterward. A rejected with “ข้อมูลเปลี่ยนแล้ว กรุณาตรวจใหม่”; form/DB held B exact confirmed value and version 2026-12-24T14:18:15.299+00:00. Updated UI to disable stale retry and show only card error; strict exact-text instructions added. |
 
+| B11 | Verbatim text and stale button | Model initially paraphrased a provided alternative, added explicit owner-literal guard. Actual quoted literal command then proposed and saved exact “ติดต่อสอบถามทางแชทหรืออีเมล กรุณานัดหมายก่อนเข้าชมตัวอย่างงาน”. Retried the earlier stale A and saw one card error plus disabled “ข้อเสนอเก่า · สั่งใหม่”, no overwrite. |
+| C07 permission | Actual Chrome attachment | Boss approved temporary file URL access with explicit restore. Browser policy blocked chrome://extensions; no permission was changed. Boss informed of the manual step, independent fixture + DB preview passed; no workaround or privilege expansion attempted. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
