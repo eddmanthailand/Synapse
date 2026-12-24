@@ -4,6 +4,7 @@ import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 import {
   emptyCatalog,
   validateCatalog,
+  validateProductChanges,
   type Catalog,
 } from "@/lib/business-catalog";
 import { validateCatalogPresentation } from "@/lib/catalog-presentation";
@@ -94,6 +95,7 @@ export async function PUT(request: Request) {
   if (lookup)
     return Response.json({ error: "ตรวจข้อมูลเดิมไม่สำเร็จ" }, { status: 500 });
   if(version!==undefined&&version!==(old?.updated_at??null))return Response.json({error:"ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่ก่อนบันทึก"},{status:409});
+  const changedProductIssue=validateProductChanges(old?.data??emptyCatalog(),catalog);if(changedProductIssue)return Response.json({error:changedProductIssue},{status:400});
   const existing = ids(old?.data ?? emptyCatalog()),
     added = [...ids(catalog)].filter((id) => !existing.has(id));
   if (added.length > 50)

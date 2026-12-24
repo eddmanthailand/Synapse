@@ -4,7 +4,7 @@ import {parseBusinessHours,weekdays,type DayHours} from "@/lib/business-hours";
 import {parseAnnualHolidays} from "@/lib/business-holidays";
 import {contactFields,contactLink} from "@/lib/business-contact";
 import {parseBusinessPin,parseBusinessPlace,businessLocationFields,parseBusinessLocation} from "@/lib/business-pin";
-import {emptyCatalog,validateCatalog,materialDisplayName,materialRoleLabels,shippingPolicyLabels,type Catalog,type Product} from "@/lib/business-catalog";
+import {emptyCatalog,validateCatalog,validateProductChanges,materialDisplayName,materialRoleLabels,shippingPolicyLabels,type Catalog,type Product} from "@/lib/business-catalog";
 import {defaultPresentation,presentationFields} from "@/lib/catalog-presentation";
 type Row<T>={data:T;updated_at:string|null};
 export type Snapshot={profile:Row<Record<string,string>>;catalog:Row<Catalog>};
@@ -71,7 +71,7 @@ export function propose(s:Snapshot,raw:unknown):{proposal:FormProposal;next:Reco
    const beforeItem=structuredClone(item);
    for(const [k,v] of Object.entries(patch))item[k]=v;
    if(k==="product"&&Array.isArray(item.offers))item.offers=(item.offers as Catalog["products"][number]["offers"]).map(o=>Array.isArray(o?.tiers)&&o.tiers.length?{...o,moq:""}:o);
-   if(k==="product"){const invalid=validateCatalog(c);if(invalid)return bad(invalid);}
+   if(k==="product"){const invalid=validateCatalog(c)??validateProductChanges(s.catalog.data,c);if(invalid)return bad(invalid);}
    for(const key of Object.keys(patch))if(JSON.stringify(beforeItem[key])!==JSON.stringify(item[key])){
     if(k==="product")changes.push({label:productPatchLabels[key]??key,before:describeProductField(c,beforeItem as unknown as Product,key)??null,after:describeProductField(c,item as unknown as Product,key)??null});else change(key,beforeItem[key],item[key]);
    }

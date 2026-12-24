@@ -152,3 +152,17 @@ export const demoCatalog:Catalog={
   {id:"zip-pouch",decorationIds:["screen"],name:"กระเป๋าซิปทรงซอง (Zip Pouch)",code:"BAG-003",description:"กระเป๋าซิปสำหรับของชิ้นเล็ก มีซับในและซิปไนลอน",colors:["ครีม","ดำ"],enabled:true,shippingPolicy:"customer-arranged",sizes:[{id:"standard",label:"M",dimensions:"22 × 15 ซม."},{id:"small",label:"S",dimensions:"17 × 12 ซม."}],materialIds:["canvas-12","lining","zipper"],materialRoles:{"canvas-12":"primary","lining":"secondary","zipper":"accessory"},offers:[{sizeId:"standard",materialId:"canvas-12",price:"75",moq:"100",tiers:[]},{sizeId:"small",materialId:"canvas-12",price:"60",moq:"100",tiers:[]}]}
  ]
 };
+
+/** Reject new ambiguity while preserving unrelated edits to legacy data. */
+export function validateProductChanges(previous:Catalog,next:Catalog):string|null{
+ const fold=(v:string)=>v.normalize("NFKC").trim().toLocaleLowerCase();
+ for(const p of next.products){const old=previous.products.find(x=>x.id===p.id);
+  if((!old||fold(old.code)!==fold(p.code))&&p.code.trim()&&next.products.some(x=>x.id!==p.id&&fold(x.code)===fold(p.code)))return "รหัสสินค้าซ้ำ: "+p.code;
+  const changed=!old||["colors","colorHex","materialIds","materialRoles"].some(key=>JSON.stringify(old[key as keyof Product])!==JSON.stringify(p[key as keyof Product]));
+  if(!changed||!p.colors.length)continue;
+  const primary=next.materials.filter(m=>p.materialIds.includes(m.id)&&p.materialRoles[m.id]==="primary");if(!primary.length)continue;
+  const unsupported=p.colors.filter(color=>!primary.some(m=>availableProductColors({...p,enabled:true,colors:[color]},{...m,enabled:true}).length));
+  if(unsupported.length)return "สีที่ไม่พบในวัตถุดิบหลัก: "+unsupported.join(", ")+" · สีที่มี: "+([...new Set(primary.flatMap(m=>m.colors))].join(", ")||"ยังไม่ได้ระบุ");
+ }
+ return null;
+}
