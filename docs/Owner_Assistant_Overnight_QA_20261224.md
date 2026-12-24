@@ -38,6 +38,8 @@
 
 | P04 | Semantic reuse of latest ready image | Actual command “ใช้รูป...ล่าสุด ไม่ต้องสร้างรูปซ้ำ” first blocked by reviewer, fixed pinned latest asset and trusted UI guarantees. Confirmed new disabled QA-IMG-03 ID c526fec1-ead4-4f47-a31c-dfa1ddd5c63c with one image and zero offers; image work count remained 2, so no new image generation occurred. Linked receipt request 58efbca4-e343-41a8-b668-934e17550989 persists after reload. |
 
+| P05 | Plain text product and unsupported color | Fresh conversation preserved archive. Actual confirmed QA-PLAIN-01 ID e2811728-8cc0-4cd7-a9d1-5ff1a13c67d8 is disabled, no image, offers or materials invented. Followup requests fluorescent red in FAB-002, assistant accurately lists cream, black, navy and refuses to write/add material color. Deterministic product change validator added for newly duplicated nonempty codes and colors not present in selected primary specs, preserving unrelated legacy edits; targeted tests passed. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
