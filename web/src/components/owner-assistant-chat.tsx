@@ -6,7 +6,7 @@ import AssistantActionMenu,{AssistantIcon,type AssistantMenuAction} from "@/comp
 import {useEffect,useRef,useState,type FormEvent,type ChangeEvent,type ReactNode} from "react";
 import {collectOwnerAssistantContext,applyOwnerAssistantDraft} from "@/lib/owner-assistant-bridge";
 import {attachmentAccept,prepareOwnerAttachment,type OwnerAttachment} from "@/lib/owner-assistant-files";
-import {availabilityCommand,availabilityTime,unknownReturnTime,writeAvailability,type AvailabilityCommand} from "@/lib/business-availability";
+import {availabilityCommand,availabilityTime,availabilityFollowup,writeAvailability,type AvailabilityCommand,type AvailabilityMode} from "@/lib/business-availability";
 import type {AssistantContext,AssistantChange,AssistantResult} from "@/lib/owner-assistant-context";
 import {ownerNavigationCommand} from "@/lib/owner-capabilities";
 import {prepareDemoCatalog} from "@/lib/catalog-demo-client";
@@ -41,11 +41,15 @@ type Recognition={lang:string;continuous:boolean;interimResults:boolean;start:()
 type SpeechWindow=Window&{SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};
 export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,utilityActions=[],toolbarStatus,managementScope,onNavigate}:{onNavigate?:(path:string)=>boolean;managementScope?:{target:string;title:string};screen:"profile"|"catalog"|"showcase"|"mobile";initialRoom?:{id:string;label:string}|null;toolbarStart?:ReactNode;utilityActions?:AssistantMenuAction[];toolbarStatus?:ReactNode}){
  const [imagesOpen,setImagesOpen]=useState(false),[imagePrompt,setImagePrompt]=useState(""),[imageFiles,setImageFiles]=useState<File[]>([]),[imageContinue,setImageContinue]=useState(false);
- const [messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(""),[attachments,setAttachments]=useState<OwnerAttachment[]>([]),[busy,setBusy]=useState(false),[loadingFiles,setLoadingFiles]=useState(false),[error,setError]=useState(""),[listening,setListening]=useState(false),[speechSupported,setSpeechSupported]=useState(false),[historyIssue,setHistoryIssue]=useState(false),[pendingClose,setPendingClose]=useState(false);
+ const [messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(""),[attachments,setAttachments]=useState<OwnerAttachment[]>([]),[busy,setBusy]=useState(false),[loadingFiles,setLoadingFiles]=useState(false),[error,setError]=useState(""),[listening,setListening]=useState(false),[speechSupported,setSpeechSupported]=useState(false),[historyIssue,setHistoryIssue]=useState(false),[pendingAvailability,setPendingAvailability]=useState<AvailabilityMode|null>(null);
  useEffect(()=>{const blocked=()=>setError("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาตรวจร่างก่อนเปลี่ยนเมนู");window.addEventListener("owner-assistant-navigation-blocked",blocked);return()=>window.removeEventListener("owner-assistant-navigation-blocked",blocked);},[]);
  const [visualActive,setVisualActive]=useState<number|null>(null);
  const [conversationId,setConversationId]=useState(""),[hasEarlier,setHasEarlier]=useState(false),[archiveMore,setArchiveMore]=useState(true),[historyBusy,setHistoryBusy]=useState(false);
  const currentConversation=useRef(""),historyOffset=useRef(40),archiveOffset=useRef(0),historyRevision=useRef(0),loadingHistory=useRef(false),scrollHistory=useRef(false),expandedHistory=useRef(false);
+ function savePendingAvailability(mode:AvailabilityMode|null){
+  setPendingAvailability(mode);const id=currentConversation.current;
+  if(id){const key="synapse-pending-availability:"+id;if(mode)sessionStorage.setItem(key,mode);else sessionStorage.removeItem(key);}
+ }
  const [rooms,setRooms]=useState<{id:string;label:string}[]>([]),[room,setRoom]=useState(""),[roomPicking,setRoomPicking]=useState(false);
  useEffect(()=>{if(initialRoom){setRoom(initialRoom.id);setRooms(r=>r.some(x=>x.id===initialRoom.id)?r:[initialRoom,...r]);setRoomPicking(true);setText("ช่วยร่างข้อความตอบลูกค้าจากประวัติและข้อมูลร้าน");}},[initialRoom]);
  async function loadRooms(){setRoomPicking(true);try{const r=await fetch("/api/admin/line-test-inbox",{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error);const ids=[...new Set<string>((d.messages??[]).filter((m:{from:string})=>m.from==="customer").map((m:{line_user_id:string})=>m.line_user_id))].slice(0,30);const lineRooms=await Promise.all(ids.map(async id=>{try{const res=await fetch("/api/admin/line-test-inbox/profile?userId="+encodeURIComponent(id)),p=await res.json();return {id,label:(p.profile?.displayName??"LINE")+" · "+id.slice(-8)}}catch{return {id,label:"LINE · "+id.slice(-8)}}}));let webRooms:{id:string;label:string}[]=[];try{const web=await fetch("/api/admin/web-chat",{cache:"no-store"}),d=await web.json();if(web.ok&&Array.isArray(d.customers))webRooms=d.customers.slice(0,30).map((c:{id:string;display_name:string})=>({id:"web:"+c.id,label:"Web · "+c.display_name}));}catch{}setRooms([...lineRooms,...webRooms]);}catch{setError("โหลดรายชื่อลูกค้าไม่สำเร็จ")}}
@@ -60,7 +64,7 @@ export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,util
    setHistoryIssue(false);
    const previousId=currentConversation.current,changed=!!previousId&&previousId!==data.conversationId;
    currentConversation.current=data.conversationId;setConversationId(data.conversationId);
-   if(!previousId||changed){historyOffset.current=data.nextOffset;archiveOffset.current=0;setHasEarlier(data.hasMore);setArchiveMore(true);expandedHistory.current=false;}else if(!expandedHistory.current){setHasEarlier(data.hasMore);historyOffset.current=data.nextOffset;}
+   if(!previousId||changed){const pending=sessionStorage.getItem("synapse-pending-availability:"+data.conversationId);setPendingAvailability(pending==="closed"||pending==="open"?pending:null);historyOffset.current=data.nextOffset;archiveOffset.current=0;setHasEarlier(data.hasMore);setArchiveMore(true);expandedHistory.current=false;}else if(!expandedHistory.current){setHasEarlier(data.hasMore);historyOffset.current=data.nextOffset;}
    setMessages(previous=>{
     const prior=changed?[]:previous,fromServer=data.messages.map(m=>{const next=historyMessage(m);return prior.find(p=>p.id===next.id)??next;});
     const ids=new Set(fromServer.map(m=>m.id));const first=prior.findIndex(p=>p.id&&ids.has(p.id));
@@ -84,7 +88,7 @@ export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,util
  async function newConversation(){if(loadingHistory.current||busy)return;loadingHistory.current=true;historyRevision.current++;setHistoryBusy(true);setError("");
   try{const r=await fetch("/api/admin/owner-assistant-history",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"new"})}),data=await r.json();
    if(!r.ok||typeof data.conversationId!=="string")throw Error(data.error||"เริ่มบทสนทนาใหม่ไม่ได้");
-   currentConversation.current=data.conversationId;setConversationId(data.conversationId);historyOffset.current=40;archiveOffset.current=0;setHasEarlier(false);setArchiveMore(true);expandedHistory.current=false;setMessages([]);setRoom("");setRoomPicking(false);setPendingClose(false);setText("");setAttachments([]);originals.current.clear();
+   currentConversation.current=data.conversationId;setConversationId(data.conversationId);historyOffset.current=40;archiveOffset.current=0;setHasEarlier(false);setArchiveMore(true);expandedHistory.current=false;setMessages([]);setRoom("");setRoomPicking(false);savePendingAvailability(null);setText("");setAttachments([]);originals.current.clear();
   }catch(e){setError(e instanceof Error?e.message:"เริ่มบทสนทนาใหม่ไม่ได้");}finally{loadingHistory.current=false;setHistoryBusy(false);}
  }
  async function selectFiles(e:ChangeEvent<HTMLInputElement>){
@@ -183,12 +187,14 @@ export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,util
   if(!attachments.length&&/(?:เครดิต|credit).*(?:คงเหลือ|เหลือ|ยอด)|(?:ยอด|เหลือ).*เครดิต/i.test(text)){setBusy(true);setError("");try{const r=await fetch("/api/admin/ai-credit-test",{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error||"อ่านเครดิตไม่ได้");const value=Math.max(0,Number(d.summary.balance_microthb)-Number(d.summary.held_microthb))/1_000_000;setMessages(m=>[...m,{role:"user",text:text.trim()},{role:"assistant",text:"เครดิตพร้อมใช้ "+value.toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:6})+" บาท (บัญชีทดสอบ)",path:"/admin/ai-credit-preview"}]);setText("");}catch(e){setError(e instanceof Error?e.message:"อ่านเครดิตไม่ได้")}finally{setBusy(false)}return;}
   if(!attachments.length&&/พื้นที่.*(?:เหลือ|คงเหลือ)|(?:เหลือ|คงเหลือ).*พื้นที่/.test(text)){setBusy(true);setError("");try{const r=await fetch("/api/admin/owner-storage",{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error||"อ่านพื้นที่ไม่ได้");setMessages(m=>[...m,{role:"user",text:text.trim()},{role:"assistant",text:"พื้นที่จัดเก็บคงเหลือ "+d.remaining+"%"}]);setText("");}catch(e){setError(e instanceof Error?e.message:"อ่านพื้นที่ไม่ได้")}finally{setBusy(false)}return;}
   const direct=attachments.length?null:availabilityCommand(text);
-  const inferred=pendingClose&&!attachments.length&&!direct?availabilityCommand("ปิดร้านถึง "+text):null;
-  const command=direct??(pendingClose&&!attachments.length&&unknownReturnTime(text)?{mode:"closed" as const,until:null}:inferred&&inferred!=="needs_time"?inferred:null);
+  const pendingMode=pendingAvailability??(messages.at(-1)?.role==="assistant"&&/^จะกลับมากี่โมงคะ/.test(messages.at(-1)?.text??"")?"closed":null);
+  const inferred=pendingMode&&!attachments.length&&!direct?availabilityFollowup(text,pendingMode):null;
+  const command=direct??inferred;
   if(command){
     const prompt=text.trim();setText("");setError("");
-    if(command==="needs_time"){const close=!/เปิดร้านชั่วคราว/.test(prompt);setPendingClose(close);setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:close?"จะกลับมากี่โมงคะ? หากยังไม่แน่ใจ พิมพ์ว่า ยังไม่ทราบเวลากลับ ได้เลย":"ต้องการเปิดชั่วคราวถึงกี่โมงคะ?"}]);return;}
-    setPendingClose(false);
+    if(command==="cancel"){savePendingAvailability(null);setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:"ยกเลิกคำขอแล้วค่ะ ยังไม่ได้เปลี่ยนสถานะร้าน"}]);return;}
+    if(command==="needs_time"){const mode=direct?(/เปิดร้านชั่วคราว/.test(prompt)?"open":"closed"):(pendingMode??"closed");savePendingAvailability(mode);setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:mode==="closed"?(direct?"จะกลับมากี่โมงคะ? หากยังไม่แน่ใจ พิมพ์ว่า ยังไม่กำหนดเวลากลับ ได้เลย":"กรุณาระบุเวลาที่จะกลับ เช่น 20:00 หรือพิมพ์ว่า ยังไม่กำหนดเวลากลับ หากไม่ทราบค่ะ (หรือพิมพ์ ยกเลิก)"): "ต้องการเปิดชั่วคราวถึงกี่โมงคะ? เช่น 21:00 หรือพิมพ์ ยกเลิก"}]);return;}
+    savePendingAvailability(null);
     const label=command.mode==="clear"?"กลับไปใช้เวลาทำการปกติ":(command.mode==="closed"?"ไม่สะดวกพบลูกค้าชั่วคราว":"เปิดชั่วคราว")+(command.until?" ถึง "+availabilityTime(command.until):" จนกว่าจะเปิดเอง (ยังไม่ทราบเวลากลับ)");
     setMessages(m=>[...m,{role:"user",text:prompt},{role:"assistant",text:"ขอทวนสถานะ: "+label+" (ไม่แก้ตารางประจำสัปดาห์) กรุณากดยืนยันค่ะ",availability:command}]);return;
   }

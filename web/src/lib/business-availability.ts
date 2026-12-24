@@ -26,12 +26,12 @@ export function availabilityCommand(text:string,now=new Date()):AvailabilityComm
  const m=/^(?:วันนี้\s*)?(ปิดร้าน(?:ชั่วคราว)?|ไม่สะดวก|ร้านปิด|เปิดร้านชั่วคราว)\s*(?:ตั้งแต่ตอนนี้\s*)?(?:ไป)?\s*(?:จนถึง|ถึง|จนกว่า)?\s*(.*)$/.exec(s);
  if(!m)return null;
  const mode:AvailabilityMode=m[1].startsWith("เปิด")?"open":"closed";
- const time=m[2].trim();let end:Date|null=null;
- if(mode==="closed"&&/^(?:จะ)?(?:เปิดเอง|กลับมา(?:แล้ว)?จะเปิดเอง|กลับมาแล้วค่อยเปิด|ไม่ทราบเวลากลับ|ไม่รู้เวลากลับ|ยังไม่แน่ใจว่าจะกลับ(?:มา)?เมื่อไหร่|ไม่กำหนดเวลา|ไม่รู้ว่าจะกลับ(?:มา)?เมื่อไหร่)$/.test(time))return {mode:"closed",until:null};
+ const time=m[2].trim().replace(/^ประมาณ\s*/,"").replace(/(?:นะครับ|นะคะ|ครับ|ค่ะ|หน่อย|นะ)\s*$/,"").trim();let end:Date|null=null;
+ if(mode==="closed"&&(unknownReturnTime(time)||/^(?:จะ)?(?:เปิดเอง|กลับมา(?:แล้ว)?จะเปิดเอง|กลับมาแล้วค่อยเปิด|ไม่ทราบเวลากลับ|ไม่รู้เวลากลับ|ยังไม่แน่ใจว่าจะกลับ(?:มา)?เมื่อไหร่|ไม่กำหนดเวลา|ไม่รู้ว่าจะกลับ(?:มา)?เมื่อไหร่)$/.test(time)))return {mode:"closed",until:null};
  const duration=/^(\d{1,3})\s*(นาที|ชั่วโมง)$/.exec(time);
  if(duration)end=new Date(+now+Number(duration[1])*(duration[2]==="ชั่วโมง"?3600000:60000));
  else{
-  const clock=/^(\d{1,2}):(\d{2})(?:\s*น\.)?$/.exec(time);
+  const clock=/^(\d{1,2})[:.](\d{2})(?:\s*น\.?)?$/.exec(time);
   const colloquial=/^(บ่าย|โมงเช้า|ตี|เที่ยง|[\s]*)\s*([1-9]|1[0-2]|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบสอง|สิบเอ็ด|สิบ)?\s*(?:โมง)?\s*(ครึ่ง)?$/.exec(time);
   const suffix=/^([1-9]|1[0-2]|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบสอง|สิบเอ็ด|สิบ)\s*(โมงเช้า|โมงเย็น|ทุ่ม)\s*(ครึ่ง)?$/.exec(time);
   let h:number|undefined,min=0;
@@ -42,7 +42,14 @@ export function availabilityCommand(text:string,now=new Date()):AvailabilityComm
  }
  return end?validateAvailability({mode,until:end.toISOString()},now)??"needs_time":"needs_time";
 }
-export function unknownReturnTime(text:string){return /^(?:ยัง)?(?:ไม่ทราบ|ไม่รู้|ไม่แน่ใจ)(?:เวลา(?:กลับ)?|ว่าจะกลับ(?:มา)?เมื่อไหร่|ว่าจะกลับ(?:มา)?กี่โมง)?(?:ครับ|ค่ะ|นะคะ|นะครับ)?$/.test(text.trim().replace(/\s+/g,""));}
+export function unknownReturnTime(text:string){return /^(?:ยัง)?(?:ไม่ทราบ|ไม่รู้|ไม่แน่ใจ|ไม่กำหนด|ไม่ได้กำหนด|ไม่ระบุ|ไม่ได้ระบุ)(?:เวลา(?:กลับ(?:มา)?)?|ว่าจะกลับ(?:มา)?เมื่อไหร่|ว่าจะกลับ(?:มา)?กี่โมง)?(?:ครับ|ค่ะ|นะคะ|นะครับ)?$/.test(text.trim().replace(/\s+/g,""));}
+/** A reply to a structured time question must not fall through to a paid model. */
+export function availabilityFollowup(text:string,mode:AvailabilityMode,now=new Date()):AvailabilityCommand|"needs_time"|"cancel"{
+ const clean=text.trim().replace(/(?:นะครับ|นะคะ|ครับ|ค่ะ|หน่อย|นะ)\s*$/,"").trim();
+ if(/^(ยกเลิก|ไม่ต้อง|ไม่เอาแล้ว)$/.test(clean))return "cancel";
+ if(mode==="closed"&&unknownReturnTime(clean))return {mode:"closed",until:null};
+ return availabilityCommand((mode==="closed"?"ปิดร้านถึง ":"เปิดร้านชั่วคราวถึง ")+clean,now)??"needs_time";
+}
 export async function writeAvailability(command:AvailabilityCommand){
  const res=await fetch("/api/admin/business-availability",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(command)});const data=await res.json();if(!res.ok)throw Error(data.error??"บันทึกสถานะไม่สำเร็จ");return data.availability as AvailabilityOverride|null;
 }

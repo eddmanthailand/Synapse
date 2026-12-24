@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {acceptedChanges,makeAssistantFields,parseAssistantResult,validateAssistantContext,type AssistantContext} from "../src/lib/owner-assistant-context";
-import {availabilityCommand,activeAvailability,validateAvailability,unknownReturnTime} from "../src/lib/business-availability";
+import {availabilityCommand,activeAvailability,validateAvailability,unknownReturnTime,availabilityFollowup} from "../src/lib/business-availability";
 import {businessSchedule} from "../src/lib/ai/business-context";
 import {emptyBusinessHours,dayForMode} from "../src/lib/business-hours";
 test("draft may modify only eligible fields in the same current form, never save or modify stale values",()=>{
@@ -43,4 +43,15 @@ test("unknown return remains closed until explicit reopen; rejects indefinite op
  const result=businessSchedule(profile,"เข้าไปที่ร้านได้ไหม",now,{mode:"closed",until:null});
  assert.equal(result.nowStatus,"ไม่สะดวกพบลูกค้าชั่วคราว");assert.match(result.temporary?.afterExpiry??"",/ยังไม่ทราบ/);assert.equal(result.temporary?.until,null);
  assert.deepEqual(availabilityCommand("กลับมาแล้ว",now),{mode:"clear"});
+});
+
+test("temporary closure follow-up accepts undecided time and never falls through to paid AI",()=>{
+ const now=new Date("2026-12-24T12:00:00Z");
+ assert(unknownReturnTime("ยังไม่กำหนดเวลากลับ"));
+ assert.deepEqual(availabilityFollowup("ยังไม่กำหนดเวลากลับ","closed",now),{mode:"closed",until:null});
+ assert.deepEqual(availabilityCommand("ปิดร้านชั่วคราว ยังไม่กำหนดเวลากลับ",now),{mode:"closed",until:null});
+ assert.deepEqual(availabilityFollowup("ประมาณสองทุ่ม","closed",now),{mode:"closed",until:"2026-12-24T13:00:00.000Z"});
+ assert.deepEqual(availabilityFollowup("20.30","open",now),{mode:"open",until:"2026-12-24T13:30:00.000Z"});
+ assert.equal(availabilityFollowup("ไม่รู้เรื่องเวลา","closed",now),"needs_time");
+ assert.equal(availabilityFollowup("ยกเลิก","closed",now),"cancel");
 });
