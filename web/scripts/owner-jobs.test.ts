@@ -37,3 +37,12 @@ test("payment verification uses only actual unique amount and date; ambiguous or
  assert.equal(resolveJobPayment(action,{...job,payments:[...job.payments,{...payment,id:"p3"}]}).payment_id,undefined);
  assert.match(JSON.stringify(jobProposalFields({...action,payment_id:"p1"},job)),/2,000.00/);
 });
+
+import {paymentVerificationNoop,compactJob} from "../src/lib/owner-job-assistant";
+test("verified payment no-op uses actual balance, not another write",()=>{
+ const job:Job={...j,id:"mock-job",job_number:"JOB-TEST",total_satang:700000,payments:[{id:"receipt-1",kind:"receipt",date:"2026-12-24",amount:200000,verified:true,evidence:[],reason:""}]};
+ const action={action:"verify_payment",id:job.id,payment_id:"receipt-1"};
+ const response=paymentVerificationNoop(action,job)!;assert.match(response,/2,000.00/);assert.match(response,/5,000.00/);assert.match(response,/ไม่ต้องบันทึกซ้ำ/);
+ assert.equal(compactJob(job).balance_due_satang,500000);assert.equal(compactJob(job).verified_received_satang,200000);
+ assert.equal(paymentVerificationNoop(action,{...job,payments:[{...job.payments[0],verified:false}]}),null);
+});
