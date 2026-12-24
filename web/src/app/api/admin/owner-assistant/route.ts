@@ -1,3 +1,4 @@
+import {readChatProfile} from "@/lib/owner-chat-profile";
 import {validateOwnerImagePlan} from "@/lib/owner-image-generation";
 import {readCustomerImportPreview,matchKnownCustomers} from "@/lib/owner-customer-import-server";
 import {plannerSystem,planRegistry,parseOwnerPlan,scopeForPlan,needsReview,reviewerSystem,parseReview,replyDraftIssue} from "@/lib/owner-assistant-plan";
@@ -140,18 +141,18 @@ export async function POST(request:Request){
  const plan=planned.ok?parseOwnerPlan(planned.value):null;
  const referencedTurns=referencedAnsweredTurns(historyResult.data??[],plan?.referenceRequestIds??[]).filter(t=>t.requestId!==latestTurn?.requestId&&t.requestId!==precedingTurn?.requestId);
  const businessFocus=!!plan&&plan.domains.includes("business")&&!plan.domains.includes("customer");
- let customerContext:unknown=null,chatChannel:"line"|"web"="line",chatId:string|undefined;
+ let customerContext:unknown=null,chatChannel:"line"|"web"="line",chatId:string|undefined,chatName:string|undefined;
  if(!businessFocus&&data.chatRoom!==undefined){
   if(typeof data.chatRoom==="string"&&data.chatRoom.startsWith("web:")){
    chatId=String(data.chatRoom).slice(4);chatChannel="web";if(!uuid.test(chatId))return error("ห้องไม่ถูกต้อง");
    const [meta,messages]=await Promise.all([db.from("web_chat_customers").select("id,display_name,waiting").eq("owner_id",owner).eq("id",chatId).maybeSingle(),db.from("web_chat_messages").select("author,body,created_at").eq("owner_id",owner).eq("customer_id",chatId).order("created_at",{ascending:false}).limit(12)]);
    if(meta.error||messages.error||!meta.data)return error("ไม่พบห้อง Web Chat",404);
-   customerContext={channel:"web",customer:meta.data.display_name,messages:messages.data?.map(x=>({...x,body:String(x.body??"").slice(0,250)}))};
+   chatName=meta.data.display_name;customerContext={channel:"web",customer:chatName,messages:messages.data?.map(x=>({...x,body:String(x.body??"").slice(0,250)}))};
   }else{
-   if(!isLineUserId(data.chatRoom))return error("ห้องไม่ถูกต้อง");chatId=data.chatRoom;
+   if(!isLineUserId(data.chatRoom))return error("ห้องไม่ถูกต้อง");const lineId=String(data.chatRoom);chatId=lineId;
    const destination=await resolveTestDestination();if(!destination)return error("LINE ยังไม่พร้อม",503);
    const [i,o]=await Promise.all([userClient.from("line_test_inbox").select("body,occurred_at").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",chatId).order("occurred_at",{ascending:false}).limit(6),userClient.from("line_test_outbox").select("body,created_at,author,status").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",chatId).order("created_at",{ascending:false}).limit(6)]);
-   if(i.error||o.error||!i.data?.length)return error("ไม่พบห้องลูกค้า",404);customerContext={channel:"line",incoming:i.data.map(m=>({...m,body:String(m.body??"").slice(0,250)})),outgoing:o.data?.map(m=>({...m,body:String(m.body??"").slice(0,250)}))};
+   if(i.error||o.error||!i.data?.length)return error("ไม่พบห้องลูกค้า",404);const crm=await readChatProfile(db,owner,"line",lineId).catch(()=>null);chatName=crm?.customer?.display_name;customerContext={channel:"line",customer:chatName??null,verifiedCrmLink:!!chatName,selectedRoomSuffix:lineId.slice(-8),incoming:i.data.map(m=>({...m,body:String(m.body??"").slice(0,250)})),outgoing:o.data?.map(m=>({...m,body:String(m.body??"").slice(0,250)}))};
   }
  }
  if(plan?.replyDraft&&chatId&&plan.replyDraft!=="selected"&&plan.replyDraft!==chatChannel)return error("ช่องทางที่ระบุไม่ตรงกับห้องที่เลือก กรุณาเลือกห้องที่ถูกต้อง ไม่ได้ส่งข้อความ",409);
@@ -232,7 +233,7 @@ export async function POST(request:Request){
  if(rawAnswer?.jobAction&&typeof rawAnswer.jobAction==="object"){try{const source=rawAnswer.jobAction as Record<string,unknown>;let exact;if(source.action!=="create_request"){if(typeof source.id!=="string")throw Error("ระบุ Job ให้ชัดเจน");const search=await searchOwnerJobs(owner,{job_id:source.id});if(search.jobs.length!==1)throw Error("ไม่พบ Job ที่ระบุ");exact=search.jobs[0];}const action={...completeJobEdit(resolveJobStep(source,exact),exact),confirmed:true,request_id:crypto.randomUUID(),...(exact?{expected_updated_at:exact.updated_at}:{})};validateJobAction(action);let already=false;let before="";if(exact&&source.action==="set_step_done"){const step=exact.steps.find(s=>s.id===(action as Record<string,unknown>).step_id);if(!step)throw Error("ไม่พบขั้นตอนที่ระบุ");before=step.assignee+" · "+step.step+" · "+(step.done?"เสร็จแล้ว":"ยังไม่เสร็จ");already=step.done===source.done;if(already){const at=step.state_changed_at;answer.reply="ข้อมูลเดิม: "+before+(at?" · "+new Date(at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"")+" บันทึกสถานะนี้แล้ว ไม่ต้องบันทึกซ้ำค่ะ";}}else if(exact&&source.action==="set_status"){before=JOB_STATUS_LABELS[exact.status];already=exact.status===source.status;if(already)answer.reply="สถานะงานปัจจุบันคือ "+before+" ตรงกับคำสั่งแล้ว ไม่ต้องบันทึกซ้ำค่ะ";}const fields=jobProposalFields(action,exact);if(!already&&source.action==="edit_details"&&!fields.length){already=true;answer.reply="รายละเอียดตรงกับที่บันทึกแล้ว ไม่ต้องบันทึกซ้ำค่ะ";}if(!already)jobProposal={action,fields,title:exact?(exact.job_number??"คำขอราคา")+" · "+exact.customer_name+(before?" · เดิม: "+before:""):"สร้างคำขอราคาใหม่"};answer.changes=[];}catch(e){answer.reply+="\nยังเสนอแก้งานไม่ได้: "+(e instanceof Error?e.message:"ไม่พบงาน");}}
 
  answer.reply=normalizeQuoteReply(answer.reply,operationContext?.quoteRequests);
- const line=customerContext&&!replyDraftIssue(plan,rawAnswer,chatChannel)&&typeof rawAnswer?.lineReply==="string"&&rawAnswer.lineReply.trim()&&rawAnswer.lineReply.length<=5000?{userId:chatId,channel:chatChannel,text:rawAnswer.lineReply.trim()}:undefined;
+ const line=customerContext&&!replyDraftIssue(plan,rawAnswer,chatChannel)&&typeof rawAnswer?.lineReply==="string"&&rawAnswer.lineReply.trim()&&rawAnswer.lineReply.length<=5000?{userId:chatId,channel:chatChannel,text:rawAnswer.lineReply.trim(),customerName:chatName}:undefined;
  const stored=await db.from("owner_assistant_messages").insert({owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:answer.reply});
  const imagePlan=rawAnswer?.imagePlan&&plan?.domains.includes("image")?validatedImagePlan(rawAnswer.imagePlan):undefined;
  return Response.json({...answer,proposal,line,customerRows,jobResult,jobProposal,imagePlan,requestId:data.requestId,historySaved:!stored.error});
