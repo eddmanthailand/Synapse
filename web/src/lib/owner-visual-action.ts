@@ -1,3 +1,4 @@
+import {weekdays} from "./business-hours";
 import {profileLabels} from "./owner-assistant-context";
 import {businessSections} from "./owner-business-sections";
 import {brandFieldKeys} from "./business-brand";
@@ -32,6 +33,7 @@ export function proposalVisualPlan(proposal:Proposal):VisualPlan{
   fieldKeys=fields.flatMap(f=>f.key?[f.key]:[]);
   path+="#section-"+profileFieldSection(fieldKeys[0]??"");
  }
+ if(proposal.area==="profile"&&["hours","hours_copy","hours_exception","holiday","holiday_year"].includes(proposal.action.kind)){path=ownerCapabilities.profile.path+"#section-0";fields=fields.map(f=>{const k=proposal.action.kind==="hours_exception"?"hours:exceptions":proposal.action.kind.startsWith("holiday")?"hours:holidays":"hours:"+weekdays.indexOf(f.label as typeof weekdays[number]);return {...f,key:k,targetPath:path};});fieldKeys=[...new Set(fields.flatMap(f=>f.key?[f.key]:[]))];}
  if(proposal.area==="catalog"&&proposal.action.kind==="product"&&proposal.action.id!=="new"&&proposal.action.patch){
   const keys=Object.keys(proposal.action.patch);fields=fields.map(change=>{const key=keys.find(k=>productPatchLabels[k]===change.label);return key?{...change,key:"product:"+key,targetPath:path}:change;});fieldKeys=fields.flatMap(f=>f.key?[f.key]:[]);
  }

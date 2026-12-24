@@ -19,9 +19,9 @@ function TimeSelect({ value, label, caption, disabled, onChange }: { value: stri
   </div></div>;
 }
 
-function DayRow({ label, day, disabled, onChange, allowUnset = true }: { label: string; day: DayHours; disabled: boolean; onChange: (value: DayHours) => void; allowUnset?: boolean }) {
+function DayRow({ label, day, disabled, onChange, allowUnset = true,fieldKey }: { label: string; day: DayHours; disabled: boolean; onChange: (value: DayHours) => void; allowUnset?: boolean;fieldKey?:string }) {
   const confirm=useConfirmAction();
-  return <div className="hours-day-row"><strong>{label}</strong>
+  return <div className="hours-day-row" data-owner-field={fieldKey}><strong>{label}</strong>
     <select aria-label={`สถานะ ${label}`} disabled={disabled} value={day.mode} onChange={e => onChange(dayForMode(e.target.value as HourMode))}>
       {hourModes.filter(mode => allowUnset || mode !== "unset").map(mode => <option value={mode} key={mode}>{modeLabels[mode]}</option>)}
     </select>
@@ -59,9 +59,9 @@ export default function BusinessHoursFields({ value, holidays, disabled, onChang
     <div className="hours-copy-row"><label><span>ใช้เวลาจากวัน</span><select disabled={disabled} value={copyDay} onChange={e => setCopyDay(Number(e.target.value))}>{weekdays.map((day, i) => <option key={day} value={i}>{day}</option>)}</select></label>
       <button type="button" className="pin-secondary" disabled={disabled || config.days[copyDay].mode === "unset"} onClick={() => update({ ...config, days: weekdays.map(() => config.days[copyDay]) })}>ใช้กับทุกวัน</button></div>
     <div className="hours-table-heading" aria-hidden="true"><span>วัน</span><span>สถานะ</span><div className="hours-range"><span>เวลาเปิด</span><span>เวลาปิด</span><span>ช่วงเวลาเพิ่มเติม</span></div></div>
-    {config.days.map((day, i) => <DayRow key={weekdays[i]} label={weekdays[i]} day={day} disabled={disabled} onChange={next => update({ ...config, days: config.days.map((current, index) => index === i ? next : current) })} />)}
-    <div className="hours-exceptions"><strong>วันหยุดและการปรับเวลาทำการ</strong>
-      <div className="business-pin-card">
+    {config.days.map((day, i) => <DayRow key={weekdays[i]} label={weekdays[i]} fieldKey={"hours:"+i} day={day} disabled={disabled} onChange={next => update({ ...config, days: config.days.map((current, index) => index === i ? next : current) })} />)}
+    <div className="hours-exceptions" data-owner-field="hours:exceptions"><strong>วันหยุดและการปรับเวลาทำการ</strong>
+      <div className="business-pin-card" data-owner-field="hours:holidays">
         <div className="business-pin-info"><strong>วันหยุดประจำปี {currentYear+543}</strong>
           {holidaysConfigured ? <p>กำหนดแล้ว {selectedHolidays.length} วัน</p> : <p className="holiday-warning" role="status">ยังไม่ได้กำหนดวันหยุดประจำปี {currentYear+543}</p>}
           <small>วันราชการอ้างอิงเท่านั้น · วันหยุดที่เลือกมีผลเหนือเวลาเปิด-ปิดอื่น</small></div>

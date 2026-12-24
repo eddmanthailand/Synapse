@@ -52,3 +52,5 @@ export function parseBusinessHours(raw: string): BusinessHours | null {
     return value;
   } catch { return null; }
 }
+
+export function describeDayHours(day:DayHours|null|undefined){if(!day)return "ใช้เวลาทำการปกติ";if(day.mode==="open")return Array.isArray(day.ranges)?day.ranges.map(r=>r.start+"–"+r.end+(r.end<r.start?" (วันถัดไป)":"")).join(" · "):"ช่วงเวลาไม่ถูกต้อง";return ({unset:"ยังไม่ระบุ",closed:"ปิด",appointment:"ตามนัด",all_day:"เปิด 24 ชม."} as Record<string,string>)[day.mode]??"ไม่ถูกต้อง";}
