@@ -13,7 +13,7 @@ import {allowsPreliminaryEstimates,preliminaryEstimateCommand} from "@/lib/ai/sh
 import {ownerHarnessGuide,ownerHarnessReview,wantsHarnessAdvice} from "@/lib/owner-harness-advisor";
 import {activeConversation} from "@/lib/owner-assistant-conversations-server";
 import {buildConversationContext,latestAnsweredTurn,answeredTurnIndex,referencedAnsweredTurns} from "@/lib/owner-assistant-conversations";
-import {jobAssistantGuide,thaiWeek,checkedJobQuery,compactJob} from "@/lib/owner-job-assistant";
+import {jobAssistantGuide,normalizeJobNumbers,thaiWeek,checkedJobQuery,compactJob} from "@/lib/owner-job-assistant";
 import {searchOwnerJobs} from "@/lib/owner-jobs-server";
 import {validateJobAction,JOB_STATUS_LABELS} from "@/lib/owner-jobs";
 import {customerImportGuide,validateCustomers} from "@/lib/owner-customers";
@@ -190,14 +190,14 @@ export async function POST(request:Request){
  const usage=parseUsage(result);
  if(!usage||usage.model!==settings.data.model_id){await settle(null);return error("ยังยืนยันค่าใช้จ่ายไม่ได้",502);}
  const settled=await settle(usage);if(settled.error||settled.data!=="settled")return error("ต้องตรวจสอบเครดิตก่อนใช้งานต่อ",409);
- let answer,rawAnswer;try{rawAnswer=JSON.parse(result.choices[0].message.content);answer=parseAssistantResult(rawAnswer,ctx);}catch{answer=null;}
+ let answer,rawAnswer;try{rawAnswer=normalizeJobNumbers(JSON.parse(result.choices[0].message.content));answer=parseAssistantResult(rawAnswer,ctx);}catch{answer=null;}
  // The original provider usage is already settled. Allow at most one repair pass,
  // then an independent review. Never replay an unsettled generation or mutate during repair.
  let repairUsed=false;
  const repair=async(reason:string,previous?:unknown)=>{
   if(repairUsed||images.length)return null;repairUsed=true;
   const fixed=await runOwnerStage({db,owner,parentId:data.requestId,stage:"repair",model:settings.data.model_id,apiKey,system:system+" ตรวจคำเตือนจากตัวตรวจสอบและแก้คำตอบทั้งชุดให้ตรงคำขอ ถ้า Owner ตกลงคำแนะนำ จงเตรียมข้อเสนอที่แก้ได้ทุกข้อพร้อมค่าจริง ไม่ถามให้คิดข้อความแทนคุณ. ส่ง JSON รูปแบบเดิมเท่านั้น",input:JSON.stringify({evidence:JSON.parse(input),previous,reviewIssue:reason}),rate,multiplier,maxTokens:3200,caps:mainCaps});
-  if(!fixed.ok)return null;const parsed=parseAssistantResult(fixed.value,ctx);return parsed?{raw:fixed.value,answer:parsed}:null;
+  if(!fixed.ok)return null;const normalized=normalizeJobNumbers(fixed.value);const parsed=parseAssistantResult(normalized,ctx);return parsed?{raw:normalized,answer:parsed}:null;
  };
  if(!answer){const fixed=await repair("คำตอบแรกไม่สมบูรณ์หรือไม่ตรงโครงสร้าง JSON");if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;}}
  if(!answer)return error(result.choices?.[0]?.finish_reason==="length"?"คำตอบยาวเกินขนาดที่ประมวลผลได้ ยังไม่มีการแก้ไขข้อมูล":"AI ตอบกลับไม่สมบูรณ์ ไม่มีการแก้ไขข้อมูล",502);
@@ -210,8 +210,8 @@ export async function POST(request:Request){
  if(issue){answer={reply:answer.reply+"\nยังไม่พร้อมบันทึก: "+issue,changes:[]};rawAnswer={reply:answer.reply,changes:[]};}
  if(needsReview(plan,rawAnswer)){
   const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
-   let duplicatePreview:unknown,customerExactMatches:unknown;const image=(candidate as {imagePlan?:unknown})?.imagePlan,validatedImage=image?validatedImagePlan(image):null;const imageWorkflow=validatedImage?{plan:validatedImage,draftWritesDisabled:true,noInventedPriceOrSpecs:true,requiresSeparateConfirmation:true,usesConfiguredImageModel:true,usesExistingImage:validatedImage.mode==="use_latest",latestReadyImage:validatedImage.mode==="use_latest"?pinnedImage:undefined}:undefined;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview={checkedFields:["display_name","company","phone","email"],scope:"complete owner registry and proposed batch",rows:rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,company:customer.company,hasPhone:!!customer.phone,hasEmail:!!customer.email,status,reason}))};}catch{duplicatePreview={unavailable:true};}}else if(plan?.domains.includes("customer")&&plan.searchTerms.length){try{customerExactMatches=await matchKnownCustomers(userClient,owner,plan.searchTerms);}catch{customerExactMatches={unavailable:true};}}
-   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview,customerExactMatches,imageWorkflow}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
+   let duplicatePreview:unknown,customerExactMatches:unknown,jobValidation:unknown;const jobRaw=(candidate as {jobAction?:Record<string,unknown>})?.jobAction;if(jobRaw){try{const checked=validateJobAction({...jobRaw,confirmed:true,request_id:data.requestId,expected_updated_at:"2026-01-01T00:00:00Z"});jobValidation={valid:true,action:checked.action,quantity:"quantity" in checked.payload?checked.payload.quantity:undefined,checkedFields:"typed schema, actual integer values, required fields"};}catch(e){jobValidation={valid:false,reason:e instanceof Error?e.message:"invalid"};}}const image=(candidate as {imagePlan?:unknown})?.imagePlan,validatedImage=image?validatedImagePlan(image):null;const imageWorkflow=validatedImage?{plan:validatedImage,draftWritesDisabled:true,noInventedPriceOrSpecs:true,requiresSeparateConfirmation:true,usesConfiguredImageModel:true,usesExistingImage:validatedImage.mode==="use_latest",latestReadyImage:validatedImage.mode==="use_latest"?pinnedImage:undefined}:undefined;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview={checkedFields:["display_name","company","phone","email"],scope:"complete owner registry and proposed batch",rows:rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,company:customer.company,hasPhone:!!customer.phone,hasEmail:!!customer.email,status,reason}))};}catch{duplicatePreview={unavailable:true};}}else if(plan?.domains.includes("customer")&&plan.searchTerms.length){try{customerExactMatches=await matchKnownCustomers(userClient,owner,plan.searchTerms);}catch{customerExactMatches={unavailable:true};}}
+   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview,customerExactMatches,imageWorkflow,jobValidation}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
    return {verdict:checked.ok?parseReview(checked.value):null,failure:checked.ok?"format":checked.reason};
   };
   let checked=await review("reviewer",rawAnswer);

@@ -11,3 +11,6 @@ export function checkedJobQuery(value:unknown):{filters:JobFilters;query:string}
  if(!params.size)return null;try{return {filters:parseJobFilters(params),query:params.toString()}}catch{return null;}
 }
 export function compactJob(j:Job){return {id:j.id,job_number:j.job_number,customer_name:j.customer_name,customer_id:j.customer_id,conversation_ref:j.conversation_ref,quantity:j.quantity,unit:j.unit,total_satang:j.total_satang,due_date:j.due_date,status:j.status,updated_at:j.updated_at,steps:j.steps,payments:j.payments.map(p=>({id:p.id,kind:p.kind,amount:p.amount,verified:p.verified}))};}
+
+/** Canonicalize unambiguous JSON integer strings from model output only; server inputs still strict. */
+export function normalizeJobNumbers<T>(raw:T):T{if(!raw||typeof raw!=="object")return raw;const answer=raw as Record<string,unknown>;if(!answer.jobAction||typeof answer.jobAction!=="object")return raw;const jobAction={...answer.jobAction as Record<string,unknown>};for(const key of ["quantity","total_satang","amount"]){const value=jobAction[key];if(typeof value==="string"&&/^-?\d+$/.test(value)&&Number.isSafeInteger(Number(value)))jobAction[key]=Number(value);}return {...answer,jobAction} as T;}
