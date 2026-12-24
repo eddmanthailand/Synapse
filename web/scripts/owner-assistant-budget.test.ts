@@ -23,3 +23,8 @@ test("large selected room context is narrowed without losing the exact request o
  const fit=fitOwnerAssistantBudget({data,scope,system:"กฎ".repeat(1500),rate:40,multiplier:10});
  assert(fit);const input=JSON.parse(fit.input);assert.equal(input.operationContext.selectedRoom,selectedRoom);assert.equal(input.customerContext.text,"ข้อความล่าสุด");assert(input.operationContext.quoteRequests.some((q:{displayReference:string})=>q.displayReference==="#00000001"));assert(fit.reserve<=OWNER_ASSISTANT_MAX_MICROTHB);
 });
+
+test("vision tasks keep enough completion capacity even when context is compacted",()=>{
+ const fit=fitOwnerAssistantBudget({data:{message:"read image",documents:[],plan:{intent:"analyze"}},scope:"mixed",system:"system",rate:40,multiplier:20,images:1,caps:{prompt:.1,completion:.3,request:0,image:.0001}});
+ assert(fit);assert(fit.maxTokens>=4800);assert(fit.reserve<=OWNER_ASSISTANT_MAX_MICROTHB);
+});

@@ -149,11 +149,12 @@ export default function BusinessCatalogWorkspace() {
   function changePairs(p: Product, next: Partial<Product>) {
     const updated = { ...p, ...next };
     const valid = new Set(
-      productPairs({ ...updated, offers: [] }).map(pairKey),
+      productPairs({ ...updated, basePricing:undefined, offers: [] }).map(pairKey),
     );
     modifyProduct({
       ...updated,
       offers: updated.offers.filter((o) => valid.has(pairKey(o))),
+      ...(updated.basePricing?{basePricing:{...updated.basePricing,bases:updated.basePricing.bases.filter(b=>updated.sizes.length?updated.sizes.some(s=>s.id===b.sizeId):b.sizeId===null),surcharges:Object.fromEntries(Object.entries(updated.basePricing.surcharges).filter(([id])=>updated.materialIds.includes(id)&&updated.materialRoles[id]==="primary"))}}:{}),
     });
     setOpenOffer(null);
   }
@@ -195,7 +196,7 @@ export default function BusinessCatalogWorkspace() {
     if (
       p.materialRoles[id] === "primary" &&
       role !== "primary" &&
-      p.offers.some((o) => o.materialId === id && hasPrice(o))
+      (p.offers.some((o) => o.materialId === id && hasPrice(o))||p.basePricing?.surcharges[id]!==undefined)
     ) {
       confirm(
         "การเปลี่ยนประเภทจะเอาราคาที่ผูกกับวัตถุดิบหลักนี้ออก",

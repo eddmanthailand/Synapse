@@ -46,3 +46,48 @@ test("verified payment no-op uses actual balance, not another write",()=>{
  assert.equal(compactJob(job).balance_due_satang,500000);assert.equal(compactJob(job).verified_received_satang,200000);
  assert.equal(paymentVerificationNoop(action,{...job,payments:[{...job.payments[0],verified:false}]}),null);
 });
+
+import {applyWorkflow,workflowRows,validateWorkflow} from "../src/lib/owner-jobs";
+const step2="22222222-2222-2222-2222-222222222222",step3="33333333-3333-3333-3333-333333333333";
+const workflowJob:Job={...j,steps:[{...j.steps[0],id,done:true,state_changed_at:version},{...j.steps[1],id:step2,done:false}]};
+test("workflow reorders changes assignee, preserves stable IDs and finished audit, creates new step",()=>{
+ const before=workflowRows(workflowJob), rows=validateWorkflow([{...before[1],assignee:"ทีมใหม่"},{...before[0]},{step:"แพ็ก",assignee:"",skipped:false}]);
+ const result=applyWorkflow(workflowJob,rows,()=>step3);
+ assert.equal(result.changed,true);assert.equal(result.steps[0].id,step2);assert.equal(result.steps[0].assignee,"ทีมใหม่");assert.equal(result.steps[1].state_changed_at,version);assert.equal(result.steps[1].done,true);assert.equal(result.steps[2].id,step3);
+ assert.match(JSON.stringify(jobProposalFields({action:"edit_workflow",workflow:rows},workflowJob)),/ทีมใหม่/);
+ assert.equal(applyWorkflow(workflowJob,before).changed,false);
+});
+test("workflow rejects unknown, omitted, duplicate IDs and skipping completed, keeps others intact",()=>{
+ const rows=workflowRows(workflowJob);
+ assert.throws(()=>applyWorkflow(workflowJob,[rows[0]]));
+ assert.throws(()=>validateWorkflow([rows[0],rows[0]]));
+ assert.throws(()=>applyWorkflow(workflowJob,[...rows,{id:step3,step:"คนนอก",assignee:"",skipped:false}]));
+ assert.throws(()=>applyWorkflow(workflowJob,[{...rows[0],skipped:true},rows[1]]));
+ const skipped=applyWorkflow(workflowJob,[rows[0],{...rows[1],skipped:true}]).steps;
+ assert.equal(filterJobs([{...workflowJob,steps:skipped}],{pending_step:true}).length,0);
+ assert.throws(()=>applyWorkflow({...workflowJob,status:"delivered"},rows));
+});
+test("workflow validates typed action and explicit confirmation",()=>{
+ const a={action:"edit_workflow",id,expected_updated_at:version,confirmed:true,workflow:workflowRows(workflowJob)};
+ assert.deepEqual(validateJobAction(a).payload.workflow,a.workflow);assert.throws(()=>validateJobAction({...a,confirmed:false}));
+ assert.throws(()=>validateJobAction({...a,workflow:[{step:"",assignee:"",skipped:false}]}));
+});
+
+import {jobPhoto} from "../src/lib/owner-jobs";
+test("job product image uses latest photo audit only, old evidence remains and clear hides current",()=>{
+ const image={id:step2,name:"job.webp",content_type:"image/webp",bytes:32};
+ const event={id,at:version,message:"photo",visibility:"internal" as const,kind:"job_photo_changed",evidence:[{file:image}],after:{source:"catalog",product_id:id,image_id:step3}};
+ assert.equal(jobPhoto({...j,events:[event]})?.file.id,step2);
+ assert.equal(jobPhoto({...j,events:[event,{...event,id:step3,kind:"add_event",evidence:[]} ]})?.file.id,step2);
+ assert.equal(jobPhoto({...j,events:[event,{...event,id:step3,evidence:[],after:{source:"clear"}}]}),null);
+ const action={action:"set_job_photo",id,expected_updated_at:version,confirmed:true,source:"catalog",product_id:id,image_id:step3};
+ assert.equal((validateJobAction(action).payload as Record<string,unknown>).image_id,step3);
+ assert.throws(()=>validateJobAction({...action,image_id:"bad"}));
+ assert.throws(()=>validateJobAction({...action,source:"other"}));
+});
+
+test("customer relink schema validates explicit id and confirmation and previews only customer/link",()=>{
+ const a={action:"reassign_customer",id,expected_updated_at:version,confirmed:true,customer_id:step2,customer_name:"EDD"};
+ assert.equal(validateJobAction(a).payload.customer_id,step2);assert.throws(()=>validateJobAction({...a,customer_id:"EDD"}));assert.throws(()=>validateJobAction({...a,confirmed:false}));
+ const f=jobProposalFields(a,j);assert.deepEqual(f[0],{label:"ลูกค้า",before:"วินัย",after:"EDD"});assert.equal(f.length,2);
+});

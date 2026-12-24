@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import InternalCostFields from "./internal-cost-fields"; import type { Dispatch, SetStateAction } from "react";
 import type { Catalog, Material, MaterialFamily } from "@/lib/business-catalog";
 import {
   CatalogColorField,
@@ -27,7 +27,7 @@ export default function MaterialEditor({
   linkToProduct,
 }: Props) {
   return (
-    <div className="catalog-material-editor">
+    <div className="catalog-material-editor"><InternalCostFields key={"material-"+materialDraft.id} kind="material" id={materialDraft.id} defaultUnit={materialDraft.unit}/>
       <h3>
         {catalog.materials.some((m) => m.id === materialDraft.id)
           ? "แก้ไขวัตถุดิบ"

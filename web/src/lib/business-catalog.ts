@@ -12,7 +12,8 @@ export const materialRoleLabels:Record<MaterialRole,string>={primary:"วัต�
 export const shippingPolicies = ["included","seller-extra","customer-arranged"] as const;
 export type ShippingPolicy = typeof shippingPolicies[number];
 export const shippingPolicyLabels:Record<ShippingPolicy,string> = {included:"ราคานี้รวมค่าขนส่ง", "seller-extra":"ร้านจัดส่งและคิดค่าขนส่งแยก", "customer-arranged":"ลูกค้าจัดการขนส่งเอง"};
-export type Product = { decorationIds?:string[]; shippingPolicy?:ShippingPolicy; id:string; name:string; code:string; description:string; colors:string[]; colorHex?:ColorHex; images?:CatalogImage[]; enabled:boolean; sizes:Size[]; materialIds:string[]; materialRoles:Record<string,MaterialRole|"">; offers:Offer[] };
+export type BasePricing = {enabled:boolean;bases:Omit<Offer,"materialId">[];surcharges:Record<string,string>};
+export type Product = { basePricing?:BasePricing; decorationIds?:string[]; shippingPolicy?:ShippingPolicy; id:string; name:string; code:string; description:string; colors:string[]; colorHex?:ColorHex; images?:CatalogImage[]; enabled:boolean; sizes:Size[]; materialIds:string[]; materialRoles:Record<string,MaterialRole|"">; offers:Offer[] };
 export type SalesPolicy = { paymentTerms:string };
 export type Catalog = { products:Product[]; materials:Material[]; decorations?:Decoration[]; presentation?:CatalogPresentation; materialFamilies?:MaterialFamily[]; salesPolicy?:SalesPolicy };
 export const emptyCatalog = ():Catalog => ({products:[],materials:[],materialFamilies:[]});
@@ -34,11 +35,26 @@ export const emptyMaterial = ():Material => ({id:crypto.randomUUID(),name:"",cod
 export const emptyProduct = ():Product => ({id:crypto.randomUUID(),name:"",code:"",description:"",colors:[],enabled:true,sizes:[],materialIds:[],materialRoles:{},offers:[]});
 export const emptyOffer=(sizeId:string|null,materialId:string|null):Offer=>({sizeId,materialId,price:"",moq:"",tiers:[]});
 export const pairKey=(o:Pick<Offer,"sizeId"|"materialId">)=>JSON.stringify([o.sizeId,o.materialId]);
+export function addSellingPrice(base:string,surcharge:string):string{
+ if(!base||!surcharge||!money(base)||!money(surcharge))return "";
+ const cents=(value:string)=>{const [whole,frac=""]=value.split(".");return Number(whole)*100+Number(frac.padEnd(2,"0"));};
+ const total=cents(base)+cents(surcharge);if(total>9999999999)return "";
+ const fraction=String(total%100).padStart(2,"0").replace(/0+$/,"");
+ return String(Math.floor(total/100))+(fraction?"."+fraction:"");
+}
 export function productPairs(p:Product):Offer[] {
   const sizes=p.sizes.length?p.sizes.map(s=>s.id):[null];
   const main=p.materialIds.filter(id=>p.materialRoles[id]==="primary");
   const materials=main.length?main:[null];
-  return sizes.flatMap(sizeId=>materials.map(materialId=>p.offers.find(o=>o.sizeId===sizeId&&o.materialId===materialId)??emptyOffer(sizeId,materialId)));
+  return sizes.flatMap(sizeId=>materials.map(materialId=>{
+   if(p.basePricing?.enabled===true){
+    const base=p.basePricing.bases.find(o=>o.sizeId===sizeId),surcharge=materialId===null?"0":p.basePricing.surcharges[materialId];
+    if(!base||surcharge===undefined||surcharge==="")return emptyOffer(sizeId,materialId);
+    if(base.tiers.length){const tiers=base.tiers.map(t=>({...t,price:addSellingPrice(t.price,surcharge)}));return tiers.some(t=>!t.price)?emptyOffer(sizeId,materialId):{sizeId,materialId,price:"",moq:"",tiers};}
+    return {sizeId,materialId,price:addSellingPrice(base.price,surcharge),moq:base.moq,tiers:[]};
+   }
+   return p.offers.find(o=>o.sizeId===sizeId&&o.materialId===materialId)??emptyOffer(sizeId,materialId);
+  }));
 }
 export function sizeLabel(size:Size) { return [size.label.trim(),size.dimensions.trim()].filter(Boolean).join(" · "); }
 export function hasPrice(offer:Offer){return offer.price!==""||offer.tiers.length>0;}
@@ -69,6 +85,17 @@ export function validateOffer(o:Offer):string|null {
   }
   return null;
 }
+export function validateBasePricing(p:Product):string|null{
+ const b=p.basePricing;if(b===undefined)return null;
+ if(!isRecord(b)||typeof b.enabled!=="boolean"||!Array.isArray(b.bases)||b.bases.length>30||!isRecord(b.surcharges))return "รูปแบบราคาฐานไม่ถูกต้อง";
+ const sizes:(string|null)[]=p.sizes.length?p.sizes.map(s=>s.id):[null], materials=p.materialIds.filter(id=>p.materialRoles[id]==="primary");
+ if(b.bases.some(o=>!isRecord(o)||Object.keys(o).some(k=>!["sizeId","price","moq","tiers"].includes(k))||!sizes.includes(o.sizeId)||validateOffer({...o,materialId:null}))||new Set(b.bases.map(o=>o.sizeId)).size!==b.bases.length)return "ตรวจราคาฐานของแต่ละไซซ์";
+ if(Object.entries(b.surcharges).some(([id,value])=>!materials.includes(id)||!money(value)))return "ตรวจราคาบวกเพิ่มของวัตถุดิบหลัก";
+ for(const o of b.bases)for(const extra of (materials.length?materials.map(id=>b.surcharges[id]??""):["0"])){
+  if(extra!==""&&[o.price,...o.tiers.map(t=>t.price)].some(price=>price!==""&&!addSellingPrice(price,extra)))return "ราคาฐานรวมส่วนเพิ่มเกินขอบเขต";
+ }
+ return null;
+}
 export function validateCatalog(raw:unknown):string|null {
   if(!isRecord(raw)||!Array.isArray(raw.products)||!Array.isArray(raw.materials)||raw.products.length>100||raw.materials.length>300)return "จำนวนรายการหรือรูปแบบข้อมูลไม่ถูกต้อง";
   const c=raw as Catalog;
@@ -85,9 +112,10 @@ export function validateCatalog(raw:unknown):string|null {
     if(p.decorationIds!==undefined&&(!Array.isArray(p.decorationIds)||p.decorationIds.length>30||!unique(p.decorationIds)||p.decorationIds.some(d=>!decorationIds.has(d))))return "รายการงานตกแต่งที่ผูกกับสินค้าไม่ถูกต้อง";
     if(p.sizes.some(s=>!isRecord(s)||!id(s.id)||!isText(s.label,200)||!isText(s.dimensions,200)||!(s.label.trim()||s.dimensions.trim()))||!unique(p.sizes.map(s=>s.id)))return "แต่ละไซซ์ต้องมีชื่อหรือขนาดอย่างน้อยหนึ่งอย่าง";
     if(!unique(p.materialIds)||p.materialIds.some(x=>!materialIds.has(x))||!isRecord(p.materialRoles)||Object.keys(p.materialRoles).length!==p.materialIds.length||p.materialIds.some(x=>!materialRoles.includes(p.materialRoles[x] as MaterialRole)))return "กรุณาระบุประเภทวัตถุดิบทุกตัวที่ผูกกับสินค้า";
-    const pairs=new Set(productPairs({...p,offers:[]}).map(pairKey));
+    const pairs=new Set(productPairs({...p,basePricing:undefined,offers:[]}).map(pairKey));
     if(p.offers.some(o=>!isRecord(o)||!pairs.has(pairKey(o)))||!unique(p.offers.map(pairKey)))return "คู่ไซซ์และวัตถุดิบไม่ถูกต้อง";
     for(const o of p.offers){const error=validateOffer(o);if(error)return error;}
+    const baseError=validateBasePricing(p);if(baseError)return baseError;
   }
   return unique(c.products.map(p=>p.id))?null:"รหัสสินค้าซ้ำ";
 }

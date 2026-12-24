@@ -161,7 +161,7 @@ export function LineTestInbox() {
       <section className="chat-info-section"><small>ข้อความล่าสุดที่โหลด</small><p>{thread.length ? displayTime(thread[thread.length-1].occurred_at) : "ยังไม่มี"}</p></section>
 
 
-      <section className="chat-info-section"><small>จัดการงาน</small><p className="chat-muted">ยังไม่ได้เชื่อมระบบงาน</p></section>
+
     </aside>
   ) : <aside className="chat-profile"><h2>ข้อมูลลูกค้า</h2><p className="chat-muted">เลือกลูกค้าเพื่อดูข้อมูล</p></aside>;
   const customerList = <div className="chat-inbox-items">{filtered.map(id => {

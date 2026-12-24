@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useState,type FormEvent} from "react"; import {CustomerJobPanel} from "@/components/customer-job-panel";
 import {ownerCustomerPath,type Customer,type ImportRow} from "@/lib/owner-customers";
 import {prepareOwnerAttachment} from "@/lib/owner-assistant-files";
 import {extractTabularCustomers} from "@/lib/owner-customer-import-file";
@@ -12,7 +12,7 @@ async function request(path:string,body?:unknown){
 }
 export function OwnerCustomerRegistry(){
  const [customers,setCustomers]=useState<Customer[]>([]),[query,setQuery]=useState(""),[form,setForm]=useState<Record<string,string>>({}),[preview,setPreview]=useState<{previewId:string;rows:ImportRow[]}|null>(null),[selected,setSelected]=useState<number[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[identities,setIdentities]=useState<Identity[]>([]),[links,setLinks]=useState<Link[]>([]),[customerId,setCustomerId]=useState(""),[identity,setIdentity]=useState("");
- const load=async()=>{const data=await request("");setCustomers(data.customers);};
+ const [detailCustomer,setDetailCustomer]=useState<string|null>(null); const load=async()=>{const data=await request("");setCustomers(data.customers);};
  const loadLinks=async()=>{const data=await request("/link");setIdentities(data.identities);setLinks(data.links);};
  useEffect(()=>{const q=new URLSearchParams(location.search).get("q");if(q)setQuery(q.slice(0,200));void load().catch(e=>setMessage(e.message));const refresh=()=>{void load().catch(e=>setMessage(e.message));};window.addEventListener("owner-data-changed",refresh);return()=>window.removeEventListener("owner-data-changed",refresh);},[]);
  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:"ดำเนินการไม่สำเร็จ");}finally{setBusy(false);}};
@@ -26,7 +26,7 @@ export function OwnerCustomerRegistry(){
   <h2 className="text-lg font-semibold">ทะเบียนลูกค้า</h2>
   <p className="text-sm opacity-80">เพิ่มลูกค้าเก่า ลูกค้าติดต่อทางโทรศัพท์ หรือนำเข้าจากเอกสารโดยไม่ต้องทักแชตก่อน</p>
   <input aria-label="ค้นหาลูกค้า" placeholder="ค้นหาชื่อ บริษัท เบอร์โทร หรืออีเมล" value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded border border-current/20 bg-transparent p-2"/>
-  <ul className="max-h-72 overflow-y-auto space-y-2">{customers.filter(c=>[c.display_name,c.phone,c.email,c.company].some(v=>v?.toLowerCase().includes(query.toLowerCase()))).map(c=><li key={c.id} className="rounded border border-current/15 p-2"><strong>{c.display_name}</strong><p className="text-sm opacity-80">{[c.company,c.phone,c.email].filter(Boolean).join(" · ")}</p>{links.filter(l=>l.customer_id===c.id).map(l=><span className="text-xs mr-2" key={l.channel+l.identity_key}>{l.channel==="line"?"LINE":"เว็บแชต"} ✓</span>)}</li>)}</ul>
+  <ul className="max-h-72 overflow-y-auto space-y-2">{customers.filter(c=>[c.display_name,c.phone,c.email,c.company].some(v=>v?.toLowerCase().includes(query.toLowerCase()))).map(c=><li key={c.id} className="rounded border border-current/15 p-2"><button type="button" className="font-semibold text-left underline-offset-4 hover:underline" aria-expanded={detailCustomer===c.id} onClick={()=>setDetailCustomer(id=>id===c.id?null:c.id)}>{c.display_name} · ดูข้อมูล</button><p className="text-sm opacity-80">{[c.company,c.phone,c.email].filter(Boolean).join(" · ")}</p>{links.filter(l=>l.customer_id===c.id).map(l=><span className="text-xs mr-2" key={l.channel+l.identity_key}>{l.channel==="line"?"LINE":"เว็บแชต"} ✓</span>)}{detailCustomer===c.id&&<CustomerJobPanel key={c.id} customerId={c.id}/>}</li>)}</ul>
   <form onSubmit={create} className="grid gap-2 md:grid-cols-2">
    {fields.map(([key,label])=><label key={key} className="text-sm">{label}<input required={key==="display_name"} value={form[key]||""} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))} className="block w-full rounded border border-current/20 bg-transparent p-2"/></label>)}
    <button disabled={busy} className="rounded bg-emerald-800 text-white p-2">ตรวจสอบก่อนเพิ่มลูกค้า</button>

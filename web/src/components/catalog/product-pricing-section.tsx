@@ -4,6 +4,7 @@ import {
   type Catalog,
   type Product,
   type Offer,
+  type BasePricing,
   productPairs,
   pairKey,
   sizeLabel,
@@ -18,20 +19,22 @@ type Props = {
   openOffer: string | null;
   setOpenOffer: (key: string | null) => void;
   changeOffer: (product: Product, offer: Offer) => void;
+  modifyProduct: (product: Product) => void;
 };
-export default function ProductPricingSection({
+function PairPricingSection({
   catalog,
   product,
   openOffer,
   setOpenOffer,
   changeOffer,
-}: Props) {
+  baseMode=false,
+}: Props & {baseMode?:boolean}) {
   const confirm = useConfirmAction();
   return (
     <section className="catalog-panel">
       <div className="catalog-panel-title">
         <div>
-          <h2>ราคาและ MOQ</h2>
+          <h2>{baseMode?"ราคาฐานและ MOQ ตามไซซ์":"ราคาและ MOQ ตามคู่ไซซ์ / วัตถุดิบ"}</h2>
           <p>
             กำหนดราคาตามไซซ์และวัตถุดิบหลักเท่านั้น หากไม่มี
             ให้เจ้าหน้าที่ประเมิน
@@ -182,4 +185,25 @@ export default function ProductPricingSection({
       })}
     </section>
   );
+}
+
+export default function ProductPricingSection(props:Props){
+ const {catalog,product,modifyProduct}=props,confirm=useConfirmAction();
+ const pricing:BasePricing=product.basePricing??{enabled:false,bases:[],surcharges:{}};
+ const savePricing=(b:BasePricing)=>modifyProduct({...product,basePricing:b});
+ const pseudoProduct:Product={...product,basePricing:undefined,materialIds:[],materialRoles:{},offers:pricing.bases.map(o=>({...o,materialId:null}))};
+ const updateBase=(_:Product,o:Offer)=>{
+  const base={sizeId:o.sizeId,price:o.price,moq:o.moq,tiers:o.tiers};
+  savePricing({...pricing,bases:[...pricing.bases.filter(b=>b.sizeId!==o.sizeId),base]});
+ };
+ return <>
+  <section className="catalog-panel" data-owner-field="product:basePricing">
+   <h2>วิธีกำหนดราคาขาย</h2>
+   <p>{pricing.enabled?"ราคาฐาน + ส่วนเพิ่มวัตถุดิบ":"ราคาสำเร็จตามคู่ไซซ์และวัตถุดิบ"}</p>
+   <button className="pin-secondary" onClick={()=>confirm(pricing.enabled?"กลับไปใช้ราคาสำเร็จเดิมหรือไม่? ราคาฐานที่ตั้งไว้จะยังอยู่":"ใช้ราคาฐานและส่วนเพิ่มแทนราคาสำเร็จเดิมหรือไม่? ราคาสำเร็จเดิมจะยังเก็บไว้ ต้องระบุราคาฐานและส่วนเพิ่มก่อนเสนอราคา",()=>{savePricing({...pricing,enabled:!pricing.enabled});props.setOpenOffer(null);})}>{pricing.enabled?"กลับไปใช้ราคาสำเร็จ":"ใช้ราคาฐาน + ส่วนเพิ่ม"}</button>
+   {pricing.enabled&&<><h3>ส่วนเพิ่มของวัตถุดิบหลัก (บาท/ชิ้น)</h3><p>ใส่ 0 ถ้าไม่คิดเพิ่ม เว้นว่างหมายถึงรอประเมินราคา</p><div className="catalog-fields">
+   {catalog.materials.filter(m=>product.materialIds.includes(m.id)&&product.materialRoles[m.id]==="primary").map(m=><Field key={m.id} label={materialDisplayName(catalog,m)} value={pricing.surcharges[m.id]??""} onChange={value=>savePricing({...pricing,surcharges:{...pricing.surcharges,[m.id]:value}})}/>)}</div></>}
+  </section>
+  {pricing.enabled?<><PairPricingSection {...props} product={pseudoProduct} changeOffer={updateBase} baseMode/><section className="catalog-panel"><h2>ราคาขายรวม (ดูอย่างเดียว)</h2>{productPairs(product).map(o=><p key={pairKey(o)}>{product.sizes.find(s=>s.id===o.sizeId)?.label??"มาตรฐาน"} · {catalog.materials.find(m=>m.id===o.materialId)?materialDisplayName(catalog,catalog.materials.find(m=>m.id===o.materialId)!):"ไม่ระบุวัสดุ"}: {o.tiers.length?o.tiers.map(t=>t.min+"–"+(t.max||"ขึ้นไป")+": "+t.price+" บาท").join(" · "):o.price!==""?o.price+" บาท":"รอประเมิน"}</p>)}</section></>:<PairPricingSection {...props}/>}
+ </>;
 }

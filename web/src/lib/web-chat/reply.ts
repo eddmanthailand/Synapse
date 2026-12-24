@@ -1,3 +1,4 @@
+import {customerJobStatusIntent,readCustomerJobStatus,customerJobStatusReply} from "@/lib/customer-job-lookup";
 import {recordQuoteRequest,readOpenQuotes,quoteContext,quotePolicy} from "@/lib/chat-quote-requests";
 import {shopResponsePolicy,allowsPreliminaryEstimates} from "@/lib/ai/shop-response-settings";
 import {randomUUID} from "node:crypto";
@@ -26,6 +27,17 @@ export async function webReply(ctx:WebContext,customerId:string,messageId:string
  };
  if(hasAttachments&&(!image||waiting)){await append("ได้รับไฟล์แล้วค่ะ เจ้าของร้านจะตรวจไฟล์และตอบกลับในแชทนี้นะคะ",true);return;}
  if(!image&&(explicitlyRequestsHuman(body)||approvedModelHandoff(body,"complaint"))){await append(waitingReply,true);return;}
+ const isCurrent=async()=>{
+  const current=await db.from("web_chat_customers").select("waiting").eq("owner_id",owner).eq("id",customerId).single();
+  const last=await db.from("web_chat_messages").select("id,author").eq("owner_id",owner).eq("customer_id",customerId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  return !current.error&&!current.data.waiting&&!last.error&&last.data?.id===messageId;
+ };
+ const statusQuery=!image&&!hasAttachments?customerJobStatusIntent(body):null;
+ if(statusQuery){
+  const status=await readCustomerJobStatus(db,owner,"web",customerId,statusQuery);
+  if(await isCurrent())await append(customerJobStatusReply(status),false);
+  return; // deterministic public projection only; never send job rows to model
+ }
  const [settings,rule,profile,catalog,history,availability,lastOwner]=await Promise.all([
   db.from("platform_ai_model_settings").select("model_id,markup_multiplier").eq("profile","owner_ai_admin").single(),
   db.from("ai_credit_test_rules").select("enabled,thb_per_usd,multiplier").eq("feature","chat_reply").maybeSingle(),
@@ -38,11 +50,6 @@ export async function webReply(ctx:WebContext,customerId:string,messageId:string
  if([settings,rule,profile,catalog,history,availability,lastOwner].some(s=>s.error)||!rule.data?.enabled||!settings.data?.model_id){await append(waitingReply,true);return;}
  const rate=Number(rule.data.thb_per_usd),multiplier=Number(settings.data.markup_multiplier);
  if(!Number.isFinite(rate)||rate<=0||!Number.isFinite(multiplier)||multiplier<1||multiplier>1000||Number(rule.data.multiplier)!==multiplier){await append(waitingReply,true);return;}
- const isCurrent=async()=>{
-  const current=await db.from("web_chat_customers").select("waiting").eq("owner_id",owner).eq("id",customerId).single();
-  const last=await db.from("web_chat_messages").select("id,author").eq("owner_id",owner).eq("customer_id",customerId).order("created_at",{ascending:false}).limit(1).maybeSingle();
-  return !current.error&&!current.data.waiting&&!last.error&&last.data?.id===messageId;
- };
  // An unfiltered catalog lookup needs no model call or credit reservation. Only the
  // current, published customer projection can determine the actual product count.
  if(!image&&!hasAttachments&&harness.wantsWholeCatalog(body,ctx.catalog)){

@@ -27,6 +27,7 @@ export default function FloatingOwnerAssistant({
   const drag = useRef<{ pointer: number; dx: number; dy: number } | null>(null);
   const [position, setPosition] = useState<FloatingPosition | null>(null),
     [minimized, setMinimized] = useState(false), [maximized,setMaximized]=useState(false);
+  useEffect(()=>{const open=()=>{setMinimized(false);setMaximized(false)};window.addEventListener("owner-assistant-open-job",open);return()=>window.removeEventListener("owner-assistant-open-job",open)},[]);
   function clamp(x: number, y: number) {
     const bounds = panel.current?.getBoundingClientRect();
     return {

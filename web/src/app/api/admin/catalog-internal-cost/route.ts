@@ -1,0 +1,7 @@
+import {getTestOwner} from "@/lib/line/test-owner";
+import {readOwnerInternalCost,writeOwnerInternalCost} from "@/lib/catalog-internal-cost-server";
+import {validCostKind,validCostId} from "@/lib/catalog-internal-cost";
+export const dynamic="force-dynamic";
+const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
+export async function GET(req:Request){const ctx=await getTestOwner();if(!ctx)return json({error:"ไม่มีสิทธิ์"},403);const q=new URL(req.url).searchParams,kind=q.get("kind"),id=q.get("id");if(!validCostKind(kind)||!validCostId(id))return json({error:"ข้อมูลไม่ถูกต้อง"},400);try{return json(await readOwnerInternalCost(ctx.owner,kind,id))}catch(e){return json({error:e instanceof Error?e.message:"อ่านข้อมูลภายในไม่ได้"},404)}}
+export async function POST(req:Request){const ctx=await getTestOwner();if(!ctx||req.headers.get("origin")!==new URL(req.url).origin)return json({error:"ไม่มีสิทธิ์"},403);try{const r=await writeOwnerInternalCost(ctx.owner,await req.json());return r.outcome==="conflict"?json({error:"ข้อมูลเปลี่ยนแล้ว กรุณาโหลดและตรวจใหม่"},409):json(r)}catch(e){return json({error:e instanceof Error?e.message:"บันทึกไม่ได้"},400)}}

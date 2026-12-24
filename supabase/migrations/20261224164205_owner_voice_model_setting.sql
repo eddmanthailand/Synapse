@@ -1,0 +1,5 @@
+alter table public.platform_ai_model_settings drop constraint platform_ai_model_settings_profile_check, add constraint platform_ai_model_settings_profile_check check(profile in ('owner_ai_admin','super_admin_ai_admin','owner_image_generation','super_admin_image_generation','owner_voice_realtime'));
+alter table public.platform_ai_model_settings add constraint platform_ai_model_voice_settings_check check(profile <> 'owner_voice_realtime' or (model_id is not null and model_id = 'openai/gpt-realtime-2.1-mini' and backup_model_id is null and markup_multiplier is not null and markup_multiplier between 1 and 1000));
+insert into public.platform_ai_model_settings(profile, model_id, backup_model_id, markup_multiplier, updated_by)
+select 'owner_voice_realtime','openai/gpt-realtime-2.1-mini',null,1.5,updated_by from public.platform_ai_model_settings where profile='owner_ai_admin'
+on conflict(profile) do nothing;

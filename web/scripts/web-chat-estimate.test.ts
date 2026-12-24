@@ -112,3 +112,12 @@ test("a color correction continues the previous estimate without asking all spec
  const r=webEstimate(actual,publicCatalog,"เปลี่ยนเป็นสีดำกับสีแดงค่ะ",history);
  assert.match(r.text,/สีที่เลือกได้/);assert.doesNotMatch(r.text,/11,250 บาท/);
 });
+
+test("web estimate uses base plus surcharge once, never archived final price",()=>{
+ const c=structuredClone(actual),p=c.products.find(p=>p.id==="tote-four")!;
+ p.basePricing={enabled:true,bases:[{sizeId:"m4",price:"300",moq:"50",tiers:[]}],surcharges:{"canvas-12":"20"}};
+ const projected=projectCustomerCatalog(c),r=webEstimate(c,projected,"50 ใบ ราคาเท่าไหร่",[customer(selected)]);
+ assert.match(r.text,/320 บาท/);assert.match(r.text,/16,000 บาท/);assert.doesNotMatch(r.text,/5,250 บาท/);
+ p.basePricing.surcharges["canvas-12"]="";
+ assert.doesNotMatch(webEstimate(c,projected,"50 ใบ ราคาเท่าไหร่",[customer(selected)]).text,/16,000 บาท|5,250 บาท/);
+});

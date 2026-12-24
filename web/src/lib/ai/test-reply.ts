@@ -1,3 +1,4 @@
+import {customerJobStatusIntent,readCustomerJobStatus,customerJobStatusReply} from "@/lib/customer-job-lookup";
 import {shopResponsePolicy} from "@/lib/ai/shop-response-settings";
 import { createHash } from "node:crypto";
 import {testServer} from "@/lib/ai/test-server";
@@ -73,6 +74,28 @@ export async function runTestAi(owner:string,destination:string,messageId:string
     const changed=await db.from("line_test_ai_control").update({waiting:true,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).select("line_user_id");
     if(!changed.error&&!changed.data?.length)await db.from("line_test_ai_control").upsert({owner_id:owner,destination,line_user_id:userId,enabled:false,waiting:true},{onConflict:"owner_id,destination,line_user_id",ignoreDuplicates:true});
   };
+  const requestId=aiRequestId(owner,destination,messageId);
+  const deliver=async(reply:string,messages:LineOutboundMessage[],needsHuman:boolean,researchReview=false)=>{
+  const [current,latest]=await Promise.all([controlQuery(),db.from("line_test_inbox").select("line_message_id,message_type").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).order("occurred_at",{ascending:false}).limit(1).maybeSingle()]);
+  if(current.error||latest.error||latest.data?.line_message_id!==messageId||latest.data?.message_type!=="text"||(!manual&&(!current.data?.enabled||current.data.waiting||Date.parse(current.data.human_until??"")>Date.now()||current.data.updated_at!==control?.updated_at)))return "superseded";
+  // Store before LINE, never retry with a new UUID and never send if a row already exists.
+  const inserted=await db.from("line_test_outbox").insert({owner_id:owner,destination,line_user_id:userId,request_id:requestId,body:reply,author:"ai",message_payload:messages.length>1?messages:null});
+  if(inserted.error){await markWaiting();return "outbox_error";}
+  const delivery=manual?await sendTestPushMessages(requestId,userId,messages,token):await sendTestReplyMessages(replyToken!,messages,token);
+  if(delivery.status==="accepted"&&readToken&&await markLineRead(readToken,token)){await db.from("line_test_read_tokens").update({read_token:null,marked_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("line_message_id",messageId)}
+  const update=await db.from("line_test_outbox").update({status:delivery.status,line_request_id:delivery.lineRequestId,line_message_id:delivery.lineMessageId,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("request_id",requestId);
+  if(needsHuman||researchReview||delivery.status!=="accepted"||update.error)await markWaiting();
+  if(needsHuman)await recordOwnerNotice(owner,requestId,"มีลูกค้าต้องการให้แอดมินช่วยตรวจสอบรายละเอียดหรือตอบราคา กรุณาเปิด Chat เพื่อดูบริบทจริงค่ะ"+(delivery.status!=="accepted"||update.error?" (ยังยืนยันการส่งข้อความตอบลูกค้าไม่ได้)":"") ,"/admin/customer-chat-preview",true);
+  return update.error?"delivery_unknown":delivery.status;
+  };
+  const statusQuery=!explicitlyRequestsHuman(inbound.body)?customerJobStatusIntent(inbound.body):null;
+  if(statusQuery){
+    const lastOwnerReply=await db.from("line_test_outbox").select("created_at").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).eq("author","owner").eq("status","accepted").order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(lastOwnerReply.error||(!manual&&lastOwnerReply.data&&lastOwnerReply.data.created_at>inbound.occurred_at))return "superseded";
+    const status=await readCustomerJobStatus(db,owner,"line",userId,statusQuery);
+    const reply=customerJobStatusReply(status);
+    return deliver(reply,[{type:"text",text:reply}],false);
+  }
   const [settings,rule,profile,catalog,inHistory,availability,outHistory,lastOwner]=await Promise.all([
     db.from("platform_ai_model_settings").select("model_id,markup_multiplier").eq("profile","owner_ai_admin").single(),
     db.from("ai_credit_test_rules").select("enabled,thb_per_usd").eq("feature","chat_reply").maybeSingle(),
@@ -90,7 +113,7 @@ export async function runTestAi(owner:string,destination:string,messageId:string
   const ruleWrite=await db.from("ai_credit_test_rules").update({multiplier,updated_at:new Date().toISOString()}).eq("feature","chat_reply").eq("enabled",true);
   if(ruleWrite.error)return "rule_disabled";
   if(!manual&&(inHistory.data?.[0]?.line_message_id!==messageId||outHistory.data?.some(m=>m.author==="owner"&&m.created_at>inbound.occurred_at)))return "superseded";
-  const requestId=aiRequestId(owner,destination,messageId);
+
   const history=[...(inHistory.data??[]).filter(m=>m.message_type==="text"&&m.body).map(m=>({who:"ลูกค้า",text:m.body!.slice(0,500),at:m.occurred_at})),
     ...(outHistory.data??[]).map(m=>({who:m.author==="ai"?"AI":"แอดมิน",text:m.body.slice(0,500),at:m.created_at}))].sort((a,b)=>a.at.localeCompare(b.at)).slice(-8);
   const handoff=requiresQuote(inbound.body)||explicitlyRequestsHuman(inbound.body);
@@ -154,15 +177,5 @@ export async function runTestAi(owner:string,destination:string,messageId:string
   else if(flex)reply=catalogFlexIntro(flex);
   if(!reply){needsHuman=true;reply="ขอให้แอดมินตรวจสอบรายละเอียดและตอบกลับให้นะคะ";}
   const messages:LineOutboundMessage[]= [{type:"text",text:reply},...(!needsHuman&&flex?[flex]:[])];
-  const [current,latest]=await Promise.all([controlQuery(),db.from("line_test_inbox").select("line_message_id,message_type").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).order("occurred_at",{ascending:false}).limit(1).maybeSingle()]);
-  if(current.error||latest.error||latest.data?.line_message_id!==messageId||latest.data?.message_type!=="text"||(!manual&&(!current.data?.enabled||current.data.waiting||Date.parse(current.data.human_until??"")>Date.now()||current.data.updated_at!==control?.updated_at)))return "superseded";
-  // Store before LINE, never retry with a new UUID and never send if a row already exists.
-  const inserted=await db.from("line_test_outbox").insert({owner_id:owner,destination,line_user_id:userId,request_id:requestId,body:reply,author:"ai",message_payload:messages.length>1?messages:null});
-  if(inserted.error){await markWaiting();return "outbox_error";}
-  const delivery=manual?await sendTestPushMessages(requestId,userId,messages,token):await sendTestReplyMessages(replyToken!,messages,token);
-  if(delivery.status==="accepted"&&readToken&&await markLineRead(readToken,token)){await db.from("line_test_read_tokens").update({read_token:null,marked_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("line_message_id",messageId)}
-  const update=await db.from("line_test_outbox").update({status:delivery.status,line_request_id:delivery.lineRequestId,line_message_id:delivery.lineMessageId,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("request_id",requestId);
-  if(needsHuman||researchReview||delivery.status!=="accepted"||update.error)await markWaiting();
-  if(needsHuman)await recordOwnerNotice(owner,requestId,"มีลูกค้าต้องการให้แอดมินช่วยตรวจสอบรายละเอียดหรือตอบราคา กรุณาเปิด Chat เพื่อดูบริบทจริงค่ะ"+(delivery.status!=="accepted"||update.error?" (ยังยืนยันการส่งข้อความตอบลูกค้าไม่ได้)":"") ,"/admin/customer-chat-preview",true);
-  return update.error?"delivery_unknown":delivery.status;
+  return deliver(reply,messages,needsHuman,researchReview);
 }

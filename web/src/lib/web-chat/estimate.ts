@@ -1,4 +1,4 @@
-import {availablePrimaryMaterials,availableProductColors,effectiveMoq,estimateCatalog,materialDisplayName,quoteShipping,validateCatalog,type Catalog,type Product,type Material,type Size,type Offer} from "@/lib/business-catalog";
+import {productPairs,availablePrimaryMaterials,availableProductColors,effectiveMoq,estimateCatalog,materialDisplayName,quoteShipping,validateCatalog,type Catalog,type Product,type Material,type Size,type Offer} from "@/lib/business-catalog";
 import type {CustomerCatalog} from "@/lib/customer-catalog";
 import {estimateDecoration} from "@/lib/catalog-decoration";
 import {conversationFocus,mentionedProducts,type WebTurn} from "./conversation";
@@ -162,7 +162,7 @@ function multiEstimate(c:Catalog,lines:Line[],body:string,final:boolean):WebEsti
  }
  const rows:string[]=[];let totalCents=0,totalQty=0;
  for(const l of grouped.values()){
-  const o=l.product.offers.find(o=>o.sizeId===(l.size?.id??null)&&o.materialId===(l.material?.id??null));
+  const o=productPairs(l.product).find(o=>o.sizeId===(l.size?.id??null)&&o.materialId===(l.material?.id??null));
   const label=l.product.name.slice(0,100)+" · "+(l.size?.label??"มาตรฐาน").slice(0,70)+" · "+(l.material?materialDisplayName(c,l.material):"มาตรฐาน").slice(0,80);
   const result=estimateCatalog(c,l.product.id,l.size?.id??null,l.material?.id??null,l.quantity);
   if(result.state==="minimum")return {text:label+" ต้องสั่งขั้นต่ำ "+(o?effectiveMoq(o):"ตามที่ร้านกำหนด")+" หน่วย แต่ระบุ "+l.quantity+" หน่วยค่ะ ต้องการปรับจำนวนรายการนี้ไหมคะ",handoff:final};
@@ -207,7 +207,7 @@ function decorationCosts(c:Catalog,p:Product,quantity:number,body:string){
  return extras;
 }
 export type WebEstimate={text:string;handoff:boolean};
-const minimums=(c:Catalog,p:Product)=>unique(p.offers.filter(o=>o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)).map(effectiveMoq).filter((n):n is number=>n!==null)).sort((a,b)=>a-b);
+const minimums=(c:Catalog,p:Product)=>unique(productPairs(p).filter(o=>o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)).map(effectiveMoq).filter((n):n is number=>n!==null)).sort((a,b)=>a-b);
 export function webEstimate(c:Catalog,projected:CustomerCatalog,body:string,history:WebTurn[],allowPreliminary=true):WebEstimate{
  if(validateCatalog(c))return {text:"ขอให้เจ้าของร้านตรวจข้อมูลราคาก่อนนะคะ",handoff:true};
  const final=finalQuote(body);
@@ -219,7 +219,7 @@ export function webEstimate(c:Catalog,projected:CustomerCatalog,body:string,hist
    const selected=pick(c,projected,body,history);
    const products=selected?[selected.product]:c.products.filter(p=>p.enabled);
    const lines=products.slice(0,12).map(p=>{
-    const offers=p.offers.filter(o=>(!selected?.size||o.sizeId===selected.size.id)&&(!selected?.material||o.materialId===selected.material.id)&&(o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)));
+    const offers=productPairs(p).filter(o=>(!selected?.size||o.sizeId===selected.size.id)&&(!selected?.material||o.materialId===selected.material.id)&&(o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)));
     const mins=unique(offers.map(effectiveMoq).filter((n):n is number=>n!==null)).sort((a,b)=>a-b);
     return p.name+": "+(mins.length===1?money(mins[0])+" หน่วย":mins.length?money(mins[0])+"–"+money(mins.at(-1)!)+" หน่วย ตามสเปก":"ยังไม่ได้กำหนดขั้นต่ำ");
    });
@@ -238,7 +238,7 @@ export function webEstimate(c:Catalog,projected:CustomerCatalog,body:string,hist
  }
  const {product:p,size,material,quantity,turns}=selection;
  if(isMinimumQuestion(body)&&(!quantity||!size||!material)){
-  const offers=p.offers.filter(o=>(!size||o.sizeId===size.id)&&(!material||o.materialId===material.id)&&(o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)));
+  const offers=productPairs(p).filter(o=>(!size||o.sizeId===size.id)&&(!material||o.materialId===material.id)&&(o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)));
   const mins=unique(offers.map(effectiveMoq).filter((n):n is number=>n!==null)).sort((a,b)=>a-b);
   if(mins.length)return {text:p.name+" มีขั้นต่ำ "+money(mins[0])+(mins.length>1?"–"+money(mins[mins.length-1])+" หน่วย ตามไซซ์และวัสดุ":" หน่วย")+" ค่ะ"+(quantity? "":" ต้องการสั่งจำนวนเท่าไหร่คะ"),handoff:false};
  }
@@ -247,7 +247,7 @@ export function webEstimate(c:Catalog,projected:CustomerCatalog,body:string,hist
  if(!quantity)return {text:"ขอทราบจำนวนที่ต้องการก่อนนะคะ",handoff:final};
  const colorCheck=checkColor(c,p,material,turns);
  if(colorCheck.error)return {text:colorCheck.error,handoff:false};
- const offer=p.offers.find(o=>o.sizeId===(size?.id??null)&&o.materialId===(material?.id??null));
+ const offer=productPairs(p).find(o=>o.sizeId===(size?.id??null)&&o.materialId===(material?.id??null));
  const result=estimateCatalog(c,p.id,size?.id??null,material?.id??null,quantity);
  if(result.state==="minimum")return {text:p.name+" ขั้นต่ำ "+money(offer?effectiveMoq(offer)??0:0)+" หน่วยค่ะ จำนวน "+money(quantity)+" หน่วยยังไม่ถึงขั้นต่ำ หากต้องการจำนวนน้อยกว่านี้ให้เจ้าของร้านตรวจสอบเป็นกรณีพิเศษนะคะ",handoff:final};
  if(result.state!=="priced")return {text:"สเปกหรือจำนวนนี้ยังไม่มีราคาที่กำหนดไว้อย่างชัดเจนค่ะ เจ้าของร้านจะตรวจสอบและประเมินให้นะคะ",handoff:true};

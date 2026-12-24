@@ -1,6 +1,6 @@
 "use client";
-import { useConfirmAction } from "@/components/confirm-action";
-import { useState } from "react";
+import InternalCostFields from "@/components/catalog/internal-cost-fields"; import { useConfirmAction } from "@/components/confirm-action";
+import { useEffect,useState } from "react";
 import {useOwnerAssistantBridge} from "@/lib/owner-assistant-bridge";
 import {makeAssistantFields} from "@/lib/owner-assistant-context";
 import type { Catalog, Product } from "@/lib/business-catalog";
@@ -51,7 +51,7 @@ export default function CatalogDecorationLibrary({
     [draft, setDraft] = useState<Decoration | null>(null),
     [error, setError] = useState("");
   useOwnerAssistantBridge(draft?{kind:"decoration",target:draft.id,title:"งานตกแต่ง · "+(draft.name||"งานใหม่"),fields:makeAssistantFields("decoration",draft),notes:JSON.stringify(draft.rules).slice(0,3500),priority:3}:null,patch=>{setDraft(d=>d?{...d,...patch}:d);setError("");onStatus("AI เติมร่างแล้ว กรุณาตรวจและบันทึกข้อมูล");});
-  const decorations = catalog.decorations ?? [];
+  const decorations = catalog.decorations ?? []; useEffect(()=>{const id=new URLSearchParams(location.search).get("decoration");if(id){const d=decorations.find(x=>x.id===id);if(d)setDraft(d)}},[]);
   const filtered = decorations.filter((d) =>
     [d.name, d.code, d.description, ...d.rules.map(decorationRuleLabel)]
       .join(" ")
@@ -125,7 +125,7 @@ export default function CatalogDecorationLibrary({
         </button>
       </div>
       {draft && (
-        <div className="catalog-material-editor">
+        <div className="catalog-material-editor"><InternalCostFields key={"decoration-"+draft.id} kind="decoration" id={draft.id} defaultUnit="ชิ้น"/>
           <div className="decoration-editor-heading">
             <h3>
               {decorations.some((d) => d.id === draft.id)

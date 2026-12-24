@@ -1,4 +1,4 @@
-import { useConfirmAction } from "@/components/confirm-action";
+import InternalCostFields from "./internal-cost-fields"; import { useConfirmAction } from "@/components/confirm-action";
 import {
   CatalogColorField,
   CatalogImagesField,
@@ -60,7 +60,7 @@ export default function ProductEditor({
 }: Props) {
   const confirm = useConfirmAction();
   return (
-    <div className="catalog-main">
+    <div className="catalog-main"><InternalCostFields key={"product-"+product.id} kind="product" id={product.id} defaultUnit="ชิ้น"/>
       <section className="catalog-panel">
         <div className="catalog-panel-title">
           <button className="pin-secondary" onClick={onBack}>
@@ -355,6 +355,7 @@ export default function ProductEditor({
         openOffer={openOffer}
         setOpenOffer={setOpenOffer}
         changeOffer={changeOffer}
+        modifyProduct={modifyProduct}
       /></div>
     </div>
   );

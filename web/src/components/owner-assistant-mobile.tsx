@@ -13,12 +13,13 @@ function base64Key(key:string){const s=atob(key.replace(/-/g,"+").replace(/_/g,"
 export default function OwnerAssistantMobile(){
  const [installed,setInstalled]=useState(false),[canInstall,setCanInstall]=useState(false),[enabled,setEnabled]=useState(false),[config,setConfig]=useState<string|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [menuOpen,setMenuOpen]=useState(false),[view,setView]=useState<OwnerScreen|null>(null),[detailKey,setDetailKey]=useState(0);
+ const [jobAssistant,setJobAssistant]=useState(false); useEffect(()=>{const open=()=>setJobAssistant(true);window.addEventListener("owner-assistant-open-job",open);return()=>window.removeEventListener("owner-assistant-open-job",open)},[]);
  function openMenuPath(path:string){
   const selected=ownerScreenForPath(path,location.origin);if(!selected)return false;const url=new URL(path,location.origin);
   if(!window.dispatchEvent(new Event("owner-assistant-route-guard",{cancelable:true}))){window.dispatchEvent(new Event("owner-assistant-navigation-blocked"));setStatus("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาตรวจร่างก่อนเปลี่ยนเมนู");return true;}
-  window.history.replaceState(null,"",location.pathname+url.search+url.hash);setView(selected);setDetailKey(k=>k+1);setMenuOpen(false);return true;
+  window.history.replaceState(null,"",location.pathname+url.search+url.hash);setJobAssistant(false);setView(selected);setDetailKey(k=>k+1);setMenuOpen(false);return true;
  }
- function closeDetails(){if(!window.dispatchEvent(new Event("owner-assistant-route-guard",{cancelable:true}))){setStatus("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาตรวจร่างก่อนกลับ");return;}window.history.replaceState(null,"",location.pathname);setView(null)}
+ function closeDetails(){if(!window.dispatchEvent(new Event("owner-assistant-route-guard",{cancelable:true}))){setStatus("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาตรวจร่างก่อนกลับ");return;}window.history.replaceState(null,"",location.pathname);setJobAssistant(false);setView(null)}
  const worker=useRef<ServiceWorkerRegistration|null>(null),installPrompt=useRef<InstallPrompt|null>(null);
  useEffect(()=>{
   const check=()=>setInstalled(window.matchMedia("(display-mode: standalone)").matches||Boolean((navigator as Navigator&{standalone?:boolean}).standalone));
@@ -61,8 +62,8 @@ export default function OwnerAssistantMobile(){
    {ownerPreviewNavigation.map(({label,path})=>{const href=ownerRouteForLabel(label);return <button key={label} type="button" disabled={!href} aria-current={view&&ownerCapabilities[view].label===label?"page":undefined} onClick={()=>href&&openMenuPath(href)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d={path}/></svg>{label}</button>})}
   </aside>
   {menuOpen&&<button className="owner-pwa-backdrop" type="button" aria-label="ปิดเมนู" onClick={()=>setMenuOpen(false)}/>}
-  <div className="owner-mobile-assistant owner-pwa-chat">
-   <OwnerAssistantChat screen={view==="profile"||view==="catalog"||view==="showcase"?view:"mobile"} onNavigate={openMenuPath} managementScope={{target:view??"mobile",title:view?ownerCapabilities[view].label:"บริหารร้าน"}} utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><button type="button" className="owner-pwa-menu-button" aria-label="เปิดเมนู" aria-expanded={menuOpen} onClick={()=>setMenuOpen(x=>!x)}>☰</button><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span><OwnerChatAlerts/></header>}/>
+  <div className={"owner-mobile-assistant owner-pwa-chat"+(jobAssistant?" owner-pwa-job-assistant":"")}>
+   <OwnerAssistantChat screen={view==="profile"||view==="catalog"||view==="showcase"?view:"mobile"} onNavigate={openMenuPath} managementScope={{target:view??"mobile",title:view?ownerCapabilities[view].label:"บริหารร้าน"}} utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><button type="button" className="owner-pwa-menu-button" aria-label="เปิดเมนู" aria-expanded={menuOpen} onClick={()=>setMenuOpen(x=>!x)}>☰</button><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span>{jobAssistant&&<button type="button" className="owner-pwa-menu-button" onClick={()=>setJobAssistant(false)}>กลับพรีวิวงาน</button>}<OwnerChatAlerts/></header>}/>
   </div>
   {view&&<section className="owner-pwa-detail" aria-label={ownerCapabilities[view].label}>
     <header><b>{ownerCapabilities[view].label}</b><button type="button" onClick={closeDetails}>กลับ AI ผู้ช่วย ×</button></header>

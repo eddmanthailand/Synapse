@@ -111,7 +111,7 @@ export function fitOwnerAssistantBudget({data,scope,system,rate,multiplier,image
  if(!Number.isFinite(rate)||rate<=0||!Number.isFinite(multiplier)||multiplier<=0)return null;
  const scoped=scopeOwnerContext(data,scope);
  const extensive=object(data.plan).intent==="action"||object(data.plan).intent==="analyze";
- const candidates:[RecordData,number,number][]=[[scoped,extensive?3200:1500,0],[compactOwnerContext(scoped,1),extensive?2600:1100,1],[compactOwnerContext(scoped,2),extensive?2000:700,2],[minimalOwnerContext(scoped),extensive?1600:700,3]];
+ const candidates:[RecordData,number,number][]=[[scoped,images?6400:extensive?3200:1500,0],[compactOwnerContext(scoped,1),images?6400:extensive?2600:1100,1],[compactOwnerContext(scoped,2),images?5400:extensive?2000:700,2],[minimalOwnerContext(scoped),images?4800:extensive?1600:700,3]];
  for(const [candidate,maxTokens,level] of candidates){const input=JSON.stringify(candidate);const reserve=estimateOwnerReserve(system,input,maxTokens,rate,multiplier,images,caps);if(bytes(input)<=maxText&&reserve>0&&reserve<=limit)return {input,maxTokens,reserve,level,coverage:candidate.contextCoverage};}
  return null;
 }

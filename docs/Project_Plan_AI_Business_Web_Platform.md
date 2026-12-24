@@ -724,3 +724,7 @@ flowchart TD
 - Assistant "เปิดแจ้งเตือนลูกค้า" opens the same notification list. Tests include deduplication, exact room links, sound switch, no historical alert, new message toast and 5 viewports.
 
 - Verified on AI Server Center Chrome: updated Maps fixture 5/5, responsive matrix 60/60 (390x844, 768x1024, 1366x900, 320x640, 1024x768). Alert fixture checked four synthesized note triggers, mute, no historical sound and exact Web Chat links. Map fixture verified Place ID-only persistence then Owner coordinate override. Typecheck, build, 16 unit checks passed. Local runtime restarted; no real customer message or business data changed. Actual background push and physical speaker playback not verified.
+
+
+### Business Reference Library & AI-first onboarding (24 Dec 2026)
+- Approved concept / roadmap: [Business Reference Library & AI-guided onboarding](Business_Reference_Library_Onboarding.md). Shared core menus, sector-specific reference guidance, resumable setup, customer-safe job status. Not implemented yet.

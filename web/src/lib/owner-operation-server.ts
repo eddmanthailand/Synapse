@@ -1,4 +1,4 @@
-import type {SupabaseClient} from "@supabase/supabase-js";
+import {listOwnerInternalCosts,readOwnerInternalCost,writeOwnerInternalCost} from "./catalog-internal-cost-server"; import {parseCost,costText} from "./catalog-internal-cost"; import {POST as internalCostWrite} from "@/app/api/admin/catalog-internal-cost/route"; import {listOwnerStaff} from "./owner-staff-server"; import type {SupabaseClient} from "@supabase/supabase-js";
 import {createHash} from "node:crypto";
 import {NextRequest} from "next/server";
 import {testServer} from "@/lib/ai/test-server";
@@ -21,6 +21,11 @@ type Checked={before:unknown;after:unknown;label:string;payload:Record<string,un
 const checked=async(ctx:Context,op:OwnerOperation):Promise<Checked>=>{
  const svc=testServer();if(!svc)throw Error("ระบบยังไม่พร้อม");
  const label=ownerOperationLabel(op);
+ if(op.operation==="catalog_internal_cost"){
+  const state=await readOwnerInternalCost(ctx.owner,op.itemKind,op.itemId),before=parseCost(state.cost);
+  const after=parseCost({...before,...(Object.hasOwn(op,"unit_cost_satang")?{unit_cost_satang:op.unit_cost_satang}:{}),...(Object.hasOwn(op,"cost_unit")?{cost_unit:op.cost_unit}:{}),...(Object.hasOwn(op,"notes")?{notes:op.notes}:{})});
+  return {label:label+" · "+state.label,before:{...before,version:state.cost.revision},after,payload:{kind:op.itemKind,id:op.itemId,expectedRevision:state.cost.revision,confirmed:true,...after},path:"catalog-internal-cost",method:"POST"};
+ }
  if(op.operation==="catalog_publication"){
   const {data,error}=await svc.from("line_test_catalog_publication").select("enabled,updated_at").eq("owner_id",ctx.owner).maybeSingle();if(error)throw Error("อ่านสถานะไม่ได้");
   return {label,before:{enabled:!!data?.enabled,version:data?.updated_at??null},after:{enabled:op.enabled},payload:{enabled:op.enabled,expectedUpdatedAt:data?.updated_at??null},path:"catalog-publication",method:"POST"};
@@ -73,7 +78,7 @@ export async function executeOwnerOperation(ctx:Context,request:Request,raw:{pat
  const op=parseOwnerOperation(raw.patch),state=await checked(ctx,op);
  if(version!==fingerprint(ctx.owner,op,state))return Response.json({error:"ข้อมูลเปลี่ยนแล้ว กรุณาตรวจใหม่"},{status:409});
  const internal=new NextRequest(new URL("/api/admin/"+state.path,request.url),{method:state.method,headers:{"Content-Type":"application/json",origin:new URL(request.url).origin},body:JSON.stringify(state.payload)});
- const result=await (op.operation==="catalog_publication"?publish:op.operation==="web_waiting"?webWaiting:op.operation==="web_sender"?webSender:op.operation==="line_control"?lineControl:(op.operation==="crm_profile"||op.operation==="crm_manager_link")?customerProfile:op.operation==="quote_request_state"?quoteRequestState:customerLink)(internal);
+ const result=await (op.operation==="catalog_internal_cost"?internalCostWrite:op.operation==="catalog_publication"?publish:op.operation==="web_waiting"?webWaiting:op.operation==="web_sender"?webSender:op.operation==="line_control"?lineControl:(op.operation==="crm_profile"||op.operation==="crm_manager_link")?customerProfile:op.operation==="quote_request_state"?quoteRequestState:customerLink)(internal);
  if(!result.ok)return result;
  // Same manual handler accepted the write; independently re-read actual state.
  // CRM has unique identity constraints and checked() rejects an already linked row.
@@ -83,11 +88,11 @@ export async function executeOwnerOperation(ctx:Context,request:Request,raw:{pat
  return Response.json({ok:true});
 }
 
-function displayState(raw:unknown){const s=raw as Record<string,unknown>;return Object.entries(s).filter(([k])=>k!=="version"&&k!=="customerId"&&k!=="body"&&k!=="request").map(([k,v])=>k==="status"?({pending:"รอประเมินราคา",resolved:"ประเมินแล้ว",cancelled:"ยกเลิกแล้ว",unknown:"ยังไม่ยืนยันสถานะ"} as Record<string,string>)[String(v)]??String(v):k==="enabled"?v?"เปิด":"ปิด":k==="waiting"?v?"รอคนดูแล":"พร้อมให้ AI ดูแล":k==="humanUntil"?"พักถึง "+(v??"ไม่กำหนด"):k==="linked"?v?"เชื่อมแล้ว":"ยังไม่เชื่อม":k==="customer"?"ลูกค้า "+v:k==="channel"?"ช่องทาง "+v:k==="identity"?"รหัสลงท้าย "+v:String(v??"")).join(" · ");}
+function displayState(raw:unknown){const s=raw as Record<string,unknown>;return Object.entries(s).filter(([k])=>k!=="version"&&k!=="customerId"&&k!=="body"&&k!=="request").map(([k,v])=>k==="unit_cost_satang"?(v===null?"ยังไม่ระบุ":costText(Number(v))):k==="status"?({pending:"รอประเมินราคา",resolved:"ประเมินแล้ว",cancelled:"ยกเลิกแล้ว",unknown:"ยังไม่ยืนยันสถานะ"} as Record<string,string>)[String(v)]??String(v):k==="enabled"?v?"เปิด":"ปิด":k==="waiting"?v?"รอคนดูแล":"พร้อมให้ AI ดูแล":k==="humanUntil"?"พักถึง "+(v??"ไม่กำหนด"):k==="linked"?v?"เชื่อมแล้ว":"ยังไม่เชื่อม":k==="customer"?"ลูกค้า "+v:k==="channel"?"ช่องทาง "+v:k==="identity"?"รหัสลงท้าย "+v:String(v??"")).join(" · ");}
 export async function ownerOperationContext(ctx:Context,query:string,selected?:string){
- if(!/แค็?ต{1,2}าล็อก|เผยแพร่|ลิงก์|ชื่อผู้ตอบ|ลูกค้า|เว็บแช|web chat|LINE|ไลน์|รายห้อง|รอคน|AI Admin|โควตา|โควต้า|แพ็กเกจ/i.test(query)&&!selected)return undefined;
+ if(!/พนักงาน|ทะเบียนทีม|รายชื่อทีม|ต้นทุน|ข้อมูลภายใน|แค็?ต{1,2}าล็อก|เผยแพร่|ลิงก์|ชื่อผู้ตอบ|ลูกค้า|เว็บแช|web chat|LINE|ไลน์|รายห้อง|รอคน|AI Admin|โควตา|โควต้า|แพ็กเกจ/i.test(query)&&!selected)return undefined;
  const svc=testServer();if(!svc)return undefined;
- const data:Record<string,unknown>={};
+ const data:Record<string,unknown>={};if(/พนักงาน|ทะเบียนทีม|รายชื่อทีม/.test(query))data.staff=await listOwnerStaff(ctx.owner);if(/ต้นทุน|ข้อมูลภายใน/.test(query)){data.internalCosts=await listOwnerInternalCosts(ctx.owner);}
  if(/โควตา|โควต้า|แพ็กเกจ.*LINE|LINE.*แพ็กเกจ/i.test(query)){const dest=await resolveTestDestination();data.lineQuota=dest?await fetchLineQuota(dest,process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN):null;}
  if(/แค็?ต{1,2}าล็อก|เผยแพร่|ลิงก์/i.test(query)){const p=await svc.from("line_test_catalog_publication").select("enabled").eq("owner_id",ctx.owner).maybeSingle();if(!p.error)data.catalogPublished=!!p.data?.enabled;}
  if(/ชื่อผู้ตอบ|เว็บแช|web chat|รายห้อง|ลูกค้า|รอคน|AI Admin/i.test(query)||selected){

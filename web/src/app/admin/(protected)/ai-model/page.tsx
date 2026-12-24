@@ -1,5 +1,6 @@
 "use client";
 
+import {voiceModels,ownerVoiceProfile} from "@/lib/owner-voice-pilot";
 import type { ImageModel,ImageEndpoint } from "@/lib/ai/image-model-catalog";
 import { useEffect, useMemo, useState } from "react";
 
@@ -20,8 +21,9 @@ type Setting = {
 };
 
 type Profile = {
-  key: "owner_ai_admin" | "super_admin_ai_admin" | "owner_image_generation" | "super_admin_image_generation";
+  key: "owner_ai_admin" | "super_admin_ai_admin" | "owner_image_generation" | "super_admin_image_generation" | "owner_voice_realtime";
   image?:boolean;
+  voice?:boolean;
   title: string;
   billingTitle: string;
   billingDescription: string;
@@ -29,6 +31,7 @@ type Profile = {
 };
 
 const profiles: Profile[] = [
+  {key:ownerVoiceProfile,title:"Voice · คุยสดของ Owner",billingTitle:"เครดิต Voice ของ Owner",billingDescription:"ต้นทุนเสียงจริง × Markup Voice (แยกจากแชตและสร้างภาพ) · 1 เครดิต = 1 บาท",hasMarkup:true,voice:true},
   {
     key: "owner_ai_admin",
     title: "AI สนทนาของ Owner",
@@ -255,12 +258,12 @@ export default function AdminAiModelPage() {
 
       <div className="ai-model-profiles">
         {profiles.map((profile) => {
-          const profileModels=profile.image?imageModels:models;
-          const available=profile.image?imageCatalogAvailable:catalogAvailable;
-          const assigned=profile.image?imageModels.find(m=>m.id===modelIds[profile.key]):modelsById.get(modelIds[profile.key]??"");
+          const profileModels=profile.voice?voiceModels:profile.image?imageModels:models;
+          const available=profile.voice?true:profile.image?imageCatalogAvailable:catalogAvailable;
+          const assigned=profile.voice?voiceModels.find(m=>m.id===modelIds[profile.key]):profile.image?imageModels.find(m=>m.id===modelIds[profile.key]):modelsById.get(modelIds[profile.key]??"");
           const assignedBackup=profile.image?imageModels.find(m=>m.id===backupModelIds[profile.key]):modelsById.get(backupModelIds[profile.key]??"");
-          const selectedModel = !profile.image?modelsById.get(modelIds[profile.key] ?? ""):undefined;
-          const selectedBackupModel = !profile.image?modelsById.get(backupModelIds[profile.key] ?? ""):undefined;
+          const selectedModel = !profile.image&&!profile.voice?modelsById.get(modelIds[profile.key] ?? ""):undefined;
+          const selectedBackupModel = !profile.image&&!profile.voice?modelsById.get(backupModelIds[profile.key] ?? ""):undefined;
           const saved = settings[profile.key];
           const isReady = Boolean(saved?.model_id) &&
             (!profile.hasMarkup || saved?.markup_multiplier !== null);
@@ -282,7 +285,8 @@ export default function AdminAiModelPage() {
                 </span>
               </header>
 
-              <div className="ai-model-field ai-model-search-field">
+              {profile.voice&&<div className="ai-model-details"><strong>OpenRouter Realtime API (Alpha)</strong><p>เลือก GPT Realtime 2.1 Mini เท่านั้น · ยังไม่เปิดคุยสดจนกว่าระบบควบคุมเครดิตพร้อม · ไม่ใช้ Chat Completions</p><button type="button" onClick={()=>{setModelIds(c=>({...c,[profile.key]:voiceModels[0].id}));setBackupModelIds(c=>({...c,[profile.key]:""}));}}>เลือก GPT Realtime 2.1 Mini</button></div>}
+              {!profile.voice&&<div className="ai-model-field ai-model-search-field">
                 <label htmlFor={`model-search-${profile.key}`}>ค้นหาโมเดล</label>
                 <input
                   id={`model-search-${profile.key}`}
@@ -344,11 +348,12 @@ export default function AdminAiModelPage() {
                 )}
               </div>
 
+              }
               <div className="ai-model-assigned-list">
                 <div className="ai-model-assigned-item">
                   <span>โมเดลหลัก</span>
                   <strong>{assigned?.name ?? (modelIds[profile.key]||"ยังไม่ได้เลือก")}</strong>
-                  {modelIds[profile.key] && (
+                  {!profile.voice&&modelIds[profile.key] && (
                     <button
                       aria-label={`ล้างโมเดลหลักของ ${profile.title}`}
                       onClick={() => {
@@ -359,7 +364,7 @@ export default function AdminAiModelPage() {
                     >ล้าง</button>
                   )}
                 </div>
-                <div className="ai-model-assigned-item">
+                <div className="ai-model-assigned-item" hidden={profile.voice}>
                   <span>โมเดลสำรอง</span>
                   <strong>{assignedBackup?.name ?? (backupModelIds[profile.key]||"ยังไม่ได้เลือก")}</strong>
                   {backupModelIds[profile.key] && (

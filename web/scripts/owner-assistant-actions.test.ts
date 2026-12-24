@@ -1,6 +1,6 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {propose,type Snapshot} from "../src/lib/owner-assistant-actions";
-import {demoCatalog,type Catalog} from "../src/lib/business-catalog";
+import {propose,adjustedSellingPrice,type Snapshot} from "../src/lib/owner-assistant-actions";
+import {demoCatalog,estimateCatalog,productPairs,validateCatalog,type Catalog} from "../src/lib/business-catalog";
 const source=():Snapshot=>({profile:{data:{name:"ร้าน",holiday_calendar:'{"2026":["2026-12-31"]}',privacy:"เดิม"},updated_at:"v1"},catalog:{data:structuredClone(demoCatalog),updated_at:"v2"}});
 test("profile allowlist and version",()=>{const s=source(),r=propose(s,{kind:"profile",patch:{name:"ใหม่"}});assert.equal(r.proposal.version,"v1");assert.deepEqual(r.next,{...s.profile.data,name:"ใหม่"});assert.throws(()=>propose(s,{kind:"profile",patch:{owner_id:"other"}}))});
 test("holiday preserves other years and rejects invalid date",()=>{const s=source(),r=propose(s,{kind:"holiday",closed:true,dates:["2027-01-01"]});assert.deepEqual(JSON.parse((r.next as Record<string,string>).holiday_calendar),{"2026":["2026-12-31"],"2027":["2027-01-01"]});assert.throws(()=>propose(s,{kind:"holiday",closed:true,dates:["2027-02-30"]}));});
@@ -25,4 +25,57 @@ test("atomic material family plus first spec, no inferred price, duplicate preve
  assert.equal(another.materialFamilies!.length,next.materialFamilies!.length);assert.equal(another.materials.at(-1)!.familyId,f.id);
  assert.throws(()=>propose(s,{...action,patch:{...action.patch,familyId:"unknown"}}));
  assert.throws(()=>propose(s,{...action,id:s.catalog.data.materials[0].id}));
+});
+
+test("bulk price rounds in satang and preserves blank/zero",()=>{
+ assert.equal(adjustedSellingPrice("10.01","50"),"15.02");assert.equal(adjustedSellingPrice("10.05","-10"),"9.05");
+ assert.equal(adjustedSellingPrice("","5"),"");assert.equal(adjustedSellingPrice("0.00","10"),"0.00");
+ assert.throws(()=>adjustedSellingPrice("99999999.99","100"));assert.throws(()=>adjustedSellingPrice("1","-100.01"));assert.throws(()=>adjustedSellingPrice("1","1e2"));
+});
+test("bulk proposal changes only selling fields and uses catalog CAS version",()=>{
+ const s=source(),prior=structuredClone(s.catalog.data),p=prior.products[0];
+ const action={kind:"bulk_selling_price",patch:{percent:"10",products:[p.id],materialFamilies:["family-raw"],decorations:["screen"]}};
+ const r=propose(s,action),next=r.next as Catalog;
+ assert.equal(r.proposal.area,"catalog");assert.equal(r.proposal.version,"v2");assert.deepEqual(s.catalog.data,prior);
+ assert.equal(next.products[0].offers[0].price,"55");
+ assert.equal(next.products[0].offers[1].tiers[0].price,"71.5");
+ assert.equal(next.products[0].offers[1].tiers[0].min,p.offers[1].tiers[0].min);
+ assert.equal(next.products[0].offers[1].tiers[1].max,"");assert.equal(next.products[0].offers[1].price,"");
+ assert.equal(next.products[0].offers[0].moq,p.offers[0].moq);assert.deepEqual(next.products.slice(1),prior.products.slice(1));
+ assert.equal(next.materials[0].referencePrice,"52.8");assert.equal(next.materials[1].referencePrice,prior.materials[1].referencePrice);
+ assert.equal(next.decorations![0].rules[0].price,"33");assert.deepEqual(next.decorations!.slice(1),prior.decorations!.slice(1));
+ assert(r.proposal.changes.every(c=>c.before!==c.after));assert(r.proposal.changes.some(c=>c.before==="65"&&c.after==="71.5"));
+});
+test("bulk scope rejects unknown and inappropriate fields",()=>{
+ const s=source();
+ for(const patch of [{percent:"5"},{percent:"5",products:["missing"]},{percent:"5",products:["flat-tote","flat-tote"]},{percent:"5",materialFamilies:"all"},{percent:"5",products:"all",internalCost:"all"},{percent:"0",products:"all"},{percent:"5",materials:["pvc-210"]}])assert.throws(()=>propose(s,{kind:"bulk_selling_price",patch}));
+ const r=propose(s,{kind:"bulk_selling_price",patch:{percent:"-5",products:"all",materials:"all",decorations:"all"}});
+ assert.equal((r.next as Catalog).materials.find(m=>m.id==="pvc-210")?.referencePrice,"");
+});
+
+test("base selling price plus primary surcharges resolves exactly and preserves legacy offers",()=>{
+ const s=source(),original=s.catalog.data.products[0],patch={basePricing:{enabled:true,bases:[{sizeId:"s",price:"300",moq:"50",tiers:[]}],surcharges:{"cotton-8":"0","canvas-8":"20","canvas-10":"50","canvas-12":""}}};
+ const result=propose(s,{kind:"product",id:original.id,patch}),next=result.next as Catalog,p=next.products[0];
+ assert.equal(validateCatalog(next),null);assert.equal(result.proposal.version,"v2");assert.deepEqual(p.offers,original.offers);
+ for(const [id,expected] of [["cotton-8",300],["canvas-8",320],["canvas-10",350]] as const)assert.deepEqual(estimateCatalog(next,p.id,"s",id,50),{state:"priced",unitPrice:expected,total:expected*50});
+ assert.deepEqual(estimateCatalog(next,p.id,"s","canvas-12",50),{state:"handoff"});
+ assert.deepEqual(estimateCatalog(next,p.id,"s","cotton-8",49),{state:"minimum"});
+ assert.deepEqual(estimateCatalog(next,p.id,"m","cotton-8",100),{state:"handoff"});
+ const snapshot={...s,catalog:{...s.catalog,data:next}};
+ assert.throws(()=>propose(snapshot,{kind:"bulk_selling_price",patch:{percent:"10",products:"all"}}));
+ assert.throws(()=>propose(snapshot,{kind:"product",id:p.id,patch:{offers:[]}}));
+ const updated=propose(snapshot,{kind:"product",id:p.id,patch:{basePricing:{surcharges:{"canvas-8":"25"}}}}).next as Catalog;
+ assert.equal(updated.products[0].basePricing?.surcharges["cotton-8"],"0");
+ assert.deepEqual(updated.products[0].basePricing?.bases,p.basePricing?.bases);
+ const restored=propose(snapshot,{kind:"product",id:p.id,patch:{basePricing:{enabled:false}}}).next as Catalog;
+ assert.deepEqual(productPairs(restored.products[0]),productPairs(original));
+ assert.deepEqual(restored.products[0].basePricing?.bases,p.basePricing?.bases);
+});
+test("base tiers preserve ranges, exact cents and reject invalid surcharge relationships",()=>{
+ const s=source(),p=s.catalog.data.products[0],basePricing={enabled:true,bases:[{sizeId:"s",price:"",moq:"",tiers:[{min:"50",max:"99",price:"30.01"},{min:"100",max:"",price:"20.02"}]}],surcharges:{"cotton-8":"0.02"}};
+ const next=propose(s,{kind:"product",id:p.id,patch:{basePricing}}).next as Catalog;
+ assert.deepEqual(estimateCatalog(next,p.id,"s","cotton-8",50),{state:"priced",unitPrice:30.03,total:1501.5});
+ assert.deepEqual(estimateCatalog(next,p.id,"s","cotton-8",100),{state:"priced",unitPrice:20.04,total:2004});
+ assert.throws(()=>propose(s,{kind:"product",id:p.id,patch:{basePricing:{...basePricing,surcharges:{webbing:"10"}}}}));
+ assert.throws(()=>propose(s,{kind:"product",id:p.id,patch:{basePricing:{...basePricing,surcharges:{"cotton-8":"-1"}}}}));
 });

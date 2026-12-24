@@ -11,6 +11,7 @@ import BusinessCatalogWorkspace from "@/components/business-catalog-workspace";
 import CustomerCatalogPreview from "@/components/customer-catalog-preview";
 import { LineTestInbox } from "@/components/customer-chat/line-test-inbox";
 import OwnerJobsWorkspace from "@/components/owner-jobs-workspace";
+import OwnerStaffWorkspace from "@/components/owner-staff-workspace";
 import OwnerWebChatWorkspace from "@/components/owner-web-chat-workspace";
 import OwnerChatAlerts from "@/components/owner-chat-alerts";
 import OwnerStorageMeter from "@/components/owner-storage-meter";
@@ -77,7 +78,7 @@ export default function OwnerPreviewWorkspace({
   screen: initialScreen = "profile",
   formKey = "make-to-order",
 }: {
-  screen?: "profile" | "catalog" | "showcase" | "customers" | "credits" | "jobs" | "webchat";
+  screen?: "profile" | "catalog" | "showcase" | "customers" | "credits" | "jobs" | "webchat" | "staff";
   formKey?: string;
 }) {
   const [screen,setScreen]=useState<OwnerScreen>(initialScreen);
@@ -101,6 +102,7 @@ export default function OwnerPreviewWorkspace({
     [productOverride, setProductOverride] = useState<boolean | null>(null);
   useEffect(()=>{if(sessionStorage.getItem("synapse-keep-assistant")==="1"){sessionStorage.removeItem("synapse-keep-assistant");setAssistantOpen(true);}},[]);
   useEffect(()=>{const handle=(e:Event)=>{setDraftRoom((e as CustomEvent<{id:string;label:string}>).detail);setAssistantOpen(true)};window.addEventListener("owner-assistant-draft-line",handle);return()=>window.removeEventListener("owner-assistant-draft-line",handle)},[]);
+  useEffect(()=>{const open=()=>{setDraftRoom(null);setAssistantOpen(true)};window.addEventListener("owner-assistant-open-job",open);return()=>window.removeEventListener("owner-assistant-open-job",open)},[]);
   const collapsed =
     colorOpen || (productEditing ? (productOverride ?? true) : manualCollapsed);
   const shellRef = useRef<HTMLDivElement>(null),
@@ -263,6 +265,8 @@ export function OwnerPreviewContent({screen}:{screen:import("@/lib/owner-capabil
                 <BusinessCatalogWorkspace />
               ) : screen === "showcase" ? (
                 <CustomerCatalogPreview />
+              ) : screen === "staff" ? (
+                <OwnerStaffWorkspace />
               ) : screen === "jobs" ? (
                 <OwnerJobsWorkspace />
               ) : screen === "webchat" ? (

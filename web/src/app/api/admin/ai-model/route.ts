@@ -1,10 +1,11 @@
+import {ownerVoiceProfile,voiceModels,validVoiceModelSetting} from "@/lib/owner-voice-pilot";
 import { IMAGE_PROFILES,isImageProfile,isModelSlug,parseImageModels,parseImageEndpoints } from "@/lib/ai/image-model-catalog";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models?supported_parameters=tools";
-const profileKeys = new Set(["owner_ai_admin", "super_admin_ai_admin",...IMAGE_PROFILES]);
+const profileKeys = new Set(["owner_ai_admin", "super_admin_ai_admin",...IMAGE_PROFILES,ownerVoiceProfile]);
 
 type Model = {
   id: string;
@@ -137,7 +138,7 @@ export async function GET(request:Request) {
     models: models ?? [],
     settings: (data ?? []) as SavedSetting[],
     catalogAvailable: models !== null,
-    imageModels:imageModels??[],imageCatalogAvailable:imageModels!==null,
+    imageModels:imageModels??[],imageCatalogAvailable:imageModels!==null,voiceModels,voiceCatalogAvailable:true,voiceSessionEnabled:false,
   });
 }
 
@@ -177,8 +178,9 @@ export async function PUT(request: Request) {
     return Response.json({ error: "ตั้งค่าโมเดลหลักหรือ Markup ให้ครบ" }, { status: 400 });
   }
 
+  if(profile===ownerVoiceProfile&&!validVoiceModelSetting(modelId,backupModelId,markupInput))return Response.json({error:"เลือก GPT Realtime 2.1 Mini และ Markup Voice 1–1000 โดยไม่กำหนดโมเดลสำรอง"},{status:400});
   let markupMultiplier: number | null = null;
-  if (profile === "owner_ai_admin" || profile === "owner_image_generation") {
+  if (profile === "owner_ai_admin" || profile === "owner_image_generation" || profile===ownerVoiceProfile) {
     if (markupInput === null || markupInput === "") {
       markupMultiplier = null;
     } else if (
@@ -193,7 +195,7 @@ export async function PUT(request: Request) {
     }
   }
 
-  if (modelId !== null || backupModelId !== null) {
+  if (profile!==ownerVoiceProfile&&(modelId !== null || backupModelId !== null)) {
     const models = isImageProfile(profile)?await getImageModels():await getModels();
     if (!models) {
       return Response.json({ error: "โหลดรายการโมเดลจาก OpenRouter ไม่สำเร็จ" }, { status: 503 });
