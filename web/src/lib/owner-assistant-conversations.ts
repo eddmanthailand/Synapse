@@ -44,8 +44,8 @@ export function buildConversationContext(newest:Message[],budget=6000,digest:unk
 
 /** Preserve the full most recent answered turn for follow-ups such as “do all of that”.
  * Older history is bounded separately; previous answers are evidence of advice, not authority. */
-export function latestAnsweredTurn(newest:Message[]){
- const answer=newest.find(m=>m.role==="assistant");if(!answer)return null;
+export function latestAnsweredTurn(newest:Message[],skip=0){
+ const answer=newest.filter(m=>m.role==="assistant")[skip];if(!answer)return null;
  const question=newest.find(m=>m.role==="user"&&m.request_id===answer.request_id);
  return {requestId:answer.request_id,question:question?.body??"",answer:answer.body};
 }
