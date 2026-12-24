@@ -1,3 +1,4 @@
+import {recordAssistantReceipt} from "@/lib/owner-assistant-delivery";
 import {getTestOwner} from "@/lib/line/test-owner";
 import {testServer} from "@/lib/ai/test-server";
 import {validateCustomers} from "@/lib/owner-customers";
@@ -23,7 +24,9 @@ export async function POST(req:Request){
   const {previewId,indices,confirmed}=body;
   if(confirmed!==true||typeof previewId!=="string"||!/^[a-f0-9-]{36}$/i.test(previewId)||!Array.isArray(indices)||indices.length<1||indices.length>100||!indices.every((n:unknown)=>Number.isInteger(n)&&(n as number)>=0&&(n as number)<100)||new Set(indices).size!==indices.length)return json({error:"กรุณายืนยันรายการใหม่ที่ต้องการบันทึก"},400);
   const {data,error}=await svc.rpc("crm_confirm_customer_import",{p_owner:ctx.owner,p_preview:previewId,p_indices:indices});
-  return error?json({error:"รายการหมดอายุหรือข้อมูลเปลี่ยน กรุณาตรวจสอบซ้ำก่อนบันทึก"},409):json({customers:data});
+  if(error)return json({error:"รายการหมดอายุหรือข้อมูลเปลี่ยน กรุณาตรวจสอบซ้ำก่อนบันทึก"},409);
+  const source=body.sourceRequestId,receiptSaved=typeof source==="string"&&/^[a-f0-9-]{36}$/i.test(source)?await recordAssistantReceipt(svc,ctx.owner,source,"บันทึกแล้ว: เพิ่มลูกค้า "+indices.length+" ราย"):undefined;
+  return json({customers:data,receiptSaved});
  }
  return json({error:"คำขอไม่ถูกต้อง"},400);
 }

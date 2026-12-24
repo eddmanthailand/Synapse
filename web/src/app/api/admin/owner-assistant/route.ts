@@ -1,5 +1,5 @@
 import {validateOwnerImagePlan} from "@/lib/owner-image-generation";
-import {readCustomerImportPreview} from "@/lib/owner-customer-import-server";
+import {readCustomerImportPreview,matchKnownCustomers} from "@/lib/owner-customer-import-server";
 import {plannerSystem,planRegistry,parseOwnerPlan,scopeForPlan,needsReview,reviewerSystem,parseReview,replyDraftIssue} from "@/lib/owner-assistant-plan";
 import {runOwnerStage} from "@/lib/owner-assistant-stage";
 import {fitOwnerAssistantBudget,ownerContextScope,ownerModelPriceCaps,defaultOwnerPriceCaps} from "@/lib/owner-assistant-budget";
@@ -207,8 +207,8 @@ export async function POST(request:Request){
  if(issue){answer={reply:answer.reply+"\nยังไม่พร้อมบันทึก: "+issue,changes:[]};rawAnswer={reply:answer.reply,changes:[]};}
  if(needsReview(plan,rawAnswer)){
   const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
-   let duplicatePreview:unknown;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview={checkedFields:["display_name","company","phone","email"],scope:"complete owner registry and proposed batch",rows:rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,company:customer.company,hasPhone:!!customer.phone,hasEmail:!!customer.email,status,reason}))};}catch{duplicatePreview={unavailable:true};}}
-   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
+   let duplicatePreview:unknown,customerExactMatches:unknown;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview={checkedFields:["display_name","company","phone","email"],scope:"complete owner registry and proposed batch",rows:rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,company:customer.company,hasPhone:!!customer.phone,hasEmail:!!customer.email,status,reason}))};}catch{duplicatePreview={unavailable:true};}}else if(plan?.domains.includes("customer")&&plan.searchTerms.length){try{customerExactMatches=await matchKnownCustomers(userClient,owner,plan.searchTerms);}catch{customerExactMatches={unavailable:true};}}
+   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview,customerExactMatches}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
    return {verdict:checked.ok?parseReview(checked.value):null,failure:checked.ok?"format":checked.reason};
   };
   let checked=await review("reviewer",rawAnswer);
