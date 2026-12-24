@@ -43,6 +43,8 @@
 | P06 | Duplicate product / contextual tier update | Actual duplicate QA-PLAIN-01 rejected, retained exactly one row and no unrequested material change. Follow-up “งั้นใช้รายการเดิมนั้น...” resolved correct product, confirmed S 20×25, black FAB-002 primary, 50–99=80/100+=70, disabled, no image. Exact DB readback and in-memory enabled calculator boundaries 49 minimum, 50=4,000, 99=7,920, 100=7,000; actual disabled unavailable. Human-readable visual proposal shows name/spec/tiers. |
 | QA current | 07557bf | 150 TS + 23 MJS (173 total), TypeScript and isolated webpack build passed. |
 
+| P07 | Overlapping quantity tiers | Actual read-only followup on existing QA-PLAIN-01 correctly identified overlap at 100 units, explained current safe ranges and proposed 101+ as an example only, did not offer write. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
