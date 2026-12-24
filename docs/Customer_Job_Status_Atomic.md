@@ -1,6 +1,6 @@
 # Atomic customer status lookup and share
 
-Apply `supabase/drafts/customer_job_status_atomic.sql` as a reviewed new migration before enabling the updated routes. No migration statement sends chat messages. New service-only functions and private receipt table have no direct anon/authenticated access.
+Reviewed migration `supabase/migrations/20261224172749_customer_job_status_atomic.sql` applied to the approved test database on 25 Dec 00:27 (Thai time); production code not deployed. No migration statement sends chat messages. New service-only functions and private receipt table have no direct anon/authenticated access.
 
 The authenticated Web Chat status page and both Web Chat/LINE automatic deterministic answers now join the verified CRM identity and owner/customer-scoped job in a single SQL snapshot. The public query projects only job_number, status and due_date. The existing status projection still rejects drafts and unknown/unsafe statuses; no private metadata reaches the model.
 
