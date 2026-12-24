@@ -1,4 +1,4 @@
--- Apply before enabling persisted Owner read receipts. Service role only.
+-- Applied to test database on 2026-12-24 with Owner approval. Service role only.
 create table if not exists public.line_test_read_tokens (
  owner_id uuid not null,
  destination text not null,

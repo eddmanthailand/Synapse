@@ -19,6 +19,7 @@ export async function POST(request:Request){
  if(result.data?.marked_at)return Response.json({ok:true});
  if(!result.data?.read_token)return Response.json({ok:false},{status:404});
  if(!await markLineRead(result.data.read_token,token))return Response.json({ok:false},{status:502});
- await db.from("line_test_read_tokens").update({read_token:null,marked_at:new Date().toISOString()}).eq("owner_id",ctx.owner).eq("destination",dest).eq("line_message_id",body.messageId);
+ const saved=await db.from("line_test_read_tokens").update({read_token:null,marked_at:new Date().toISOString()}).eq("owner_id",ctx.owner).eq("destination",dest).eq("line_message_id",body.messageId).select("marked_at,read_token").maybeSingle();
+ if(saved.error||!saved.data?.marked_at||saved.data.read_token!==null)return Response.json({ok:false,lineAccepted:true},{status:503});
  return Response.json({ok:true});
 }

@@ -67,6 +67,8 @@
 - PWA: แชตเป็นหน้าหลัก มีเมนูที่เปิดใช้งานเรียงตามหลังบ้าน ใช้คอมโพเนนต์และสิทธิ์ชุดเดียวกัน; จอแคบคงแชตไว้หลังรายละเอียด จอกว้างแสดงควบคู่; ปุ่มติดตั้งแยกจากขยายหน้าต่าง
 - การอ่านข้อมูลธุรกิจ: คำถามภาพรวมอ่าน snapshot ที่บันทึกจริงจากทุกหน้าด้วยคำสั่ง deterministic (ไม่ใช้ AI Credit); ผลจริงผ่าน Chrome ใน test tenant, รูปแบบคำสั่งอื่นอาศัย context/action registry และยังไม่ยืนยัน parity ทุกฟิลด์
 - Visual Playback: structured proposal ที่ตรวจแล้ว -> แสดงค่าเดิม/ใหม่หรือข้อความที่จะส่ง -> รอยืนยัน -> เรียก handler เดิม -> ผลจริงหลัง readback/LINE รับคำขอ; ไม่อ่านภาพจอ/ไม่เรียกโมเดลระหว่าง animation; จอใหญ่เปิดเมนูและไฮไลต์ฟิลด์ที่ผูก anchor; ไม่แก้ฟิลด์จริงก่อนยืนยัน; ยังคงต้องทดสอบทุกชนิด action และ actual save/send
-- คำขอประเมินราคามีสถานะรายใบและการยกเลิกพร้อมประวัติ แยกจาก AI control; table migration 20261224104825 ใช้กับฐานทดสอบแล้ว; LINE mark-as-read draft และ LINE Manager URL draft ยังไม่ได้ apply
-- LINE Manager URL ต้อง Owner ตรวจห้องจริงและยืนยันก่อนผูก ห้ามอนุมานจากชื่อหรือ Messaging API ID; URL validation และ unique ต่อ tenant; local test fallback เท่านั้นจนกว่าจะเปิด migration
+- คำขอประเมินราคามีสถานะรายใบและการยกเลิกพร้อมประวัติ แยกจาก AI control; table migration 20261224104825 ใช้กับฐานทดสอบแล้ว; LINE mark-as-read และ LINE Manager URL ได้รับอนุมัติและ apply ฐานทดสอบ 20261224115013 / 20261224115018 แล้ว; ยังต้องทดสอบ LINE webhook บนเวอร์ชันที่จะ deploy
+- LINE Manager URL ต้อง Owner ตรวจห้องจริงและยืนยันก่อนผูก ห้ามอนุมานจากชื่อหรือ Messaging API ID; URL validation และ unique ต่อ tenant; ทดสอบเซิร์ฟเวอร์ readback จากทะเบียน EDD ทั้ง LINE และ Web Chat แล้ว; เก็บถาวรเฉพาะลิงก์ที่ตรวจสอบจริง ไม่ใช้ชื่อจับคู่
 - ไม่เพิ่มเพดาน AI Credit, ไม่เปลี่ยน webhook, ไม่เผยแพร่ production; เกณฑ์รับงานต้องแยกการทดสอบ code/fixture/local test/production.
+
+- QA สอง migration: ตรวจ RLS/grants, ทดสอบ insert → marked (ล้าง token), cascade, ป้องกัน URL ซ้ำและ host ไม่ถูกต้อง, unlink; rollback เทสทั้งหมดเหลือแถวจำลอง 0. EDD mapping เดิมถูกเก็บถาวรและอ่านกลับทั้งสอง channel. ยังไม่มี token จาก webhook เวอร์ชันใหม่ จึงยังไม่อ้างว่า LINE แสดงอ่านจริงแล้ว.
