@@ -49,7 +49,8 @@ export function productPairs(p:Product):Offer[] {
   return sizes.flatMap(sizeId=>materials.map(materialId=>{
    if(p.basePricing?.enabled===true){
     const base=p.basePricing.bases.find(o=>o.sizeId===sizeId),surcharge=materialId===null?"0":p.basePricing.surcharges[materialId];
-    if(!base||surcharge===undefined||surcharge==="")return emptyOffer(sizeId,materialId);
+    if(!base)return emptyOffer(sizeId,materialId);
+    if(surcharge===undefined||surcharge==="")return {...emptyOffer(sizeId,materialId),moq:String(effectiveMoq({...base,materialId:null})??"")};
     if(base.tiers.length){const tiers=base.tiers.map(t=>({...t,price:addSellingPrice(t.price,surcharge)}));return tiers.some(t=>!t.price)?emptyOffer(sizeId,materialId):{sizeId,materialId,price:"",moq:"",tiers};}
     return {sizeId,materialId,price:addSellingPrice(base.price,surcharge),moq:base.moq,tiers:[]};
    }

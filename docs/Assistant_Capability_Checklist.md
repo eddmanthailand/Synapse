@@ -105,3 +105,9 @@
 
 ### 25 Dec 00:05 scheduled local pricing acceptance
 - Actual disabled test product: base 300 + 0/20/50, save/reload, 5 viewports; fixed mode confirmation label. Exact code-based Assistant surcharge proposal 20 -> 25 confirmed and read back actual 325, other two resolved values unchanged. Legacy tiers 80/70 remained accessible; no price changes in enabled products. Broad request without action safely rejected; exact deterministic command passes; bulk active base policy pending. Targeted 30 tests and TypeScript passed.
+
+### 25 Dec 00:31 pre-release update
+- Atomic customer status service RPC migration 20261224172749 applied/tested after rollback fixture. Actual authenticated EDD Web Chat reports own job, denies another test customer job. No extra AI cost or private details, no real LINE delivery; localOnly sends fail closed.
+- Staff writes now wired through confirmed shared operation; mock handler and unit tests passed, live AI acceptance pending. No actual staff accounts/access rights created.
+- Bulk active base mode explicit base-only/base+specific surcharge, before/after resolved values and cent-rounding warning; no standalone reference pricing change without scope. Code tests passed.
+- Voice native OpenAI 403; Azure zero-inference handshake and provider record verified, output cap not echoed. Server-owned guard and ledger draft not exposed. No deploy until all agreed acceptance passes.

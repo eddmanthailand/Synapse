@@ -9,7 +9,7 @@ export default function OwnerStaffWorkspace(){
  const [staff,setStaff]=useState<OwnerStaff[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[status,setStatus]=useState(""),[kind,setKind]=useState<StaffWorkType|"all">("all"),[filter,setFilter]=useState<"all"|"active"|"disabled">("all"),[q,setQ]=useState(""),[form,setForm]=useState<{id:string;original?:OwnerStaff;fields:StaffFields}|null>(null);
  const editor=useRef<HTMLFormElement>(null),inFlight=useRef(false),confirm=useConfirmAction();
  async function load(){setLoading(true);setError("");try{const res=await fetch(api,{cache:"no-store"});const data=await res.json();if(!res.ok)throw Error(data.error);setStaff(data.staff??[]);}catch(e){setError(e instanceof Error?e.message:"โหลดรายชื่อไม่ได้");}finally{setLoading(false);}}
- useEffect(()=>{void load()},[]);
+ useEffect(()=>{void load();const changed=()=>{void load()};window.addEventListener("owner-data-changed",changed);return()=>window.removeEventListener("owner-data-changed",changed)},[]);
  useEffect(()=>{if(form)editor.current?.scrollIntoView({block:"nearest",behavior:"smooth"})},[form?.id]);
  useEffect(()=>{const guard=(e:Event)=>{if(form)e.preventDefault()};window.addEventListener("owner-assistant-route-guard",guard);return()=>window.removeEventListener("owner-assistant-route-guard",guard)},[form]);
  const begin=(item?:OwnerStaff)=>{setError("");setStatus("");setForm(item?{id:item.id,original:item,fields:{team_name:item.team_name,person_name:item.person_name,work_type:item.work_type,enabled:item.enabled}}:{id:crypto.randomUUID(),fields:{...blank}})};

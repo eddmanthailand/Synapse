@@ -100,3 +100,21 @@ test("exact surcharge command resolves one material and product without editing 
 test("complex or ambiguous surcharge commands must use planner",()=>{
  for(const q of ["เปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 เป็น 25 บาท","เปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น -25 บาท","เปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น 25 บาท และปรับ MOQ ด้วย","เปลี่ยนต้นทุนวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น 25 บาท","ไม่ต้องเปลี่ยนส่วนเพิ่มวัตถุดิบ CAN-010 ในสินค้า BAG-001 เป็น 25 บาท"])assert.equal(directBaseSurchargeCommand(q),null);
 });
+
+test("bulk active base modes ask choice, preserve legacy and disclose final component rounding",()=>{
+ const s=source(),p=s.catalog.data.products[0];p.basePricing={enabled:true,bases:[{sizeId:"s",price:"0.05",moq:"50",tiers:[]},{sizeId:"m",price:"",moq:"",tiers:[{min:"50",max:"99",price:"300"},{min:"100",max:"",price:"250"}]}],surcharges:{"cotton-8":"0.05","canvas-8":"20","canvas-10":""}};
+ const before=structuredClone(s.catalog.data),action={kind:"bulk_selling_price",patch:{percent:"10",products:[p.id]}};
+ assert.throws(()=>propose(s,action),/กรุณาเลือก/);
+ assert.throws(()=>propose(s,{...action,patch:{...action.patch,baseMode:"oops"}}));
+ const base=propose(s,{...action,patch:{...action.patch,baseMode:"base_only"}}),bp=(base.next as Catalog).products[0];
+ assert.equal(bp.basePricing?.bases[1].tiers[0].price,"330");assert.equal(bp.basePricing?.surcharges["canvas-8"],"20");
+ assert.equal(productPairs(bp).find(o=>o.sizeId==="m"&&o.materialId==="canvas-8")?.tiers[0].price,"350");
+ const both=propose(s,{...action,patch:{...action.patch,baseMode:"base_and_surcharge"}}),ap=(both.next as Catalog).products[0];
+ assert.equal(ap.basePricing?.surcharges["canvas-8"],"22");assert.equal(ap.basePricing?.surcharges["canvas-10"],"");
+ assert.equal(productPairs(ap).find(o=>o.sizeId==="s"&&o.materialId==="cotton-8")?.price,"0.12");
+ assert(both.proposal.changes.some(c=>c.before==="0.1"&&c.after==="0.12"&&c.label.includes("0.11")));
+ assert.equal(ap.basePricing?.bases[1].tiers[0].min,"50");assert.equal(ap.basePricing?.bases[1].tiers[1].max,"");
+ assert.deepEqual(ap.offers,before.products[0].offers);assert.deepEqual((both.next as Catalog).materials,before.materials);assert.deepEqual(s.catalog.data,before);
+ const missing=productPairs(ap).find(o=>o.sizeId==="m"&&o.materialId==="canvas-10")!;
+ assert.equal(missing.price,"");assert.equal(missing.moq,"50");assert.deepEqual(estimateCatalog(both.next as Catalog,p.id,"m","canvas-10",50),{state:"handoff"});
+});

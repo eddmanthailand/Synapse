@@ -28,3 +28,8 @@ test("operation playback routes to the exact supported screen",()=>{
  assert.equal(proposalVisualPlan({...action,action:{kind:"operation",patch:{operation:"catalog_publication",enabled:false}}}).path,"/admin/business-showcase-preview");
  assert.equal(proposalVisualPlan({...action,action:{kind:"operation",patch:{operation:"web_waiting",customerId:"abc"}}}).path,"/admin/customer-chat-preview?channel=web&customer=abc");
 });
+
+test("staff operation visual preview navigates to staff directory",()=>{
+ const p=proposalVisualPlan({action:{kind:"operation",patch:{operation:"staff_edit",id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",patch:{enabled:false}}},area:"operation",version:"test",title:"staff",changes:[{label:"Status",before:"active",after:"paused"}]});
+ assert.equal(p.path,"/admin/staff-preview");assert.equal(p.fields.length,1);
+});

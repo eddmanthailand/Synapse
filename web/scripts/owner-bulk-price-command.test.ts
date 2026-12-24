@@ -1,3 +1,8 @@
 import test from "node:test";import assert from "node:assert/strict";import {directBulkPriceCommand} from "../src/lib/owner-bulk-price-command";
 test("only explicit all-products and increases, including preview text",()=>{assert.deepEqual(directBulkPriceCommand("ขอปรับราคาขายสินค้าทุกรายการและทุกขั้นราคาเพิ่มขึ้น 10% ให้แสดงสรุปราคาเดิมและราคาใหม่เพื่อให้ตรวจสอบก่อนยืนยัน ไม่รวมวัตถุดิบ งานตกแต่งและต้นทุนภายใน ห้ามบันทึกเอง"),{kind:"bulk_selling_price",patch:{products:"all",percent:"10"}});assert.deepEqual(directBulkPriceCommand("ลดราคาวัตถุดิบทั้งหมด 5%"),{kind:"bulk_selling_price",patch:{materials:"all",percent:"-5"}});});
 test("complex or ambiguous commands require planner or clarification",()=>{for(const q of ["ปรับราคาสินค้า 10%","ปรับราคาต้นทุนสินค้าทุกรายการเพิ่ม 10%","สมมติปรับราคาขายสินค้าทุกรายการเพิ่ม 10%","เพิ่มราคาสินค้าทุกรายการ 10% ยกเว้น BAG-001","ปรับราคาสินค้าทุกรายการ 10%","เพิ่มราคาสินค้าทุกรายการ 10% และวัตถุดิบ 20%"])assert.equal(directBulkPriceCommand(q),null,q)});
+test("explicit active-base modes are distinct and contradictory mode stays uncertain",()=>{
+ assert.deepEqual(directBulkPriceCommand("ปรับราคาขายสินค้าทั้งหมดเพิ่มขึ้น 10% เฉพาะราคาฐาน คงส่วนเพิ่มเดิม ไม่รวมวัตถุดิบ"),{kind:"bulk_selling_price",patch:{products:"all",percent:"10",baseMode:"base_only"}});
+ assert.deepEqual(directBulkPriceCommand("ปรับราคาขายสินค้าทั้งหมดเพิ่มขึ้น 10% ทั้งราคาฐานและส่วนเพิ่มของสินค้า ไม่รวมวัตถุดิบ"),{kind:"bulk_selling_price",patch:{products:"all",percent:"10",baseMode:"base_and_surcharge"}});
+ assert.equal(directBulkPriceCommand("ปรับราคาขายสินค้าทั้งหมดเพิ่มขึ้น 10% เฉพาะราคาฐาน หรือทั้งราคาฐานและส่วนเพิ่ม"),null);
+});

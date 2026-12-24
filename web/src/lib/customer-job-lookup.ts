@@ -13,17 +13,17 @@ export function customerJobStatusIntent(text:string):StatusQuery|null{
 export type StatusLookup={kind:"matched";jobs:CustomerJobStatus[];more:boolean}|{kind:"none"|"unverified"|"unavailable"};
 // Caller derives channel/identity from authenticated Web Chat session or signed LINE
 // webhook + tenant/destination-scoped inbound row. Never accept these from request text.
-export async function readCustomerJobStatus(db:SupabaseClient,owner:string,channel:"web"|"line",identityKey:string,query:StatusQuery):Promise<StatusLookup>{
+export async function readCustomerJobStatus(db:SupabaseClient,owner:string,channel:"web"|"line",identityKey:string,query:StatusQuery,jobId:string|null=null):Promise<StatusLookup>{
  try{
   if(!owner||(channel==="web"?!validStatusJobId(identityKey):!/^U[0-9a-f]{32}$/i.test(identityKey)))return {kind:"unverified"};
-  const identity=await db.from("synapse_test_customer_identities").select("customer_id").eq("owner_id",owner).eq("channel",channel).eq("identity_key",identityKey).maybeSingle();
-  if(identity.error)return {kind:"unavailable"};
-  if(!identity.data||!validStatusJobId(identity.data.customer_id))return {kind:"unverified"};
-  let jobsQuery=db.from("synapse_test_jobs").select("job_number,status,due_date").eq("owner_user_id",owner).eq("customer_id",identity.data.customer_id).not("job_number","is",null).not("status","in","(request,quoted)");
-  if(query.numbers.length)jobsQuery=jobsQuery.in("job_number",query.numbers);
-  const rows=await jobsQuery.order("job_number",{ascending:false}).limit(jobStatusLimit+1);
-  if(rows.error)return {kind:"unavailable"};
-  const jobs=(rows.data??[]).flatMap(row=>{const projected=projectCustomerJobStatus(row);return projected?[projected]:[];});
+  if(jobId!==null&&!validStatusJobId(jobId))return {kind:"none"};
+  // One SQL statement/snapshot joins verified identity and tenant-scoped job.
+  const rows=await db.rpc("customer_job_public_lookup",{p_owner:owner,p_channel:channel,p_identity:identityKey,p_job:jobId,p_numbers:query.numbers});
+  if(rows.error||!rows.data)return {kind:"unavailable"};
+  if(rows.data.kind==="unverified")return {kind:"unverified"};
+  if(rows.data.kind==="none")return {kind:"none"};
+  if(rows.data.kind!=="matched"||!Array.isArray(rows.data.rows))return {kind:"unavailable"};
+  const jobs:CustomerJobStatus[]=rows.data.rows.flatMap((row:Parameters<typeof projectCustomerJobStatus>[0])=>{const projected=projectCustomerJobStatus(row);return projected?[projected]:[];});
   return jobs.length?{kind:"matched",jobs:jobs.slice(0,jobStatusLimit),more:jobs.length>jobStatusLimit}:{kind:"none"};
  }catch{return {kind:"unavailable"};}
 }

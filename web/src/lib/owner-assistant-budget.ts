@@ -1,6 +1,6 @@
 import {shopResponseKeys} from "@/lib/ai/shop-response-settings";
 /** One deterministic budget/selection gate before the paid model. No AI call here. */
-export type OwnerContextScope="business"|"catalog"|"customer"|"jobs"|"mixed";
+export type OwnerContextScope="business"|"catalog"|"customer"|"jobs"|"staff"|"mixed";
 type RecordData=Record<string,unknown>;
 const object=(v:unknown):RecordData=>v&&typeof v==="object"&&!Array.isArray(v)?v as RecordData:{};
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
@@ -21,7 +21,7 @@ export function scopeOwnerContext(source:RecordData,scope:OwnerContextScope):Rec
  const permanent=object(source.permanent);
  const catalogKeys=["products","materials","families","decorations","salesPolicy","presentation"];
  const businessKeys=["date","profileFields","profile","hours","holidays"];
- const fields=scope==="business"?businessKeys:scope==="catalog"?["date","profile",...catalogKeys]:scope==="jobs"?["date"]:scope==="customer"?["date","profile","hours","salesPolicy","products","materials","decorations"]:Object.keys(permanent);
+ const fields=scope==="business"?businessKeys:scope==="catalog"?["date","profile",...catalogKeys]:(scope==="jobs"||scope==="staff")?["date"]:scope==="customer"?["date","profile","hours","salesPolicy","products","materials","decorations"]:Object.keys(permanent);
  const retained=Object.fromEntries(fields.filter(key=>Object.hasOwn(permanent,key)).map(key=>[key,permanent[key]]));
  const omitted=Object.keys(permanent).filter(k=>!Object.hasOwn(retained,k));
  return {...source,permanent:retained,contextCoverage:{scope,omitted,partial:omitted.length>0}};

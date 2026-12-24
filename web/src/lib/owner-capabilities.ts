@@ -8,7 +8,7 @@ export const ownerCapabilities = {
  customers: {label:"ลูกค้าและ Chat",path:"/admin/customer-chat-preview",aliases:["ลูกค้าและ chat","ลูกค้าและแชต","ลูกค้าและแชท","แชต","แชท","ลูกค้า"],actions:["line_draft","line_push","line_copy","customer_import","customer_create","crm_link","crm_profile","crm_manager_link","quote_request_state","customer_search","line_control","line_quota_read","chat_sound"]},
  jobs: {label:"จัดการงาน",path:"/admin/jobs-preview",aliases:["จัดการงาน","งาน","จ๊อบ","job","รายการงาน"],actions:["job_search","job_create_request","job_edit_details","job_mark_quoted","job_confirm_order","job_set_status","job_add_event","job_add_step","job_edit_workflow","job_reassign_customer","job_set_job_photo","job_create_direct","job_production_draft","job_set_step_done","job_add_payment","job_verify_payment","job_evidence_upload","job_evidence_download","job_chat_history"]},
  webchat: {label:"Web Chat",path:"/admin/customer-chat-preview?channel=web",aliases:["web chat","เว็บแชต","เว็บแชท","แชตหน้าร้าน"],actions:["webchat_reply","web_waiting","web_sender","crm_profile","crm_manager_link","quote_request_state"]},
- staff: {label:"พนักงานและสิทธิ์",path:"/admin/staff-preview",aliases:["พนักงานและสิทธิ์","ทะเบียนทีม","รายชื่อทีม","ผู้รับผิดชอบ","พนักงาน"],actions:["staff_read"]},
+ staff: {label:"พนักงานและสิทธิ์",path:"/admin/staff-preview",aliases:["พนักงานและสิทธิ์","ทะเบียนทีม","รายชื่อทีม","ผู้รับผิดชอบ","พนักงาน"],actions:["staff_read","staff_create","staff_edit","staff_pause","staff_restore"]},
  credits: {label:"AI Credit",path:"/admin/ai-credit-preview",aliases:["ai credit","เครดิต ai","เครดิต"],actions:["credit_read","credit_history","usage_history"]},
 } as const;
 export type OwnerScreen=keyof typeof ownerCapabilities;
