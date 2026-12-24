@@ -26,7 +26,11 @@ export async function POST(request:Request){
   if(!response.ok)return response;
   const saved=await response.json(),actual=await snapshot(ctx.db,ctx.owner);
   if(actual[proposal.area].updated_at!==saved.updatedAt)return error("บันทึกแล้วแต่ข้อมูลเปลี่ยนระหว่างตรวจสอบ กรุณาโหลดใหม่",409);
-  const db=testServer();if(db)await db.from("owner_assistant_messages").insert({owner_id:ctx.owner,request_id:crypto.randomUUID(),role:"notice",body:"บันทึกแล้ว: "+proposal.title+" · "+proposal.changes.map(c=>c.label).join(", ").slice(0,500)});
+  const db=testServer();if(db){
+   const source=typeof body.sourceRequestId==="string"&&/^[0-9a-f-]{36}$/i.test(body.sourceRequestId)?await db.from("owner_assistant_messages").select("request_id,conversation_id,actor_id").eq("owner_id",ctx.owner).eq("actor_id",ctx.owner).eq("role","assistant").eq("request_id",body.sourceRequestId).maybeSingle():null;
+   const original=source?.data;
+   await db.from("owner_assistant_messages").insert({owner_id:ctx.owner,request_id:original?.request_id??crypto.randomUUID(),...(original?{actor_id:original.actor_id,conversation_id:original.conversation_id}:{}),role:"notice",body:"บันทึกแล้ว: "+proposal.title+" · "+proposal.changes.map(c=>c.label).join(", ").slice(0,500)});
+  }
   return Response.json({...saved,ok:true});
  }catch(e){return error(e instanceof Error?e.message:"บันทึกไม่สำเร็จ");}
 }
