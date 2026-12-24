@@ -47,6 +47,8 @@
 
 | B08 | Split weekday hours across menu | Actual confirmed Monday 09:00–12:00 and 13:00–18:00; DB readback exact at 2026-12-24T13:50:24.779+00:00. Tue–Fri 09–18, Sat appointment, Sun closed, exceptions and price policy unchanged. Updated proposal text and real day/exception/holiday visual anchors; targeted 12/12 tests passed. |
 
+| B09 | Special date Buddhist year and followup restore | Actual 5 Jan 2570 → 2027-01-05 exception 10–15 confirmed, DB exact. Followup “เปลี่ยนใจ...กลับไปใช้ตารางประจำสัปดาห์” correctly proposed removal; confirmed and DB exceptions returned empty, Monday split and Tuesday regular unchanged. Human readable preview before/after. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
