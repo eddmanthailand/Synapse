@@ -57,6 +57,9 @@
 
 | J04 | Job step and audit | Actual step “ตัดผ้า” assigned QA ตัด and initial done=false, first update reviewer caught wrong step ID; typed exact-name resolution and deterministic ID validation added, only unique actual step accepted. Confirmed done=true, job status stayed confirmed, event step_state false→true actor owner, updated 2026-12-24T14:06:58.795836+00:00. |
 
+| J05 | Duplicate job step no-op and local audit time | Asked same done status again, assistant correctly did not offer a write. DB events remained 5 and same updated_at/state_changed_at. First answer reported UTC (clearly labeled), added Thai timezone evidence; actual read-only followup correctly answered 24 Dec 2569 21:06:58 Thai and overall status confirmed. |
+| Latest responsive | 4774492 isolated webpack fixture | 40/40 five viewports again passed, after job/CRM/image updates (mock data); latest step resolver/time code tests targeted passed. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
