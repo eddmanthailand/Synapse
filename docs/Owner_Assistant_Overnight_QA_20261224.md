@@ -60,6 +60,9 @@
 | J05 | Duplicate job step no-op and local audit time | Asked same done status again, assistant correctly did not offer a write. DB events remained 5 and same updated_at/state_changed_at. First answer reported UTC (clearly labeled), added Thai timezone evidence; actual read-only followup correctly answered 24 Dec 2569 21:06:58 Thai and overall status confirmed. |
 | Latest responsive | 4774492 isolated webpack fixture | 40/40 five viewports again passed, after job/CRM/image updates (mock data); latest step resolver/time code tests targeted passed. |
 
+| C07 | CSV import preview | Chrome extension file attachment blocked before data transmission because file URL access disabled; user informed. Actual synthetic CSV parsed and complete owner-scoped DB read-only duplicate preview correctly returned existing-name row review and new row new. Isolated responsive browser fixture now exercises actual UI file chooser/CSV parser, mocked server preview and selecting only new row; 40/40 across five viewports. Actual browser-to-DB file import remains pending permission. |
+| B10 | Competing stale proposals | Actual two proposals prepared from same version, B saved, A attempted afterward. A rejected with “ข้อมูลเปลี่ยนแล้ว กรุณาตรวจใหม่”; form/DB held B exact confirmed value and version 2026-12-24T14:18:15.299+00:00. Updated UI to disable stale retry and show only card error; strict exact-text instructions added. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
