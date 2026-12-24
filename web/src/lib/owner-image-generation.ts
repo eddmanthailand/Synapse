@@ -39,7 +39,7 @@ export function newProductFromImage(catalog:Catalog,draft:ImageProductDraft,asse
 }
 
 /** A model can propose an image workflow but cannot bill, publish, or choose an unverified product. */
-export type OwnerImagePlan={mode:"generate"|"edit"|"use_latest";prompt:string;draft?:ImageProductDraft;target?:string};
+export type OwnerImagePlan={mode:"generate"|"edit"|"use_latest";prompt:string;draft?:ImageProductDraft;target?:string;imageId?:string};
 export function validateOwnerImagePlan(raw:unknown,catalog:Catalog):OwnerImagePlan|null{
  if(!raw||typeof raw!=="object")return null;const r=raw as Record<string,unknown>;
  if(!["generate","edit","use_latest"].includes(String(r.mode))||typeof r.prompt!=="string"||r.prompt.length>4000||(r.mode!=="use_latest"&&!r.prompt.trim()))return null;
