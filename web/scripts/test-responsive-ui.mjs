@@ -92,8 +92,8 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
      if(size==="laptop"){const dt=await page.evaluateHandle(()=>{const d=new DataTransfer();d.items.add(new File(["อีกไฟล์"],"drag.txt",{type:"text/plain"}));return d;});await page.locator(".owner-assistant-compose").dispatchEvent("drop",{dataTransfer:dt});await page.getByText("drag.txt",{exact:false}).waitFor();}
      await textbox.dispatchEvent("keydown",{key:"Enter",isComposing:true});assert.equal(await textbox.inputValue(),"ทดสอบระบบ");
      await page.getByRole("button",{name:"ส่งข้อความ"}).click();await page.getByText("รับข้อความทดสอบแล้วค่ะ").waitFor();assert.equal(sent.message,"ทดสอบระบบ");assert.equal(sent.attachments[0].text,"test fixture");
-     await page.getByRole("button",{name:"ตัวเลือกบทสนทนา"}).click();await page.getByRole("button",{name:/ดูบทสนทนาเดิม/}).click();await page.getByText("ประวัติเดิม").waitFor();
-     await page.getByRole("button",{name:"ตัวเลือกบทสนทนา"}).click();await page.getByRole("button",{name:"เริ่มบทสนทนาใหม่"}).click();await page.getByRole("heading",{name:"ให้ช่วยอะไรดีคะ?"}).waitFor();
+     await page.getByRole("button",{name:/โหลดบทสนทนาก่อนหน้า/}).click();await page.getByText("ประวัติเดิม").waitFor();
+     await page.getByRole("button",{name:"เริ่มบทสนทนาใหม่"}).click();await page.getByRole("heading",{name:"ให้ช่วยอะไรดีคะ?"}).waitFor();
     }else{
      const owner=screen.startsWith("owner-"),label=owner?"เมนู Owner":"เมนู Super Admin",side=page.locator(owner?"#owner-preview-sidebar":"#admin-preview-sidebar"),nav=page.getByRole("button",{name:label,exact:true});
      if(width<=900){
@@ -168,7 +168,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
       assert.equal(assistantWrites,1);assert.equal(profileData.ai_preliminary_estimates,"on");
       await page.screenshot({path:join(resultDir,size+"-owner-harness-confirm.png")});
       await page.getByRole("button",{name:"ปิด AI ผู้ช่วย"}).click();
-      await page.reload();await priceSwitch.waitFor();await page.getByRole("status",{name:"โหลดข้อมูลที่บันทึกแล้ว"}).waitFor();assert(await priceSwitch.isChecked());
+      if(width>=1024&&width>height){const routed=new URL(page.url());assert.equal(routed.pathname,"/admin/business-form-preview");assert.equal(routed.hash,"#section-6");await page.goto(base+"/owner-responsive-local-check?screen=owner-profile#section-6",{waitUntil:"networkidle"});}else await page.reload();await priceSwitch.waitFor();await page.getByRole("status",{name:"โหลดข้อมูลที่บันทึกแล้ว"}).waitFor();assert(await priceSwitch.isChecked());
       if(width<=900){await page.getByRole("combobox",{name:"หัวข้อข้อมูลธุรกิจ"}).selectOption("7");assert(await page.getByRole("heading",{name:"ความเป็นส่วนตัว",exact:true}).isVisible());}
      }
     }

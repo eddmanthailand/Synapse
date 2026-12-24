@@ -17,13 +17,13 @@ test("Owner mobile chat has clean composer with three icon buttons and no expose
  assert.match(html,/aria-label="เพิ่มเครื่องมือ"/);
  assert.match(html,/aria-label="พูดเป็นข้อความ"/);
  assert.match(html,/aria-label="ส่งข้อความ"/);
- assert.match(html,/aria-label="ตัวเลือกบทสนทนา"/);
+ assert.match(html,/เริ่มบทสนทนาใหม่/);
  assert.match(html,/aria-expanded="false"/);
  assert.match(html,/placeholder="พิมพ์ข้อความ…"/);
- for(const label of ["สร้าง / แก้ไขภาพ","เลือกลูกค้า","เริ่มบทสนทนาใหม่","ดูบทสนทนาเดิม","เปิดแจ้งเตือน","ติดตั้ง AI ผู้ช่วย"])assert.ok(!html.includes(">"+label+"<"),label);
+ for(const label of ["สร้าง / แก้ไขภาพ","เลือกลูกค้า","ดูบทสนทนาเดิม","เปิดแจ้งเตือน","ติดตั้ง AI ผู้ช่วย"])assert.ok(!html.includes(">"+label+"<"),label);
  assert.match(html,/ใช้ AI Credit/);
  const source=readFileSync("src/components/owner-assistant-chat.tsx","utf8");
- for(const handler of ["fileInput.current?.click()","setImagesOpen(v=>!v)","void loadRooms()","void newConversation()","void loadEarlier(true)","onSubmit={send}","onDrop={"])assert.ok(source.includes(handler),handler);
+ for(const handler of ["fileInput.current?.click()","setImagesOpen(v=>!v)","void loadRooms()","void newConversation()","void loadEarlier(!hasEarlier)","onSubmit={send}","onDrop={"])assert.ok(source.includes(handler),handler);
 });
 test("Owner mobile workspace exposes one collapsed menu, retains shared route links and sub-section selector",()=>{
  const html=workspace();
