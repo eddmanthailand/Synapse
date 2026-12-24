@@ -1,3 +1,5 @@
+import {recordAssistantReceipt} from "@/lib/owner-assistant-delivery";
+import {testServer} from "@/lib/ai/test-server";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
 import {
   emptyCatalog,
@@ -60,6 +62,8 @@ export async function PUT(request: Request) {
     return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
   }
   const version=input&&typeof input==="object"&&"expectedUpdatedAt" in input?input.expectedUpdatedAt:undefined;
+  const receipt=input&&typeof input==="object"&&"assistantImageReceipt" in input?input.assistantImageReceipt:undefined;
+  if(input&&typeof input==="object"&&"assistantImageReceipt" in input)delete (input as Record<string,unknown>).assistantImageReceipt;
   if(input&&typeof input==="object"&&"expectedUpdatedAt" in input)delete (input as Record<string,unknown>).expectedUpdatedAt;
   const validation = validateCatalog(input);
   if (validation) return Response.json({ error: validation }, { status: 400 });
@@ -116,7 +120,13 @@ export async function PUT(request: Request) {
   const updatedAt=new Date().toISOString(),data={...catalog,presentation:old?.data?.presentation??catalog.presentation};
   const row={owner_id:ctx.owner,template_id:ctx.template,data,updated_at:updatedAt};
   const write=old?await ctx.client.from("business_catalog_template_sandbox").update({data,updated_at:updatedAt}).eq("owner_id",ctx.owner).eq("template_id",ctx.template).eq("updated_at",old.updated_at).select("updated_at").maybeSingle():await ctx.client.from("business_catalog_template_sandbox").insert(row).select("updated_at").maybeSingle();
-  return write.error||!write.data?Response.json({error:"บันทึกไม่สำเร็จหรือข้อมูลเปลี่ยน กรุณาโหลดใหม่"},{status:409}):Response.json({ok:true,updatedAt:write.data.updated_at});
+  if(write.error||!write.data)return Response.json({error:"บันทึกไม่สำเร็จหรือข้อมูลเปลี่ยน กรุณาโหลดใหม่"},{status:409});
+  let receiptSaved:boolean|undefined;
+  if(receipt&&typeof receipt==="object"&&"requestId" in receipt&&"productId" in receipt&&"imageId" in receipt&&typeof receipt.requestId==="string"&&/^[0-9a-f-]{36}$/i.test(receipt.requestId)&&typeof receipt.productId==="string"&&typeof receipt.imageId==="string"){
+    const p=data.products.find(p=>p.id===receipt.productId),previous=old?.data?.products?.find((p:{id:string})=>p.id===receipt.productId),db=testServer();
+    if(db&&p?.images?.some(i=>i.id===receipt.imageId)&&!previous?.images?.some((i:{id:string})=>i.id===receipt.imageId)&&added.includes(receipt.imageId))receiptSaved=await recordAssistantReceipt(db,ctx.owner,receipt.requestId,"บันทึกแล้ว: "+(previous?"เพิ่มภาพสินค้า ":"สร้างสินค้าพร้อมภาพ ")+p.name);else receiptSaved=false;
+  }
+  return Response.json({ok:true,updatedAt:write.data.updated_at,receiptSaved});
 }
 
 /** Update presentation only; compare the record version and preserve all products/materials. */
