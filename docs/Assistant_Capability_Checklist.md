@@ -74,3 +74,9 @@
 - QA สอง migration: ตรวจ RLS/grants, ทดสอบ insert → marked (ล้าง token), cascade, ป้องกัน URL ซ้ำและ host ไม่ถูกต้อง, unlink; rollback เทสทั้งหมดเหลือแถวจำลอง 0. EDD mapping เดิมถูกเก็บถาวรและอ่านกลับทั้งสอง channel. ยังไม่มี token จาก webhook เวอร์ชันใหม่ จึงยังไม่อ้างว่า LINE แสดงอ่านจริงแล้ว.
 
 - Owner Assistant Budget Gate: คำสั่งที่ parse ได้และคำตอบต่อเนื่องที่มี structured state ไม่เรียกโมเดล; สำหรับคำถามอื่นเลือก scope ตามข้อความ, คงข้อความล่าสุดและไฟล์แนบเดิม, ย่อประวัติ/ข้อมูลที่ไม่เกี่ยวข้องตามลำดับพร้อม contextCoverage; เก็บ identity และเลขคำขออ้างอิง; ไม่เพิ่มเพดาน 10 บาท. หากข้อมูลยังไม่พอดีให้ถามเจาะหัวข้อโดยไม่จองเครดิต ไม่แจ้งว่าผู้ใช้เครดิตหมด. ไม่นับผล dry-run ว่าโมเดลตอบจริง.
+
+
+### 2026-12-24 Owner assistant multi-agent checkpoint (local only)
+- Planner uses configured backup model (main if absent); reads the shared Owner menu/action registry and the actual business form section metadata. Its typed plan selects domains, profile field keys and search terms. Main uses the configured main model. Reviewer independently checks analysis and proposed changes, fails closed on unapproved proposals; existing server validation and Owner confirmation remain required. Explicit deterministic commands remain model-free.
+- Each model stage uses an independently reserved/settled deterministic ledger ID; current model pricing caps are derived from OpenRouter model catalog and used for both reservation and provider limits. 10 THB per-stage internal reserve ceiling retained; markup from Super Admin. No production push/deploy or DB migration.
+- TypeScript passed. Live model routing, review and real owner acceptance are still pending. Do not claim complete Assistant parity. Next: replay the intake analysis question on local preview or Cloud Codex authorized test environment, inspect model-stage usage, test stale proposals, retry/idempotency, cross-menu reads, typed plan selection for ambiguous language and review rejection.

@@ -93,13 +93,23 @@ function minimalOwnerContext(data:RecordData):RecordData{
  const ctx=object(reduced.context),fields=list(ctx.fields).map(row=>{const r=object(row);return {key:r.key,label:r.label,value:typeof r.value==="string"?r.value.slice(0,30):r.value}});
  return {...reduced,context:{...ctx,fields,notes:undefined},history:compactHistory(data.history,1,0,120),permanent:result,operationContext:reduced.operationContext?nextOp:undefined,customerContext:reduced.customerContext?nextCustomer:undefined,capabilities:list(data.capabilities).map(row=>{const r=object(row);return {page:r.page,path:r.path}}),contextCoverage:{...coverage,partial:true,trimmed:["history","formNotes","catalogIndexDetails","profileOverview","otherRooms","quoteDetails","olderCustomerMessages","capabilityDetails"]}};
 }
-export function estimateOwnerReserve(system:string,input:string,maxTokens:number,rate:number,multiplier:number,images:number){
- return Math.ceil((bytes(system+input)+1024+images*2048)*rate*multiplier+maxTokens*2*rate*multiplier+images*.001*rate*multiplier*1e6);
+export type OwnerPriceCaps={prompt:number;completion:number;image:number;request:number};
+export const defaultOwnerPriceCaps:OwnerPriceCaps={prompt:1,completion:2,image:.001,request:0};
+/** Catalog prices are USD/token. Convert to USD/million, allowing provider headroom while
+ * retaining the same provider price ceiling in both the reservation and actual request. */
+export function ownerModelPriceCaps(raw:unknown):OwnerPriceCaps{
+ const p=object(raw),valid=(v:unknown)=>typeof v==="string"||typeof v==="number"?Number(v):NaN;
+ const prompt=valid(p.prompt),completion=valid(p.completion);if(!Number.isFinite(prompt)||prompt<=0||!Number.isFinite(completion)||completion<=0)return defaultOwnerPriceCaps;
+ const cacheWrite=valid(p.input_cache_write),promptCap=Math.max(prompt,Number.isFinite(cacheWrite)?cacheWrite:0)*2e6,completionCap=completion*2e6;
+ return {...defaultOwnerPriceCaps,prompt:Math.min(defaultOwnerPriceCaps.prompt,promptCap),completion:Math.min(defaultOwnerPriceCaps.completion,completionCap)};
 }
-export function fitOwnerAssistantBudget({data,scope,system,rate,multiplier,images=0,limit=OWNER_ASSISTANT_MAX_MICROTHB,maxText=OWNER_CONTEXT_LIMIT}:{data:RecordData;scope:OwnerContextScope;system:string;rate:number;multiplier:number;images?:number;limit?:number;maxText?:number}){
+export function estimateOwnerReserve(system:string,input:string,maxTokens:number,rate:number,multiplier:number,images:number,caps:OwnerPriceCaps=defaultOwnerPriceCaps){
+ return Math.ceil((bytes(system+input)+1024+images*2048)*caps.prompt*rate*multiplier+maxTokens*caps.completion*rate*multiplier+images*caps.image*rate*multiplier*1e6+caps.request*rate*multiplier*1e6);
+}
+export function fitOwnerAssistantBudget({data,scope,system,rate,multiplier,images=0,limit=OWNER_ASSISTANT_MAX_MICROTHB,maxText=OWNER_CONTEXT_LIMIT,caps=defaultOwnerPriceCaps}:{data:RecordData;scope:OwnerContextScope;system:string;rate:number;multiplier:number;images?:number;limit?:number;maxText?:number;caps?:OwnerPriceCaps}){
  if(!Number.isFinite(rate)||rate<=0||!Number.isFinite(multiplier)||multiplier<=0)return null;
  const scoped=scopeOwnerContext(data,scope);
  const candidates:[RecordData,number,number][]=[[scoped,1500,0],[compactOwnerContext(scoped,1),1100,1],[compactOwnerContext(scoped,2),700,2],[minimalOwnerContext(scoped),700,3]];
- for(const [candidate,maxTokens,level] of candidates){const input=JSON.stringify(candidate);const reserve=estimateOwnerReserve(system,input,maxTokens,rate,multiplier,images);if(bytes(input)<=maxText&&reserve>0&&reserve<=limit)return {input,maxTokens,reserve,level,coverage:candidate.contextCoverage};}
+ for(const [candidate,maxTokens,level] of candidates){const input=JSON.stringify(candidate);const reserve=estimateOwnerReserve(system,input,maxTokens,rate,multiplier,images,caps);if(bytes(input)<=maxText&&reserve>0&&reserve<=limit)return {input,maxTokens,reserve,level,coverage:candidate.contextCoverage};}
  return null;
 }
