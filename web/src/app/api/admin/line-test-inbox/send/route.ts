@@ -1,3 +1,4 @@
+import {recordAssistantDelivery} from "@/lib/owner-assistant-delivery";
 import { createClient } from "@supabase/supabase-js";
 import { getTestOwner } from "@/lib/line/test-owner";
 import { resolveTestDestination } from "@/lib/line/test-account";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   if (saved.author !== "owner" || saved.line_user_id !== input.userId || saved.body !== input.text)
     return Response.json({ error: "รหัสข้อความนี้ถูกใช้กับข้อความอื่นแล้ว" }, { status: 409 });
   if (saved.status === "accepted" || saved.status === "failed")
-    return Response.json({ status: saved.status });
+    return Response.json({ status: saved.status,receiptSaved:saved.status==="accepted"?await recordAssistantDelivery(server,ctx.owner,input.requestId,"line"):undefined });
   if (!retryWindowOpen(saved.created_at))
     return Response.json({ status: "unknown", expired: true });
   const result = await sendTestPush(input, token);
@@ -58,5 +59,5 @@ export async function POST(request: Request) {
   if (update) return Response.json({ status: "unknown" }, { status: 503 });
   // A concurrent accepted retry takes precedence over a failed or ambiguous response.
   const { data: final } = await scoped();
-  return Response.json({ status: final?.status ?? "unknown" });
+  return Response.json({ status: final?.status ?? "unknown",receiptSaved:final?.status==="accepted"?await recordAssistantDelivery(server,ctx.owner,input.requestId,"line"):undefined });
 }

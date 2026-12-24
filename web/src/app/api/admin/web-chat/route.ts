@@ -1,3 +1,4 @@
+import {recordAssistantDelivery} from "@/lib/owner-assistant-delivery";
 import {createClient,hasSupabaseConfig} from "@/lib/supabase/server";
 import {catalogServer} from "@/lib/catalog/public-test";
 import {NextRequest,NextResponse} from "next/server";
@@ -31,11 +32,12 @@ export async function POST(request:NextRequest){
  const ctx=await context();if(!ctx)return response({error:"unauthorized"},403);
  const input=await request.json().catch(()=>null);
  if(!input||typeof input.customer!=="string"||typeof input.body!=="string"||!input.body.trim()||input.body.length>8000||typeof input.request_id!=="string"||!/^[a-f0-9-]{36}$/i.test(input.request_id))return response({error:"invalid"},400);
- const prior=await ctx.db.from("web_chat_messages").select("id,customer_id,author,body").eq("owner_id",ctx.owner).eq("id",input.request_id).maybeSingle();if(prior.error)return response({error:"unavailable"},503);if(prior.data)return prior.data.customer_id===input.customer&&prior.data.author==="owner"&&prior.data.body===input.body.trim()?response({ok:true}):response({error:"request conflict"},409);
+ const success=async()=>response({ok:true,receiptSaved:await recordAssistantDelivery(ctx.db,ctx.owner,input.request_id,"web")});
+ const prior=await ctx.db.from("web_chat_messages").select("id,customer_id,author,body").eq("owner_id",ctx.owner).eq("id",input.request_id).maybeSingle();if(prior.error)return response({error:"unavailable"},503);if(prior.data)return prior.data.customer_id===input.customer&&prior.data.author==="owner"&&prior.data.body===input.body.trim()?await success():response({error:"request conflict"},409);
  const updated=await ctx.db.from("web_chat_customers").update({waiting:true}).eq("owner_id",ctx.owner).eq("id",input.customer).select("id").maybeSingle();
  if(updated.error||!updated.data)return response({error:"unknown customer"},404);
  const saved=await ctx.db.from("web_chat_messages").insert({id:input.request_id,owner_id:ctx.owner,customer_id:input.customer,author:"owner",sender_actor_id:ctx.owner,body:input.body.trim()});
- if(saved.error){const again=await ctx.db.from("web_chat_messages").select("customer_id,author,body").eq("owner_id",ctx.owner).eq("id",input.request_id).maybeSingle();if(!again.error&&again.data&&again.data.customer_id===input.customer&&again.data.author==="owner"&&again.data.body===input.body.trim())return response({ok:true});return response({error:"unavailable"},503)}return response({ok:true});
+ if(saved.error){const again=await ctx.db.from("web_chat_messages").select("customer_id,author,body").eq("owner_id",ctx.owner).eq("id",input.request_id).maybeSingle();if(!again.error&&again.data&&again.data.customer_id===input.customer&&again.data.author==="owner"&&again.data.body===input.body.trim())return await success();return response({error:"unavailable"},503)}return await success();
 }
 export async function PATCH(request:NextRequest){
  if(request.headers.get("origin")!==webChatOrigin)return response({error:"origin"},403);
