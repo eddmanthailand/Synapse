@@ -36,6 +36,8 @@
 | P03 | Semantic natural-language image → product | Actual second flow: “อยากได้รูปตัวอย่าง...แล้วนำไปทำรายการสินค้าใหม่” went through typed imagePlan, reviewer checked disabled-draft policy, dedicated image panel used configured Sunburst and Owner low/1:1. Actual image ID 6fc60562-7af4-4795-882e-b6e81331e0b7 cost USD 0.025065 / 5.013 credits, product QA-IMG-02 ID 7f28f622-6660-4157-8a6b-d26628e46012 with one image, exact name/description, disabled and zero offers, verified database. |
 | QA code | 7534c7a | 149/149 TS + 23/23 MJS and isolated webpack Build passed; latest receipt work after this is being tested separately. |
 
+| P04 | Semantic reuse of latest ready image | Actual command “ใช้รูป...ล่าสุด ไม่ต้องสร้างรูปซ้ำ” first blocked by reviewer, fixed pinned latest asset and trusted UI guarantees. Confirmed new disabled QA-IMG-03 ID c526fec1-ead4-4f47-a31c-dfa1ddd5c63c with one image and zero offers; image work count remained 2, so no new image generation occurred. Linked receipt request 58efbca4-e343-41a8-b668-934e17550989 persists after reload. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
