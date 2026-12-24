@@ -23,3 +23,6 @@ test("same-timestamp atomic request places Owner question before AI reply even w
  assert.deepEqual(chronologicalHistory(rows).map(m=>m.body),["ถามเก่า","ตอบเก่า","ถาม","ตอบ"]);
  assert.equal(rows[0].body,"ถาม");
 });
+
+import {mergeConversationTimeline} from "../src/lib/owner-assistant-conversations";
+test("polling does not move local navigation exchange after the next user question",()=>{const a={id:"a:user",text:"A"},b={id:"a:assistant",text:"answer A"},nav={id:undefined,text:"open menu"},navReply={id:undefined,text:"opened"},c={id:"c:user",text:"C"},d={id:"c:assistant",text:"answer C"};assert.deepEqual(mergeConversationTimeline([a,b,nav,navReply,c],[a,b,c,d]),[a,b,nav,navReply,c,d]);});

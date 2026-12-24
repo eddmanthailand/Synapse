@@ -56,3 +56,12 @@ export function answeredTurnIndex(newest:Message[],max=12){
 export function referencedAnsweredTurns(newest:Message[],references:string[]){
  return [...new Set(references)].slice(0,3).flatMap(id=>{const answer=newest.find(m=>m.role==="assistant"&&m.request_id===id);if(!answer)return [];const question=newest.find(m=>m.role==="user"&&m.request_id===id);return [{requestId:id,question:question?.body??"",answer:answer.body}];});
 }
+
+/** Maintain local deterministic turns between their nearest persisted anchors when polling history. */
+export function mergeConversationTimeline<T extends {id?:string}>(prior:T[],server:T[]):T[]{
+ const index=new Map(server.flatMap((m,i)=>m.id?[[m.id,i] as const]:[]));
+ if(!prior.some(m=>m.id&&index.has(m.id)))return [...server,...prior];
+ const prefix:T[]=[],buckets=new Map<number,T[]>();let anchor=-1;
+ for(const m of prior){const known=m.id?index.get(m.id):undefined;if(known!==undefined){anchor=known;continue;}if(anchor<0)prefix.push(m);else{const bucket=buckets.get(anchor)??[];bucket.push(m);buckets.set(anchor,bucket);}}
+ return [...prefix,...server.flatMap((m,i)=>[m,...(buckets.get(i)??[])])];
+}

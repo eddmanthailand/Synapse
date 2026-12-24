@@ -1,4 +1,5 @@
 "use client";
+import {mergeConversationTimeline} from "@/lib/owner-assistant-conversations";
 import {describeJobProposalFields,type JobPreviewField} from "@/lib/owner-job-assistant";
 import {catalogLinkCommand,catalogSearchCommand,creditHistoryCommand,creditHistorySummary,customerSearchCommand,filterOwnerCustomers} from "@/lib/owner-read-actions";
 import {imageCommand,imageProductDraftCommand,type OwnerImagePlan} from "@/lib/owner-image-generation";
@@ -69,8 +70,7 @@ export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,util
    if(!previousId||changed){const pending=sessionStorage.getItem("synapse-pending-availability:"+data.conversationId);setPendingAvailability(pending==="closed"||pending==="open"?pending:null);historyOffset.current=data.nextOffset;archiveOffset.current=0;setHasEarlier(data.hasMore);setArchiveMore(true);expandedHistory.current=false;}else if(!expandedHistory.current){setHasEarlier(data.hasMore);historyOffset.current=data.nextOffset;}
    setMessages(previous=>{
     const prior=changed?[]:previous,fromServer=data.messages.map(m=>{const next=historyMessage(m);return prior.find(p=>p.id===next.id)??next;});
-    const ids=new Set(fromServer.map(m=>m.id));const first=prior.findIndex(p=>p.id&&ids.has(p.id));
-    const merged=first>=0?[...prior.slice(0,first),...fromServer,...prior.slice(first).filter(p=>!p.id||!ids.has(p.id))]:[...fromServer,...prior];
+    const merged=mergeConversationTimeline(prior,fromServer);
     const next=expandedHistory.current?merged:merged.slice(-40);
     return next.length===previous.length&&next.every((m,i)=>m===previous[i])?previous:next;
    });
