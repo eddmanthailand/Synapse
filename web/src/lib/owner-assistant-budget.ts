@@ -1,3 +1,4 @@
+import {shopResponseKeys} from "@/lib/ai/shop-response-settings";
 /** One deterministic budget/selection gate before the paid model. No AI call here. */
 export type OwnerContextScope="business"|"catalog"|"customer"|"jobs"|"mixed";
 type RecordData=Record<string,unknown>;
@@ -41,7 +42,7 @@ function compactOwnerContext(data:RecordData,level:1|2):RecordData{
   // Retain pertinent field values; untouched fields are not automatically invented.
   if(scope==="mixed"||scope==="customer") {
    const p=object(result.profile);
-   const keys=scope==="customer"?["name","type","service_area","intake","workflow","contact","ai_rules","hours"]:Object.keys(p).slice(0,12);
+   const keys=scope==="customer"?["name","type","service_area","intake","workflow","contact","ai_rules","hours",...shopResponseKeys]:Object.keys(p).slice(0,12);
    result.profile=Object.fromEntries(keys.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]]));
   }
  }

@@ -1,3 +1,4 @@
+import {shopResponseKeys} from "@/lib/ai/shop-response-settings";
 import {businessSections} from "@/lib/owner-business-sections";
 import {ownerCapabilities} from "@/lib/owner-capabilities";
 import {profileLabels} from "@/lib/owner-assistant-context";
@@ -23,3 +24,6 @@ export const reviewerSystem=`คุณคือผู้ตรวจคำตอ
 export function parseReview(raw:unknown):{approved:boolean;reason:string}|null{if(!raw||typeof raw!=="object")return null;const r=raw as Record<string,unknown>;return typeof r.approved==="boolean"&&typeof r.reason==="string"&&(r.approved||!!r.reason.trim())?{approved:r.approved,reason:r.reason.slice(0,1000)}:null;}
 
 export function replyDraftIssue(plan:OwnerPlan|null,raw:unknown,channel?:"web"|"line"){const a=raw&&typeof raw==="object"?raw as Record<string,unknown>:{};if(!plan?.replyDraft)return null;if(!channel)return a.lineReply?"ไม่พบห้องลูกค้าที่ตรวจสอบแล้ว":null;if(plan.replyDraft!=="selected"&&plan.replyDraft!==channel)return "ช่องทางที่ Owner ระบุไม่ตรงกับห้องที่เลือก";if(a.replyNeedsInfo===true&&!a.lineReply)return null;return typeof a.lineReply==="string"&&a.lineReply.trim()&&a.lineReply.length<=5000?null:"ยังไม่มีข้อความ lineReply สำหรับการ์ดตรวจและยืนยันส่ง";}
+
+/** Related reply policies and workflow are evidence, not an instruction to change those fields. */
+export function expandOwnerProfileFields(fields:string[]){const group=["intake","ai_rules",...shopResponseKeys];return [...new Set(fields.some(k=>group.includes(k))?[...fields,...group,"workflow"]:fields)];}
