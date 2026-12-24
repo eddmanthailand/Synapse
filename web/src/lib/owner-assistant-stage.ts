@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {estimateOwnerReserve,OWNER_ASSISTANT_MAX_MICROTHB,defaultOwnerPriceCaps,type OwnerPriceCaps} from "@/lib/owner-assistant-budget";
 import {parseUsage} from "@/lib/ai/usage";
-export type StageName="planner"|"reviewer"|"repair"|"reviewerRetry"|"productionRead"|"productionReadRetry"|"productionEdit";
+export type StageName="planner"|"reviewer"|"repair"|"reviewerRetry"|"productionRead"|"productionReadRetry"|"productionEdit"|"publicCustomerDraft";
 export function stageRequestId(requestId:string,stage:StageName){const h=createHash("sha256").update(requestId+":"+stage).digest("hex");return h.slice(0,8)+"-"+h.slice(8,12)+"-4"+h.slice(13,16)+"-a"+h.slice(17,20)+"-"+h.slice(20,32);}
 /** Each paid stage is separately reserved and settled against actual usage. A replay cannot charge a stage twice. */
 export async function runOwnerStage({db,owner,parentId,stage,model,apiKey,system,input,rate,multiplier,maxTokens=500,caps=defaultOwnerPriceCaps,images=[]}:{db:SupabaseClient;owner:string;parentId:string;stage:StageName;model:string;apiKey:string;system:string;input:string;rate:number;multiplier:number;maxTokens?:number;caps?:OwnerPriceCaps;images?:{type:"image_url";image_url:{url:string;detail:"low"|"high"}}[]}):Promise<{ok:true;value:unknown}|{ok:false;reason:string}> {

@@ -1,3 +1,5 @@
+import {wantsCustomerDraft,publicDraftIssue,exactCustomerLiteral,customerFacingDraftInput,publicDraftSystem,parsePublicDraft,publicDraftBlocked,type PublicChatMessage} from "@/lib/owner-public-draft";
+import {publishedTestCatalog} from "@/lib/catalog/public-test";
 import {readChatProfile} from "@/lib/owner-chat-profile";
 import {validateOwnerImagePlan} from "@/lib/owner-image-generation";
 import {readCustomerImportPreview,matchKnownCustomers} from "@/lib/owner-customer-import-server";
@@ -161,6 +163,49 @@ export async function POST(request:Request){
  const planned=await runOwnerStage({db,owner,parentId:data.requestId,stage:"planner",model:plannerModel,apiKey,system:plannerSystem,input:plannerInput,rate,multiplier,maxTokens:500,caps:plannerCaps});
  if(!planned.ok&&!["budget","format"].includes(planned.reason))return error(planned.reason==="insufficient"?"AI Credit ไม่เพียงพอสำหรับวางแผนคำขอ":"ขั้นตอนวางแผนยังไม่สำเร็จ ระบบยังไม่ได้ดำเนินการหรือเปลี่ยนข้อมูล",409);
  const plan=planned.ok?parseOwnerPlan(planned.value):null;
+ // Customer-facing drafts have a separate model invocation with a closed public
+ // projection. The private planner history is classification only, never reused
+ // in the draft, reviewer, repair or a sendable customer text.
+ if(plan?.replyDraft||wantsCustomerDraft(data.message)){
+  const persistDraft=async(reply:string,line?:{userId:string;channel:"web"|"line";text:string;customerName?:string})=>{
+   const stored=await db.from("owner_assistant_messages").insert([{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"user",body:data.message.trim(),file_names:attachments.map((a:{name:string})=>a.name)},{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:reply,file_names:[]}]);
+   return Response.json({reply,changes:[],line:stored.error?undefined:line,requestId:data.requestId,historySaved:!stored.error});
+  };
+  const literal=exactCustomerLiteral(data.message);
+  const issue=publicDraftIssue(data.message,literal?[]:plan?.domains??[],attachments.length);
+  if(issue)return persistDraft(issue);
+  if(typeof data.chatRoom!=="string")return persistDraft("กรุณาเลือกห้องลูกค้าที่ต้องการร่างข้อความก่อนค่ะ");
+  const channel=data.chatRoom.startsWith("web:")?"web":"line",target=channel==="web"?data.chatRoom.slice(4):data.chatRoom;
+  const explicitWeb=/\bweb\s*chat\b|เว็บแช[ตท]/i.test(data.message),explicitLine=/\bline\b|ไลน์/i.test(data.message);
+  if(plan?.replyDraft&&plan.replyDraft!=="selected"&&plan.replyDraft!==channel||explicitWeb!==explicitLine&&(explicitWeb?channel!=="web":channel!=="line"))return persistDraft("ช่องทางไม่ตรงกับห้องลูกค้าที่เลือก กรุณาเลือกห้องให้ถูกต้องค่ะ");
+  const messages:PublicChatMessage[]=[]; let draftCustomerName:string|undefined;
+  if(channel==="web"){
+   if(!uuid.test(target))return persistDraft("ไม่พบห้องลูกค้าที่ตรวจสอบแล้วค่ะ");
+   const [exists,recent]=await Promise.all([db.from("web_chat_customers").select("id,display_name").eq("owner_id",owner).eq("id",target).maybeSingle(),db.from("web_chat_messages").select("author,body,created_at").eq("owner_id",owner).eq("customer_id",target).order("created_at",{ascending:false}).limit(12)]);
+   if(exists.error||recent.error||!exists.data)return persistDraft("ยังตรวจสอบห้องลูกค้าไม่ได้ค่ะ");
+   draftCustomerName=exists.data.display_name;messages.push(...(recent.data??[]).filter(m=>m.author==="customer"||m.author==="owner"||m.author==="ai").reverse().map(m=>({who:m.author==="customer"?"customer" as const:"shop" as const,text:String(m.body??"")})));
+  }else{
+   if(!isLineUserId(target))return persistDraft("ไม่พบห้องลูกค้าที่ตรวจสอบแล้วค่ะ");
+   const destination=await resolveTestDestination();if(!destination)return persistDraft("LINE ยังไม่พร้อมค่ะ");
+   const [incoming,outgoing]=await Promise.all([db.from("line_test_inbox").select("body,occurred_at").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",target).eq("message_type","text").order("occurred_at",{ascending:false}).limit(6),db.from("line_test_outbox").select("body,created_at").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",target).eq("status","accepted").order("created_at",{ascending:false}).limit(6)]);
+   if(incoming.error||outgoing.error||!incoming.data?.length)return persistDraft("ยังตรวจสอบห้องลูกค้าไม่ได้ค่ะ");
+   draftCustomerName=(await readChatProfile(db,owner,"line",target).catch(()=>null))?.customer?.display_name;messages.push(...[...(incoming.data??[]).map(m=>({who:"customer" as const,text:String(m.body??""),at:m.occurred_at})),...(outgoing.data??[]).map(m=>({who:"shop" as const,text:String(m.body??""),at:m.created_at}))].sort((a,b)=>a.at.localeCompare(b.at)).map(({who,text})=>({who,text})));
+  }
+  if(literal){
+   const checked=parsePublicDraft({text:literal,needsInfo:null});
+   return checked?.text?persistDraft("เตรียมข้อความตามที่ระบุแล้วค่ะ กรุณาตรวจสอบและยืนยันก่อนส่ง",{userId:target,channel,text:checked.text,customerName:draftCustomerName}):persistDraft(publicDraftBlocked);
+  }
+  const publication=await publishedTestCatalog();
+  const publicInput=customerFacingDraftInput(data.message,messages,publication?.owner===owner?publication.catalog:null);
+  if(!publicInput)return persistDraft(publicDraftBlocked);
+  if(!messages.length&&!publicInput.publishedCatalog)return persistDraft("ยังไม่มีข้อมูลสำหรับลูกค้าที่เพียงพอ กรุณาระบุข้อความหรือรายละเอียดสาธารณะที่ต้องการตอบเพิ่มเติมค่ะ");
+  const generated=await runOwnerStage({db,owner,parentId:data.requestId,stage:"publicCustomerDraft",model:settings.data.model_id,apiKey,system:publicDraftSystem,input:JSON.stringify(publicInput),rate,multiplier,maxTokens:1100,caps:mainCaps});
+  if(!generated.ok)return persistDraft("ยังร่างข้อความจากข้อมูลสำหรับลูกค้าไม่ได้ค่ะ กรุณาลองใหม่หรือระบุข้อความที่ต้องการส่งโดยตรง");
+  const draft=parsePublicDraft(generated.value);
+  if(!draft)return persistDraft(publicDraftBlocked);
+  if(!draft.text)return persistDraft(draft.needsInfo??"กรุณาระบุรายละเอียดที่ลูกค้าเห็นได้เพิ่มเติมค่ะ");
+  return persistDraft("เตรียมร่างข้อความจากข้อมูลที่เปิดเผยต่อลูกค้าแล้วค่ะ กรุณาตรวจสอบและยืนยันก่อนส่ง",{userId:target,channel,text:draft.text,customerName:draftCustomerName});
+ }
  // Quantity matrices are a separate bounded extraction task, never a quote or a write.
  // Only explicit production-count image intent selects this handler, not generic product photos.
  const tableIntent=images.length===1&&/จำนวน|ยอด|ตาราง|ไซซ์|ไซส์|size|quantity/i.test(data.message)&&/ภาพ|รูป|สี|ไซซ์|ไซส์|size|color|ตาราง/i.test(data.message)&&!/สร้างภาพ|แก้ไขภาพ|วาดภาพ/.test(data.message);
@@ -294,14 +339,14 @@ export async function POST(request:Request){
    rawAnswer={reply:answer.reply,changes:[]};
   }
  }
- if((operationContext?.internalCosts||operationContext?.staff)&&rawAnswer?.lineReply){rawAnswer.lineReply=null;answer.reply="ข้อมูลต้นทุนและทะเบียนทีมเป็นข้อมูลภายใน ไม่สามารถเตรียมส่งให้ลูกค้าได้ค่ะ";} let proposal,customerRows,jobResult,jobProposal;
+ if(rawAnswer?.lineReply){rawAnswer={reply:publicDraftBlocked,changes:[]};answer={reply:publicDraftBlocked,changes:[]};} let proposal,customerRows,jobResult,jobProposal;
  if(rawAnswer?.action?.kind==="customer_import"){answer.changes=[];try{customerRows=validateCustomers(rawAnswer.action.rows)}catch(e){answer.reply+="\nยังนำเข้าไม่ได้: "+(e instanceof Error?e.message:"ข้อมูลไม่ถูกต้อง");}}
  else if(rawAnswer?.action){answer.changes=[];try{const staffCheck=staffEvidence(rawAnswer);if(staffCheck?.valid&&staffCheck.alreadyCurrent){answer.reply="ข้อมูลทีมตรงกับที่ระบุแล้ว ไม่ต้องบันทึกซ้ำค่ะ";}else {if(rawAnswer.action.kind==="operation"&&rawAnswer.action.patch?.operation==="crm_manager_link")throw Error("กรุณาระบุลิงก์ห้อง LINE OA โดยตรงในคำสั่งและเลือกห้องลูกค้าก่อน");proposal=rawAnswer.action.kind==="operation"?await prepareOwnerOperation({db:userClient,owner},rawAnswer.action.patch):propose(saved,rawAnswer.action).proposal}}catch(e){answer.reply+="\nยังไม่พร้อมบันทึก: "+(e instanceof Error?e.message:"คำสั่งไม่ถูกต้อง");}}
  if(rawAnswer?.jobQuery){const checked=checkedJobQuery(rawAnswer.jobQuery);if(checked){try{const result=await searchOwnerJobs(owner,checked.filters);if(checked.filters.customer&&new Set(result.jobs.map(j=>j.customer_id)).size>1){answer.reply="พบลูกค้าชื่อใกล้เคียงมากกว่าหนึ่งคน กรุณาเลือกจากเมนูจัดการงานหรือระบุเลขที่ Job ให้ชัดเจนค่ะ";}else{jobResult={query:checked.query,summary:result.summary};answer.reply="พบ "+result.summary.count+" รายการ · งานที่ยังไม่เสร็จ "+result.summary.open_count+" รายการ"+Object.entries(result.summary.quantities).map(([unit,amount])=>"\nยอดสั่งรวมของงานเปิด "+amount+" "+unit).join("")+(result.summary.count>0&&(checked.filters.assignee||checked.filters.pending_step)?"\nยอดนี้คือจำนวนสั่งรวม ไม่ใช่จำนวนชิ้นค้างในขั้นตอน ยังไม่มีข้อมูลความคืบหน้ารายชิ้น":"");}}catch{answer.reply="ยังโหลดรายการงานจริงไม่ได้ค่ะ";}}}
  if(rawAnswer?.jobAction&&typeof rawAnswer.jobAction==="object"){try{const source=rawAnswer.jobAction as Record<string,unknown>;let exact;if(source.action!=="create_request"){if(typeof source.id!=="string")throw Error("ระบุ Job ให้ชัดเจน");const search=await searchOwnerJobs(owner,{job_id:source.id});if(search.jobs.length!==1)throw Error("ไม่พบ Job ที่ระบุ");exact=search.jobs[0];}const action={...completeJobEdit(resolveJobPayment(resolveJobStep(source,exact),exact),exact),confirmed:true,request_id:crypto.randomUUID(),...(exact?{expected_updated_at:exact.updated_at}:{})};validateJobAction(action);let already=false;let before="";if(exact&&source.action==="set_step_done"){const step=exact.steps.find(s=>s.id===(action as Record<string,unknown>).step_id);if(!step)throw Error("ไม่พบขั้นตอนที่ระบุ");before=step.assignee+" · "+step.step+" · "+(step.done?"เสร็จแล้ว":"ยังไม่เสร็จ");already=step.done===source.done;if(already){const at=step.state_changed_at;answer.reply="ข้อมูลเดิม: "+before+(at?" · "+new Date(at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"")+" บันทึกสถานะนี้แล้ว ไม่ต้องบันทึกซ้ำค่ะ";}}else if(exact&&source.action==="verify_payment"){const noop=paymentVerificationNoop(action,exact);if(noop){already=true;answer.reply=noop;}}else if(exact&&source.action==="set_status"){before=JOB_STATUS_LABELS[exact.status];already=exact.status===source.status;if(already)answer.reply="สถานะงานปัจจุบันคือ "+before+" ตรงกับคำสั่งแล้ว ไม่ต้องบันทึกซ้ำค่ะ";}const fields=jobProposalFields(action,exact);if(!already&&["edit_details","edit_workflow"].includes(String(source.action))&&!fields.length){already=true;answer.reply="รายละเอียดตรงกับที่บันทึกแล้ว ไม่ต้องบันทึกซ้ำค่ะ";}if(!already)jobProposal={action,fields,title:exact?(exact.job_number??"คำขอราคา")+" · "+exact.customer_name+(before?" · เดิม: "+before:""):"สร้างคำขอราคาใหม่"};answer.changes=[];}catch(e){answer.reply+="\nยังเสนอแก้งานไม่ได้: "+(e instanceof Error?e.message:"ไม่พบงาน");}}
 
  answer.reply=normalizeQuoteReply(answer.reply,operationContext?.quoteRequests);
- const line=customerContext&&!replyDraftIssue(plan,rawAnswer,chatChannel)&&typeof rawAnswer?.lineReply==="string"&&rawAnswer.lineReply.trim()&&rawAnswer.lineReply.length<=5000?{userId:chatId,channel:chatChannel,text:rawAnswer.lineReply.trim(),customerName:chatName}:undefined;
+ const line=undefined; // The private/general model never generates a sendable customer draft.
  const stored=await db.from("owner_assistant_messages").insert({owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:answer.reply});
  const imagePlan=rawAnswer?.imagePlan&&plan?.domains.includes("image")?validatedImagePlan(rawAnswer.imagePlan):undefined;
  return Response.json({...answer,proposal,line,customerRows,jobResult,jobProposal,imagePlan,requestId:data.requestId,historySaved:!stored.error});
