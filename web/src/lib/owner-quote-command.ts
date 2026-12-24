@@ -2,9 +2,14 @@ import type {OpenQuote} from "./chat-quote-requests";
 export function quoteCommand(message:string){
  const q=message.trim();
  if(!/คำขอ(?:ประเมิน(?:ราคา)?|ราคา)|ใบประเมินราคา|คำขอใบเสนอราคา|ขอประเมินราคา/.test(q))return null;
- if(/^(?:ช่วย|กรุณา)?\s*(?:ยกเลิก|ลบ)\s*(?:คำขอ|ใบ)/.test(q))return {kind:"change" as const,status:"cancelled" as const,reference:q.match(/#([a-zA-Z0-9_-]{4,128})/)?.[1]};
- if(/^(?:ช่วย|กรุณา)?\s*(?:ทำเครื่องหมาย|เปลี่ยนสถานะ|บันทึก|ตั้งสถานะ).*ประเมินแล้ว/.test(q))return {kind:"change" as const,status:"resolved" as const,reference:q.match(/#([a-zA-Z0-9_-]{4,128})/)?.[1]};
- if(/ตรวจ|ดู|มี|อะไร|กี่|สถานะ|ค้าง|รอ|ของลูกค้า|รายการ/.test(q)&&!/ยกเลิก|ลบ|แก้ไข|เปลี่ยน|ปรับ|บันทึก/.test(q))return {kind:"read" as const};
+ const reference=q.match(/#([a-zA-Z0-9_-]{4,128})/)?.[1];
+ const interrogative=/ได้ไหม|หรือไม่|ยังไง|อย่างไร|หรือเปล่า|[?？]/.test(q);
+ if(!interrogative&&/^(?:ช่วย|กรุณา)?\s*(?:ยกเลิก|ลบ)\s*(?:คำขอ|ใบ)/.test(q))return {kind:"change" as const,status:"cancelled" as const,reference};
+ const change=/^(?:ช่วย|กรุณา)?\s*(?:ทำเครื่องหมาย|เปลี่ยนสถานะ|บันทึก|ตั้งสถานะ|ปรับสถานะ)/.test(q);
+ if(change&&!interrogative){const labels=[["pending",/รอประเมินราคา/],["resolved",/ประเมินแล้ว/],["cancelled",/ยกเลิกแล้ว/]] as const;const matched=labels.filter(([,re])=>re.test(q));if(matched.length===1)return {kind:"change" as const,status:matched[0][0],reference};return null;}
+ // Only read shortcuts. A request to draft/send/analyze or an unsupported change goes to Planner.
+ if(change||/^(?:ช่วย|กรุณา)?\s*(?:ร่าง|ตอบ|ส่ง|เตรียม|วิเคราะห์|แนะนำ|คำนวณ)/.test(q))return null;
+ if(/ตรวจ|ดู|สรุป|มี|อะไร|กี่|สถานะ|ค้าง|รอ|ของลูกค้า|รายการ/.test(q)&&!/ยกเลิก|ลบ|แก้ไข|เปลี่ยน|ปรับ|บันทึก|ตั้งสถานะ|ทำเครื่องหมาย/.test(q))return {kind:"read" as const};
  return null;
 }
 export function quoteDisplay(q:OpenQuote){

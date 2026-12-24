@@ -91,7 +91,7 @@ export async function POST(request:Request){
   else if(wantQuote.kind==="change"){
    const ref=wantQuote.reference;const candidates=result.requests.filter(q=>!ref||q.source_id===ref||q.source_id.endsWith(ref));
    if(candidates.length!==1)reply="กรุณาระบุรหัสคำขอที่ต้องการเปลี่ยนค่ะ\n"+quoteListReply(result.requests);
-   else try{proposal=await prepareOwnerOperation({db:userClient,owner},{operation:"quote_request_state",channel,identityKey,sourceId:candidates[0].source_id,status:wantQuote.status});reply="เสนอ"+(wantQuote.status==="cancelled"?"ยกเลิก":"ปิดงานประเมินราคา")+"คำขอ "+quoteDisplay(candidates[0])+" กรุณายืนยันก่อนบันทึกค่ะ";}catch(e){reply=e instanceof Error?e.message:"ตรวจคำขอไม่สำเร็จ";}
+   else try{proposal=await prepareOwnerOperation({db:userClient,owner},{operation:"quote_request_state",channel,identityKey,sourceId:candidates[0].source_id,status:wantQuote.status});reply="เสนอเปลี่ยนสถานะเป็น "+({pending:"รอประเมินราคา",resolved:"ประเมินแล้ว",cancelled:"ยกเลิกแล้ว"}[wantQuote.status])+" สำหรับคำขอ "+quoteDisplay(candidates[0])+" กรุณายืนยันก่อนบันทึกค่ะ";}catch(e){reply=e instanceof Error?e.message:"ตรวจคำขอไม่สำเร็จ";}
   }
   const stored=await db.from("owner_assistant_messages").insert([{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"user",body:data.message.trim(),file_names:[]},{owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:reply,file_names:[]}]);
   if(stored.error)return error("บันทึกประวัติไม่สำเร็จ",409);
