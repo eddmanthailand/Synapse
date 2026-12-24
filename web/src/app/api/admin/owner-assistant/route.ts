@@ -1,3 +1,4 @@
+import {readCustomerImportPreview} from "@/lib/owner-customer-import-server";
 import {plannerSystem,planRegistry,parseOwnerPlan,scopeForPlan,needsReview,reviewerSystem,parseReview,replyDraftIssue} from "@/lib/owner-assistant-plan";
 import {runOwnerStage} from "@/lib/owner-assistant-stage";
 import {fitOwnerAssistantBudget,ownerContextScope,ownerModelPriceCaps,defaultOwnerPriceCaps} from "@/lib/owner-assistant-budget";
@@ -198,14 +199,15 @@ export async function POST(request:Request){
  if(!answer)return error(result.choices?.[0]?.finish_reason==="length"?"คำตอบยาวเกินขนาดที่ประมวลผลได้ ยังไม่มีการแก้ไขข้อมูล":"AI ตอบกลับไม่สมบูรณ์ ไม่มีการแก้ไขข้อมูล",502);
  // Deterministic schema validation is stronger than a language-model verdict. Validate the
  // actual proposed profile/catalog patch before review; let the model repair once when possible.
- const proposalIssue=(candidate:unknown)=>{const raw=candidate as {action?:{kind?:string}};if(!raw?.action||["operation","customer_import"].includes(String(raw.action.kind)))return null;try{propose(saved,raw.action);return null;}catch(e){return e instanceof Error?e.message:"ข้อมูลไม่ถูกต้อง";}};
+ const proposalIssue=(candidate:unknown)=>{const raw=candidate as {action?:{kind?:string}};if(!raw?.action||raw.action.kind==="operation")return null;try{if(raw.action.kind==="customer_import")validateCustomers((raw.action as {rows?:unknown}).rows);else propose(saved,raw.action);return null;}catch(e){return e instanceof Error?e.message:"ข้อมูลไม่ถูกต้อง";}};
  const candidateIssue=(candidate:unknown)=>proposalIssue(candidate)??replyDraftIssue(plan,candidate,customerContext?chatChannel:undefined);
  let issue=candidateIssue(rawAnswer);
  if(issue&&!repairUsed){const fixed=await repair("ตัวตรวจโครงสร้างไม่ผ่าน: "+issue,rawAnswer);if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;issue=candidateIssue(rawAnswer);}}
  if(issue){answer={reply:answer.reply+"\nยังไม่พร้อมบันทึก: "+issue,changes:[]};rawAnswer={reply:answer.reply,changes:[]};}
  if(needsReview(plan,rawAnswer)){
   const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
-   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate}),rate,multiplier,maxTokens:1400,caps:mainCaps});
+   let duplicatePreview:unknown;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview=rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,status,reason}));}catch{duplicatePreview={unavailable:true};}}
+   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
    return {verdict:checked.ok?parseReview(checked.value):null,failure:checked.ok?"format":checked.reason};
   };
   let checked=await review("reviewer",rawAnswer);

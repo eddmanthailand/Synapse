@@ -1,7 +1,7 @@
 export type CustomerInput = {display_name:string; phone:string|null; email:string|null; company:string|null; notes:string|null};
 export type Customer = CustomerInput & {id:string; created_at?:string};
 export type ImportRow = {index:number; customer:CustomerInput; status:"new"|"existing"|"review"; matches:string[]; reason:string};
-export const customerImportGuide = 'Customer import action {kind:"customer_import",rows:[{display_name,phone?,email?,company?,notes?}]} (1–100 rows). Extract only explicit customer fields from owner attachments, preserve original values, never guess, never merge, never include unrelated data. Submit to server preview, show duplicates/ambiguous matches and ask owner to confirm selected new rows. Existing entries never overwritten. Customer create uses the same preview path with one row.';
+export const customerImportGuide = 'Customer import action {kind:"customer_import",rows:[{display_name,phone?,email?,company?,notes?}]} (1–100 rows). Extract only explicit customer fields from owner message or attachments, preserve original values, never guess, never merge, never include unrelated data. Submit to server preview, show duplicates/ambiguous matches and ask owner to confirm selected new rows. Existing entries never overwritten. Customer create uses the same preview path with one row.';
 const clean=(v:unknown,max:number):string|null=>{
  if(v===undefined||v===null||v==="")return null;
  if(typeof v!=="string"||v.length>max)throw Error("ข้อมูลลูกค้าไม่ถูกต้องหรือยาวเกินกำหนด");

@@ -1,6 +1,7 @@
 import {getTestOwner} from "@/lib/line/test-owner";
 import {testServer} from "@/lib/ai/test-server";
-import {previewCustomers,validateCustomers,type Customer} from "@/lib/owner-customers";
+import {validateCustomers} from "@/lib/owner-customers";
+import {readCustomerImportPreview} from "@/lib/owner-customer-import-server";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store"};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers});
@@ -12,15 +13,7 @@ export async function POST(req:Request){
  if(!body||typeof body!=="object")return json({error:"คำขอไม่ถูกต้อง"},400);
  if(body.mode==="preview"){
   let candidates;try{candidates=validateCustomers(body.rows);}catch(e){return json({error:e instanceof Error?e.message:"ข้อมูลไม่ถูกต้อง"},400);}
-  const existing:Customer[]=[];
-  for(let start=0;start<10_000;start+=500){
-   const {data,error}=await ctx.db.from("synapse_test_customers").select("id,display_name,phone,email,company").eq("owner_id",ctx.owner).order("id").range(start,start+499);
-   if(error)return json({error:"ตรวจข้อมูลซ้ำไม่สำเร็จ"},503);
-   existing.push(...data.map(c=>({...c,notes:null})));
-   if(data.length<500)break;
-   if(start===9500)return json({error:"ทะเบียนลูกค้าเกินขอบเขตการทดลอง"},503);
-  }
-  const rows=previewCustomers(candidates,existing);
+  let rows;try{rows=await readCustomerImportPreview(ctx.db,ctx.owner,candidates);}catch(e){return json({error:e instanceof Error?e.message:"ตรวจข้อมูลซ้ำไม่สำเร็จ"},503);}
   const cleanup=await svc.from("synapse_test_customer_imports").delete().eq("owner_id",ctx.owner).lt("expires_at",new Date().toISOString());
   if(cleanup.error)return json({error:"เตรียมรายการตรวจสอบไม่สำเร็จ"},503);
   const {data,error}=await svc.from("synapse_test_customer_imports").insert({owner_id:ctx.owner,rows}).select("id").single();
