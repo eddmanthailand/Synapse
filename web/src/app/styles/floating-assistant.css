@@ -197,3 +197,14 @@
 .owner-visual-preview-host{position:relative}.owner-visual-text-preview{position:absolute;z-index:3;box-sizing:border-box;border:2px solid #47965f;border-radius:7px;background:#f2fbf4;color:#183c29;pointer-events:none;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 3px #a9d9b65c;white-space:pre-wrap;overflow-wrap:anywhere}.owner-visual-text-preview-body{flex:1;min-height:0;overflow:hidden}.owner-visual-text-preview>small{align-self:flex-end;color:#2b7543;font-size:10px;background:#e2f2e6;padding:1px 4px;border-radius:3px;white-space:nowrap;line-height:1.2}
 
 .owner-visual-top .owner-visual-replay{font-size:10px!important;min-height:24px!important;padding:2px 5px!important;color:#315e38!important;background:transparent!important;border:0!important;white-space:nowrap;}@media(max-width:1023px),(orientation:portrait){.owner-visual-top .owner-visual-replay{display:none}}
+
+/* The installed app's detail pane may be narrow even on a wide screen.
+   Keep one compact section control instead of duplicating the section list. */
+.owner-pwa-page{container-type:inline-size}
+.owner-pwa-page .business-sandbox{padding-top:0}
+.owner-pwa-page .business-sandbox .sandbox-toolbar{position:sticky;top:-10px;z-index:24;background:#fff;gap:6px}
+.owner-pwa-page .business-sandbox .sandbox-section-nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain}
+@container (max-width:900px){
+ .owner-pwa-page .business-sandbox .sandbox-section-nav{display:none}
+ .owner-pwa-page .business-sandbox .sandbox-mobile-section-select{display:block;flex:1 1 100px;min-width:0;max-width:100%;border:1px solid #ccdcd0;background:#fff;border-radius:10px;padding:9px 7px;font:inherit;font-size:13px;font-weight:600;color:#315e38}
+}
