@@ -53,6 +53,8 @@
 
 | J02 | Selected job partial price/date edit | Actual job ID ce746cc5-e0c9-4b06-98ec-45e14ae3825a; prior missing action fixed with typed partial edit completion from exact saved details. Confirmed total_satang 700000 (7,000 THB), due 2027-01-15, 100 leaves, status request and job_number null. DB exact, receipt 5811768e-fe6a-46db-bf3f-ab34be8e2fae. Job before/after card now limits unchanged details and names status transitions. |
 
+| J03 | Quote then simulated explicit acceptance | Confirmed mark_quoted resulted status quoted and job_number null (7,000 THB, 100 leaves, due unchanged). Explicit QA-only customer acceptance subsequently confirmed; system generated JOB-000001 and status confirmed, DB event audit request→quoted→confirmed actor owner, no message sent. No model-generated job number. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
