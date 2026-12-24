@@ -1,3 +1,4 @@
+import {shopResponsePolicy} from "@/lib/ai/shop-response-settings";
 import { createHash } from "node:crypto";
 import {testServer} from "@/lib/ai/test-server";
 export {testServer} from "@/lib/ai/test-server";
@@ -98,7 +99,7 @@ export async function runTestAi(owner:string,destination:string,messageId:string
       catalogSource={catalog:published.catalog,legacyReady:new Set((thumbnails??[]).map(t=>t.asset_id))};
     }
   }
-  const prompt=customerKnowledgePolicy+"\n"+researchPromptSuffix;
+  const prompt=customerKnowledgePolicy+shopResponsePolicy(profile.data?.data??{})+"\n"+researchPromptSuffix;
   const input={latest:inbound.body.slice(0,1000),mustHandoff:handoff,richCatalogAvailable:!!catalogSource,catalog:publicContext(profile.data?.data??{},catalog.data?.data,inbound.body,activeAvailability(availability.data)),history:[...history]};
   while(input.history.length&&JSON.stringify(input).length>7000)input.history.shift();
   const user=JSON.stringify(input);

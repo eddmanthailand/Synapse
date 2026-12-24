@@ -1,9 +1,10 @@
+import {shopResponseOptions,shopResponseKeys,validShopResponseSetting} from "@/lib/ai/shop-response-settings";
 import {brandGroups} from "@/lib/business-brand";
 import {contactFields} from "@/lib/business-contact";
 export type AssistantKind="profile"|"product"|"material"|"decoration"|"policy"|"catalog"|"management";
 export const profileLabels:Record<string,string>={
  name:"ชื่อร้าน",legal_name:"ชื่อบริษัท",type:"ลักษณะธุรกิจ",physical_address:"ที่อยู่",service_area:"พื้นที่บริการ",contact:"ติดต่อเพิ่มเติม",hours:"หมายเหตุเวลาให้บริการหน้าร้าน",location:"ที่ตั้งเดิม",story:"เรื่องราว",brand:"จุดเด่น",workflow:"ขั้นตอนและการเตรียมตัว",proof:"ผลงานและความน่าเชื่อถือ",files:"รายละเอียดสื่อและเอกสาร",intake:"ข้อมูลที่ต้องสอบถาม",ai_rules:"แนวทางการตอบ",privacy:"การเก็บและใช้ข้อมูล",
- ...Object.fromEntries(contactFields.map(f=>[f.key,f.label])),...Object.fromEntries(brandGroups.flatMap(g=>g.fields.map(f=>[f.key,f.label])))
+ ...Object.fromEntries(Object.entries(shopResponseOptions).map(([key,setting])=>[key,setting.label])),...Object.fromEntries(contactFields.map(f=>[f.key,f.label])),...Object.fromEntries(brandGroups.flatMap(g=>g.fields.map(f=>[f.key,f.label])))
 };
 export const assistantLabels:Record<AssistantKind,Record<string,string>>={
  profile:profileLabels,product:{name:"ชื่อสินค้า",code:"รหัสสินค้า",description:"รายละเอียดสินค้า"},material:{name:"ชื่อสเปก",code:"รหัส",spec:"รายละเอียดสเปก",unit:"หน่วย"},decoration:{name:"ชื่องานตกแต่ง",code:"รหัส",description:"รายละเอียด"},policy:{paymentTerms:"เงื่อนไขการชำระเงิน"},catalog:{},management:{}
@@ -30,7 +31,9 @@ export function parseAssistantResult(raw:unknown,ctx:AssistantContext):Assistant
  for(const c of a.changes.slice(0,12)){
   if(!c||typeof c!=="object")continue;const field=ctx.fields.find(f=>f.key===c.key);
   const max=ctx.kind==="profile"?10000:c.key==="name"||c.key==="code"?200:4000;
-  if(!field||seen.has(field.key)||typeof c.value!=="string"||!c.value.trim()||c.value.length>max||c.value===field.value)continue;
+  if(!field||seen.has(field.key)||typeof c.value!=="string"||c.value.length>max||c.value===field.value)continue;
+  const preference=(shopResponseKeys as readonly string[]).includes(field.key);
+  if(preference?!validShopResponseSetting(field.key,c.value):!c.value.trim())continue;
   seen.add(field.key);changes.push({key:field.key,label:field.label,before:field.value,value:c.value});
  }
  return {reply:a.reply.trim().slice(0,6000),changes};
@@ -39,6 +42,6 @@ export function parseAssistantResult(raw:unknown,ctx:AssistantContext):Assistant
 export function acceptedChanges(current:AssistantContext,target:AssistantContext,changes:AssistantChange[]):Record<string,string>|null{
  if(current.kind!==target.kind||current.target!==target.target||!changes.length)return null;
  const patch:Record<string,string>={};
- for(const c of changes){const f=current.fields.find(x=>x.key===c.key);if(!f||f.value!==c.before||typeof c.value!=="string"||!c.value.trim()||!Object.hasOwn(assistantLabels[current.kind],c.key)||Object.hasOwn(patch,c.key))return null;patch[c.key]=c.value;}
+ for(const c of changes){const f=current.fields.find(x=>x.key===c.key);if(!f||f.value!==c.before||typeof c.value!=="string"||((shopResponseKeys as readonly string[]).includes(c.key)?!validShopResponseSetting(c.key,c.value):!c.value.trim())||!Object.hasOwn(assistantLabels[current.kind],c.key)||Object.hasOwn(patch,c.key))return null;patch[c.key]=c.value;}
  return patch;
 }

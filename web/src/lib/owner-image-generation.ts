@@ -11,3 +11,12 @@ export function imageCommand(text:string):"generate"|"edit"|null{
  if(/^(?:แก้ไข|แก้|ปรับ|เปลี่ยน|edit|modify)\s*(?:ภาพ|รูป|image|picture)/i.test(s))return "edit";
  return null;
 }
+/** Explicit form preferences from the Owner's actual request; never infer spend. */
+export function imageFormPreferences(text:string){
+ const quality=text.match(/(?:คุณภาพ|quality)\s*[:：]?\s*(low|medium|high|xhigh|max|auto)(?![a-z])/i)?.[1]?.toLowerCase()??(/คุณภาพสูง|ความละเอียดสูง/.test(text)?"high":/คุณภาพต่ำ|แบบประหยัด/.test(text)?"low":"");
+ const ratio=text.match(/(?:อัตราส่วน|ratio)\s*[:：]?\s*(1:1|4:3|3:4|16:9|9:16|3:2|2:3|4:5|5:4)(?!\d)/i)?.[1]??"";
+ const background=/พื้นหลังโปร่งใส|transparent background/i.test(text)?"transparent":/พื้นหลังทึบ|opaque background/i.test(text)?"opaque":"";
+ const budgetText=text.match(/(?:วงเงิน|งบ(?:ไม่เกิน)?|budget)\s*[:：]?\s*(\d+)\s*บาท/i)?.[1];
+ const n=budgetText?Number(budgetText):20;
+ return {quality,ratio,background,budget:Number.isInteger(n)&&n>=1&&n<=100?n:0};
+}

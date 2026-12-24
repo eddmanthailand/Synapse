@@ -208,10 +208,25 @@ function decorationCosts(c:Catalog,p:Product,quantity:number,body:string){
 }
 export type WebEstimate={text:string;handoff:boolean};
 const minimums=(c:Catalog,p:Product)=>unique(p.offers.filter(o=>o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)).map(effectiveMoq).filter((n):n is number=>n!==null)).sort((a,b)=>a-b);
-export function webEstimate(c:Catalog,projected:CustomerCatalog,body:string,history:WebTurn[]):WebEstimate{
+export function webEstimate(c:Catalog,projected:CustomerCatalog,body:string,history:WebTurn[],allowPreliminary=true):WebEstimate{
  if(validateCatalog(c))return {text:"ขอให้เจ้าของร้านตรวจข้อมูลราคาก่อนนะคะ",handoff:true};
  const final=finalQuote(body);
  if(/ขอ(?:ส่วนลด|ราคาพิเศษ)|ลดราคาให้|ต่อรองราคา|ราคา[^\n]{0,20}\d[\d,.]*\s*บาท(?:ได้ไหม|ได้มั้ย)/i.test(body))return {text:"ราคาพิเศษต้องให้เจ้าของร้านตรวจและอนุมัติก่อนค่ะ จะส่งรายละเอียดให้เจ้าของร้านนะคะ",handoff:true};
+ if(!allowPreliminary){
+  // Pure MOQ questions disclose the verified minimum, not a price. A price,
+  // discount, final quote or follow-up estimate is reviewed by the Owner.
+  if(!final&&isMinimumQuestion(body)&&!requiresQuote(body)&&!/กี่บาท|ราคา|ยอด|คิดเท่า|รวม.*เท่า/i.test(body)){
+   const selected=pick(c,projected,body,history);
+   const products=selected?[selected.product]:c.products.filter(p=>p.enabled);
+   const lines=products.slice(0,12).map(p=>{
+    const offers=p.offers.filter(o=>(!selected?.size||o.sizeId===selected.size.id)&&(!selected?.material||o.materialId===selected.material.id)&&(o.materialId===null||availablePrimaryMaterials(c,p).some(m=>m.id===o.materialId)));
+    const mins=unique(offers.map(effectiveMoq).filter((n):n is number=>n!==null)).sort((a,b)=>a-b);
+    return p.name+": "+(mins.length===1?money(mins[0])+" หน่วย":mins.length?money(mins[0])+"–"+money(mins.at(-1)!)+" หน่วย ตามสเปก":"ยังไม่ได้กำหนดขั้นต่ำ");
+   });
+   return {text:"จำนวนขั้นต่ำตามข้อมูลร้านค่ะ\n"+lines.join("\n")+(products.length>12?"\nดูสินค้าเพิ่มเติมในแค็ตตาล็อก":"") ,handoff:false};
+  }
+  return {text:"ขอให้เจ้าของร้านตรวจรายละเอียดและประเมินราคาก่อนนะคะ จะแจ้งกลับในแชทนี้ค่ะ",handoff:true};
+ }
  const multi=multiLines(c,projected,body,history);if(multi){if("clarify" in multi)return {text:multi.clarify,handoff:false};return multiEstimate(c,multi.lines,body,final);}
  const selection=pick(c,projected,body,history);
  if(!selection){

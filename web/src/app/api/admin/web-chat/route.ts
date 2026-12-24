@@ -42,8 +42,10 @@ export async function PATCH(request:NextRequest){
  const ctx=await context();if(!ctx)return response({error:"unauthorized"},403);
  const input=await request.json().catch(()=>null);
  if(!input||typeof input.customer!=="string"||typeof input.waiting!=="boolean")return response({error:"invalid"},400);
- const updated=await ctx.db.from("web_chat_customers").update({waiting:input.waiting}).eq("owner_id",ctx.owner).eq("id",input.customer).select("id").maybeSingle();
- return updated.error||!updated.data?response({error:"unknown customer"},404):response({ok:true});
+ let query=ctx.db.from("web_chat_customers").update({waiting:input.waiting}).eq("owner_id",ctx.owner).eq("id",input.customer);
+ if(Object.hasOwn(input,"expectedWaiting")){if(typeof input.expectedWaiting!=="boolean")return response({error:"invalid version"},400);query=query.eq("waiting",input.expectedWaiting);}
+ const updated=await query.select("id").maybeSingle();
+ return updated.error?response({error:"unavailable"},503):!updated.data?response({error:"unknown customer or changed state"},Object.hasOwn(input,"expectedWaiting")?409:404):response({ok:true});
 }
 
 export async function PUT(request:NextRequest){
@@ -51,6 +53,12 @@ export async function PUT(request:NextRequest){
  const ctx=await context();if(!ctx)return response({error:"unauthorized"},403);
  const input=await request.json().catch(()=>null),displayName=staffDisplayName(input?.displayName);
  if(!displayName)return response({error:"ชื่อผู้ตอบไม่ถูกต้อง"},400);
- const saved=await ctx.db.from("web_chat_sender_settings").upsert({owner_id:ctx.owner,display_name:displayName,updated_at:new Date().toISOString()},{onConflict:"owner_id"});
+ const row={owner_id:ctx.owner,display_name:displayName,updated_at:new Date().toISOString()};
+ if(Object.hasOwn(input,"expectedUpdatedAt")){
+  const v=input.expectedUpdatedAt;if(v!==null&&typeof v!=="string")return response({error:"invalid version"},400);
+  const saved=v===null?await ctx.db.from("web_chat_sender_settings").insert(row).select("display_name").maybeSingle():await ctx.db.from("web_chat_sender_settings").update(row).eq("owner_id",ctx.owner).eq("updated_at",v).select("display_name").maybeSingle();
+  return saved.error||!saved.data?response({error:"ข้อมูลเปลี่ยนแล้ว กรุณาตรวจใหม่"},409):response({ok:true,displayName});
+ }
+ const saved=await ctx.db.from("web_chat_sender_settings").upsert(row,{onConflict:"owner_id"});
  return saved.error?response({error:"unavailable"},503):response({ok:true,displayName});
 }

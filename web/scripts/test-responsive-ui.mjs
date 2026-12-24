@@ -13,7 +13,7 @@ const {chromium}=require("playwright");
 const viewports=[["phone",390,844],["tablet",768,1024],["laptop",1366,900],["phone-narrow",320,640],["tablet-landscape",1024,768]];
 const ownerScreens=["profile","catalog","showcase","customers","jobs","webchat","credits"];
 const adminScreens=["home","connections","ai-model","business-forms"];
-const cases=[...ownerScreens.map(s=>"owner-"+s),...adminScreens.map(s=>"admin-"+s),"owner-assistant"];
+const cases=process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-parity"?[...ownerScreens.map(s=>"owner-"+s),"owner-assistant"]:process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-profile"?["owner-profile"]:[...ownerScreens.map(s=>"owner-"+s),...adminScreens.map(s=>"admin-"+s),"owner-assistant"];
 const fixture=resolve("src/app/owner-responsive-local-check");
 const base="http://127.0.0.1:4319";
 const resultDir=mkdtempSync(join(tmpdir(),"synapse-ui-"));
@@ -49,21 +49,22 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
  assert(running,"Local fixture server did not become ready");
  for(const [size,width,height] of viewports){
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:size.startsWith("phone")||size==="tablet",hasTouch:size!=="laptop",serviceWorkers:"block"});
-  let conversationId="11111111-1111-4111-8111-111111111111",sent=null,newChat=false;
+  let conversationId="11111111-1111-4111-8111-111111111111",sent=null,newChat=false,profileData={name:"ร้านตัวอย่าง",legal_name:"บริษัทตัวอย่าง",privacy:"ข้อมูลทดสอบ",ai_rules:"ภาษาไทยสุภาพ"},profileVersion="2026-12-23T00:00:00Z",assistantWrites=0,published=false,waiting=false,ownerSender="Owner",operationWrites=0;
   await context.addInitScript(()=>{window.__synapseChimeNotes=0;window.AudioContext=class {state="running";currentTime=0;destination={};async resume(){} async close(){this.state="closed"} createOscillator(){return {frequency:{value:0},connect(){},start(){window.__synapseChimeNotes++},stop(){}}}createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}};});
   await context.route("**/api/admin/**",async route=>{
    const r=route.request(),u=new URL(r.url()),p=u.pathname.split("/").at(-1);let data;
    switch(p){
     case "owner-assistant-history": if(r.method()==="POST"){conversationId="22222222-2222-4222-8222-222222222222";data={conversationId};}else data={conversationId,messages:u.searchParams.has("archive")?[{request_id:"archived",role:"assistant",body:"ประวัติเดิม",file_names:[]}]:[],hasMore:false,nextOffset:0};break;
     case "owner-assistant-push":data={publicKey:null};break;
-    case "owner-assistant":sent=r.postDataJSON();data={reply:"รับข้อความทดสอบแล้วค่ะ",changes:[],historySaved:true,requestId:sent.requestId};break;
+    case "owner-assistant":sent=r.postDataJSON();data={reply:"รับข้อความทดสอบแล้วค่ะ",changes:[],historySaved:true,requestId:sent.requestId};if(sent.message==="เปิด AI Admin แจ้งราคาประเมินอัตโนมัติ"){data.proposal={action:{kind:"profile",patch:{ai_preliminary_estimates:"on"}},version:profileVersion,area:"profile",title:"แก้นโยบายร้าน",changes:[{label:"อนุญาต AI Admin แจ้งราคาประเมินอัตโนมัติ",before:"ปิด",after:"เปิด"}]};}else if(sent.message==="เปิดเผยแพร่แค็ตตาล็อก"){data.proposal={action:{kind:"operation",patch:{operation:"catalog_publication",enabled:true}},version:"fixture-pub",area:"operation",title:"เผยแพร่แค็ตตาล็อก",changes:[{label:"เผยแพร่แค็ตตาล็อก",before:"ปิด",after:"เปิด"}]};}else if(sent.message==="ปิด AI Admin ห้องนี้"){assert.equal(sent.chatRoom,"web:33333333-3333-4333-8333-333333333333");data.proposal={action:{kind:"operation",patch:{operation:"web_waiting",customerId:sent.chatRoom.slice(4),waiting:true}},version:"fixture-web",area:"operation",title:"พัก AI Admin",changes:[{label:"ห้องทดสอบ",before:"AI Admin",after:"รอคน"}]};}break;
+    case "owner-assistant-action":{const action=r.postDataJSON();assert.equal(action.confirmed,true);if(action.action.kind==="operation"){if(action.action.patch.operation==="catalog_publication"){assert.equal(action.version,"fixture-pub");published=action.action.patch.enabled;}else if(action.action.patch.operation==="web_waiting"){assert.equal(action.version,"fixture-web");waiting=action.action.patch.waiting;}else throw Error("Unexpected operation");operationWrites++;data={ok:true};break;}assert.equal(action.version,profileVersion);assert.deepEqual(action.action,{kind:"profile",patch:{ai_preliminary_estimates:"on"}});profileData={...profileData,...action.action.patch};profileVersion="2026-12-24T00:01:00Z";assistantWrites++;data={ok:true,updatedAt:profileVersion};break;}
     case "owner-chat-alerts":data={owner:"fixture-owner",channels:{line:true,web:true},alerts:[...(newChat?[{id:"web:new",channel:"web",customerId:"33333333-3333-4333-8333-333333333333",customerName:"ลูกค้าใหม่ทดสอบ",at:"2026-12-23T01:00:00Z"}]:[]),{id:"web:old",channel:"web",customerId:"33333333-3333-4333-8333-333333333333",customerName:"ลูกค้าเก่าทดสอบ",at:"2026-12-23T00:00:00Z"}]};break;
     case "owner-storage":data={remaining:90};break;
-    case "business-sandbox":data={data:{name:"ร้านตัวอย่าง",legal_name:"บริษัทตัวอย่าง",privacy:"ข้อมูลทดสอบ"},updatedAt:"2026-12-23T00:00:00Z"};break;
+    case "business-sandbox":if(r.method()==="PUT"){const patch=r.postDataJSON();assert.equal(patch.expectedUpdatedAt,profileVersion);profileData={...profileData,...patch};profileVersion="2026-12-24T00:00:00Z";data={updatedAt:profileVersion,logoAsset:""};}else data={data:profileData,updatedAt:profileVersion};break;
     case "business-catalog":data={data:{products:[],materials:[],materialFamilies:[],decorations:[]},updatedAt:"2026-12-23T00:00:00Z"};break;
-    case "catalog-publication":data={enabled:false};break;
+    case "catalog-publication":data={published,url:published?"https://example.invalid/catalog":null};break;
     case "line-test-inbox":data={messages:[],enabled:false};break;
-    case "web-chat":data={customers:[{id:"33333333-3333-4333-8333-333333333333",display_name:"ลูกค้าทดสอบ"}],senderSettingsReady:true,senderName:"Owner"};break;
+    case "web-chat":data=u.searchParams.has("customer")?{messages:[],attachments:[],customer:{id:"33333333-3333-4333-8333-333333333333",display_name:"ลูกค้าทดสอบ",waiting}}:{customers:[{id:"33333333-3333-4333-8333-333333333333",display_name:"ลูกค้าทดสอบ",waiting}],senderSettingsReady:true,senderName:ownerSender};break;
     case "owner-customers":data={customers:[]};break;
     case "link":data={links:[],identities:[]};break;
     case "owner-jobs":data={jobs:[],summary:{count:0,open_count:0,quantities:{},received_satang:0,balance_due_satang:0}};break;
@@ -110,7 +111,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
       await page.screenshot({path:join(resultDir,size+"-"+screen+"-assistant.png")});
       await page.getByRole("button",{name:"ปิด AI ผู้ช่วย"}).click();
      }
-     if(screen==="owner-profile"){
+     if(screen==="owner-profile"&&!process.env.SYNAPSE_RESPONSIVE_SCOPE){
       await page.getByRole("button",{name:"แจ้งเตือนลูกค้า",exact:true}).click();await page.getByText("ลูกค้าเก่าทดสอบ",{exact:true}).waitFor();
       assert.equal(await page.getByRole("status").filter({hasText:"ข้อความใหม่จาก ลูกค้าเก่าทดสอบ"}).count(),0);
       await page.keyboard.press("Escape");newChat=true;await page.getByText("ข้อความใหม่จาก ลูกค้าใหม่ทดสอบ",{exact:true}).waitFor({timeout:12000});
@@ -119,7 +120,44 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
       await page.screenshot({path:join(resultDir,size+"-owner-chat-alert.png")});
       await page.getByRole("button",{name:"ข้อความลูกค้าใหม่ 1 รายการ"}).click();await page.getByRole("button",{name:"เสียงเปิด",exact:true}).click();assert(await page.getByRole("button",{name:"เสียงปิด",exact:true}).isVisible());await page.keyboard.press("Escape");newChat=false;
      }
-     if(screen==="owner-profile"&&width<=900){await page.getByRole("combobox",{name:"หัวข้อข้อมูลธุรกิจ"}).selectOption("7");assert(await page.getByRole("heading",{name:"ความเป็นส่วนตัว",exact:true}).isVisible());}
+     if(process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-parity"&&["owner-showcase","owner-webchat","owner-credits"].includes(screen)){
+       if(screen==="owner-webchat")await page.getByRole("button",{name:/ลูกค้าทดสอบ/}).click();
+       const startWrites=operationWrites;
+       await page.getByRole("button",{name:"AI ผู้ช่วย",exact:true}).click();
+       const prompt=screen==="owner-showcase"?"เปิดเผยแพร่แค็ตตาล็อก":screen==="owner-webchat"?"ปิด AI Admin ห้องนี้":"สรุปการใช้ AI";
+       await page.getByRole("textbox",{name:"ข้อความถึง AI ผู้ช่วย"}).fill(prompt);
+       await page.getByRole("button",{name:"ส่งข้อความ",exact:true}).click();
+       if(screen==="owner-credits"){await page.getByText(/ประวัติการใช้ AI ล่าสุด/).waitFor();}
+       else {const confirm=page.getByRole("button",{name:"ยืนยันบันทึกข้อมูล",exact:true});await confirm.waitFor();assert.equal(operationWrites,startWrites);await confirm.click();await page.getByRole("button",{name:"บันทึกแล้ว",exact:true}).waitFor();assert.equal(operationWrites,startWrites+1);assert(screen==="owner-showcase"?published:waiting);}
+       await page.screenshot({path:join(resultDir,size+"-"+screen+"-parity.png")});
+       await page.getByRole("button",{name:"ปิด AI ผู้ช่วย"}).click();
+       if(screen==="owner-showcase")await page.getByRole("button",{name:"หยุดเผยแพร่",exact:true}).waitFor();
+       if(screen==="owner-webchat")await page.getByRole("button",{name:"เปิด AI Admin กลับ",exact:true}).waitFor();
+     }
+     if(screen==="owner-profile"){
+      if(width<=900)await page.getByRole("combobox",{name:"หัวข้อข้อมูลธุรกิจ"}).selectOption("6");
+      else await page.getByRole("link",{name:"การรับลูกค้า",exact:true}).click();
+      const tone=page.getByRole("combobox",{name:/น้ำเสียง AI Admin/}),length=page.getByRole("combobox",{name:/ความละเอียดคำตอบ/});
+      await tone.waitFor();await tone.selectOption("friendly");await length.selectOption("detailed");const priceSwitch=page.getByRole("switch",{name:"อนุญาต AI Admin แจ้งราคาประเมินอัตโนมัติ"});assert(await priceSwitch.isChecked());await priceSwitch.uncheck();
+      await page.getByRole("button",{name:"บันทึกข้อมูล",exact:true}).click();
+      await page.getByRole("status",{name:"บันทึกข้อมูลทดสอบแล้ว"}).waitFor();
+      assert.equal(profileData.ai_preliminary_estimates,"off");assert.equal(profileData.ai_response_tone,"friendly");assert.equal(profileData.ai_response_length,"detailed");assert.equal(profileData.ai_rules,"ภาษาไทยสุภาพ");
+      await page.reload();await tone.waitFor();assert.equal(await tone.inputValue(),"friendly");assert.equal(await length.inputValue(),"detailed");assert(!(await priceSwitch.isChecked()));
+      const settingsFit=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+      assert(settingsFit.scroll<=settingsFit.width+2,"Settings overflow");
+      await page.screenshot({path:join(resultDir,size+"-owner-harness-settings.png")});
+      await page.getByRole("button",{name:"AI ผู้ช่วย",exact:true}).click();
+      await page.getByRole("textbox",{name:"ข้อความถึง AI ผู้ช่วย"}).fill("เปิด AI Admin แจ้งราคาประเมินอัตโนมัติ");
+      await page.getByRole("button",{name:"ส่งข้อความ",exact:true}).click();
+      const confirm=page.getByRole("button",{name:"ยืนยันบันทึกข้อมูล",exact:true});await confirm.waitFor();
+      assert.equal(profileData.ai_preliminary_estimates,"off");assert.equal(assistantWrites,0);
+      await confirm.click();await page.getByRole("button",{name:"บันทึกแล้ว",exact:true}).waitFor();
+      assert.equal(assistantWrites,1);assert.equal(profileData.ai_preliminary_estimates,"on");
+      await page.screenshot({path:join(resultDir,size+"-owner-harness-confirm.png")});
+      await page.getByRole("button",{name:"ปิด AI ผู้ช่วย"}).click();
+      await page.reload();await priceSwitch.waitFor();await page.getByRole("status",{name:"โหลดข้อมูลที่บันทึกแล้ว"}).waitFor();assert(await priceSwitch.isChecked());
+      if(width<=900){await page.getByRole("combobox",{name:"หัวข้อข้อมูลธุรกิจ"}).selectOption("7");assert(await page.getByRole("heading",{name:"ความเป็นส่วนตัว",exact:true}).isVisible());}
+     }
     }
     const fit=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
     assert(fit.scroll<=fit.width+2,"Horizontal overflow: "+JSON.stringify(fit));

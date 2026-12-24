@@ -274,6 +274,7 @@
 }
 
 .profile-field input,
+.profile-field select,
 .profile-field textarea {
   width: 100%;
   border: 1px solid #dfe6e1;
@@ -298,6 +299,7 @@
 }
 
 .profile-field input:focus-visible,
+.profile-field select:focus-visible,
 .profile-field textarea:focus-visible {
   outline: 3px solid rgba(13, 107, 86, 0.14);
   border-color: #82aa92;

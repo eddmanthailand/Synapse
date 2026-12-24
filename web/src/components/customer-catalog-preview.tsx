@@ -798,7 +798,8 @@ export default function CustomerCatalogPreview({
   const [publication,setPublication]=useState<{published:boolean;url:string|null}|null>(null);
   const [publicationNotice,setPublicationNotice]=useState("");
   const [publicationBusy,setPublicationBusy]=useState(false);
-  useEffect(()=>{fetch("/api/admin/catalog-publication",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(setPublication).catch(()=>{});},[]);
+  useEffect(()=>{if(new URLSearchParams(location.search).get("edit")==="1")setEditing(true)},[]);
+  useEffect(()=>{const refresh=()=>{void fetch("/api/admin/catalog-publication",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(setPublication).catch(()=>{});};refresh();window.addEventListener("owner-data-changed",refresh);return()=>window.removeEventListener("owner-data-changed",refresh);},[]);
   async function changePublication(enabled:boolean){
     setPublicationBusy(true);setPublicationNotice("");
     try{const r=await fetch("/api/admin/catalog-publication",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled})});const data=await r.json();if(!r.ok)throw Error(data.error);setPublication(data);setPublicationNotice(enabled?"เผยแพร่แค็ตตาล็อกทดสอบแล้ว":"ปิดลิงก์สาธารณะแล้ว");}

@@ -1,0 +1,79 @@
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {createHash} from "node:crypto";
+import {NextRequest} from "next/server";
+import {testServer} from "@/lib/ai/test-server";
+import {resolveTestDestination} from "@/lib/line/test-account";
+import {defaultStaffName} from "@/lib/web-chat/sender";
+import {parseOwnerOperation,ownerOperationLabel,type OwnerOperation} from "./owner-operation";
+import {POST as publish} from "@/app/api/admin/catalog-publication/route";
+import {PATCH as webWaiting,PUT as webSender} from "@/app/api/admin/web-chat/route";
+import {POST as lineControl} from "@/app/api/admin/line-test-inbox/control/route";
+import {POST as customerLink} from "@/app/api/admin/owner-customers/link/route";
+import type {OperationProposal} from "./owner-assistant-actions";
+
+type Context={db:SupabaseClient;owner:string};
+type Checked={before:unknown;after:unknown;label:string;payload:Record<string,unknown>;path:string;method:"POST"|"PATCH"|"PUT"};
+const checked=async(ctx:Context,op:OwnerOperation):Promise<Checked>=>{
+ const svc=testServer();if(!svc)throw Error("ระบบยังไม่พร้อม");
+ const label=ownerOperationLabel(op);
+ if(op.operation==="catalog_publication"){
+  const {data,error}=await svc.from("line_test_catalog_publication").select("enabled,updated_at").eq("owner_id",ctx.owner).maybeSingle();if(error)throw Error("อ่านสถานะไม่ได้");
+  return {label,before:{enabled:!!data?.enabled,version:data?.updated_at??null},after:{enabled:op.enabled},payload:{enabled:op.enabled,expectedUpdatedAt:data?.updated_at??null},path:"catalog-publication",method:"POST"};
+ }
+ if(op.operation==="web_waiting"){
+  const {data,error}=await svc.from("web_chat_customers").select("id,display_name,waiting").eq("owner_id",ctx.owner).eq("id",op.customerId).maybeSingle();if(error||!data)throw Error("ไม่พบห้อง Web Chat");
+  return {label:label+" · "+data.display_name,before:{waiting:data.waiting},after:{waiting:op.waiting},payload:{customer:op.customerId,waiting:op.waiting,expectedWaiting:data.waiting},path:"web-chat",method:"PATCH"};
+ }
+ if(op.operation==="web_sender"){
+  const {data,error}=await svc.from("web_chat_sender_settings").select("display_name,updated_at").eq("owner_id",ctx.owner).maybeSingle();if(error)throw Error("ยังอ่านชื่อผู้ตอบไม่ได้");
+  return {label,before:{displayName:data?.display_name??defaultStaffName,version:data?.updated_at??null},after:{displayName:op.displayName},payload:{displayName:op.displayName,expectedUpdatedAt:data?.updated_at??null},path:"web-chat",method:"PUT"};
+ }
+ if(op.operation==="line_control"){
+  const destination=await resolveTestDestination();if(!destination)throw Error("LINE ไม่พร้อม");
+  const [i,state]=await Promise.all([ctx.db.from("line_test_inbox").select("line_user_id").eq("owner_id",ctx.owner).eq("destination",destination).eq("line_user_id",op.userId).limit(1),svc.from("line_test_ai_control").select("enabled,waiting,human_until,updated_at").eq("owner_id",ctx.owner).eq("destination",destination).eq("line_user_id",op.userId).maybeSingle()]);
+  if(i.error||!i.data?.length||state.error)throw Error("ไม่พบห้อง LINE");
+  return {label:label+" · "+op.userId.slice(-6),before:{enabled:!!state.data?.enabled,waiting:!!state.data?.waiting,humanUntil:state.data?.human_until??null,version:state.data?.updated_at??null},after:{enabled:op.enabled,waiting:false,humanUntil:null},payload:{userId:op.userId,enabled:op.enabled,expectedUpdatedAt:state.data?.updated_at??null},path:"line-test-inbox/control",method:"POST"};
+ }
+ const [customer,identity,existing]=await Promise.all([
+  ctx.db.from("synapse_test_customers").select("id,display_name").eq("owner_id",ctx.owner).eq("id",op.customerId).maybeSingle(),
+  op.channel==="web"?svc.from("web_chat_customers").select("id,display_name").eq("owner_id",ctx.owner).eq("id",op.identityKey).limit(1):svc.from("line_test_inbox").select("line_user_id").eq("owner_id",ctx.owner).eq("line_user_id",op.identityKey).limit(1),
+  ctx.db.from("synapse_test_customer_identities").select("customer_id").eq("owner_id",ctx.owner).eq("channel",op.channel).eq("identity_key",op.identityKey).maybeSingle()
+ ]);
+ if(customer.error||!customer.data||identity.error||!identity.data?.length||existing.error)throw Error("ไม่พบข้อมูลลูกค้าหรือช่องทางที่ยืนยันแล้ว");
+ if(existing.data)throw Error(existing.data.customer_id===op.customerId?"ช่องทางนี้เชื่อมกับลูกค้าแล้ว":"ช่องทางนี้เชื่อมกับลูกค้าอื่น ไม่ย้ายประวัติ");
+ return {label:label+" · "+customer.data.display_name,before:{linked:false},after:{customer:customer.data.display_name,channel:op.channel,identity:op.identityKey.slice(-6)},payload:{customerId:op.customerId,channel:op.channel,identityKey:op.identityKey,confirmed:true},path:"owner-customers/link",method:"POST"};
+};
+const fingerprint=(owner:string,op:OwnerOperation,state:Checked)=>createHash("sha256").update(JSON.stringify([owner,op,state.before,state.after])).digest("hex");
+export async function prepareOwnerOperation(ctx:Context,raw:unknown):Promise<OperationProposal>{
+ const op=parseOwnerOperation(raw),state=await checked(ctx,op);
+ if(typeof state.before==="object"&&state.before&&Object.entries(state.after as Record<string,unknown>).every(([k,v])=>(state.before as Record<string,unknown>)[k]===v))throw Error("สถานะตรงกับคำสั่งแล้ว ไม่ต้องบันทึกซ้ำ");
+ return {action:{kind:"operation",patch:op},area:"operation",version:fingerprint(ctx.owner,op,state),title:state.label,changes:[{label:state.label,before:displayState(state.before),after:displayState(state.after)}]};
+}
+export async function executeOwnerOperation(ctx:Context,request:Request,raw:{patch?:unknown},version:string|null){
+ const op=parseOwnerOperation(raw.patch),state=await checked(ctx,op);
+ if(version!==fingerprint(ctx.owner,op,state))return Response.json({error:"ข้อมูลเปลี่ยนแล้ว กรุณาตรวจใหม่"},{status:409});
+ const internal=new NextRequest(new URL("/api/admin/"+state.path,request.url),{method:state.method,headers:{"Content-Type":"application/json",origin:new URL(request.url).origin},body:JSON.stringify(state.payload)});
+ const result=await (op.operation==="catalog_publication"?publish:op.operation==="web_waiting"?webWaiting:op.operation==="web_sender"?webSender:op.operation==="line_control"?lineControl:customerLink)(internal);
+ if(!result.ok)return result;
+ // Same manual handler accepted the write; independently re-read actual state.
+ // CRM has unique identity constraints and checked() rejects an already linked row.
+ if(op.operation==="crm_link"){const {data,error}=await ctx.db.from("synapse_test_customer_identities").select("customer_id").eq("owner_id",ctx.owner).eq("channel",op.channel).eq("identity_key",op.identityKey).maybeSingle();if(error||data?.customer_id!==op.customerId)return Response.json({error:"ยังยืนยันผลเชื่อมไม่ได้"},{status:409});}
+ else {const after=await checked(ctx,op);if(!Object.entries(state.after as Record<string,unknown>).every(([k,v])=>(after.before as Record<string,unknown>)[k]===v))return Response.json({error:"ยังยืนยันผลบันทึกไม่ได้ กรุณาโหลดใหม่"},{status:409});}
+ return Response.json({ok:true});
+}
+
+function displayState(raw:unknown){const s=raw as Record<string,unknown>;return Object.entries(s).filter(([k])=>k!=="version").map(([k,v])=>k==="enabled"?v?"เปิด":"ปิด":k==="waiting"?v?"รอคนดูแล":"พร้อมให้ AI ดูแล":k==="humanUntil"?"พักถึง "+(v??"ไม่กำหนด"):k==="linked"?v?"เชื่อมแล้ว":"ยังไม่เชื่อม":k==="customer"?"ลูกค้า "+v:k==="channel"?"ช่องทาง "+v:k==="identity"?"รหัสลงท้าย "+v:String(v??"")).join(" · ");}
+export async function ownerOperationContext(ctx:Context,query:string,selected?:string){
+ if(!/แค็?ต{1,2}าล็อก|เผยแพร่|ลิงก์|ชื่อผู้ตอบ|ลูกค้า|เว็บแช|web chat|LINE|ไลน์|รายห้อง|รอคน|AI Admin/i.test(query)&&!selected)return undefined;
+ const svc=testServer();if(!svc)return undefined;
+ const data:Record<string,unknown>={};
+ if(/แค็?ต{1,2}าล็อก|เผยแพร่|ลิงก์/i.test(query)){const p=await svc.from("line_test_catalog_publication").select("enabled").eq("owner_id",ctx.owner).maybeSingle();if(!p.error)data.catalogPublished=!!p.data?.enabled;}
+ if(/ชื่อผู้ตอบ|เว็บแช|web chat|รายห้อง|ลูกค้า|รอคน|AI Admin/i.test(query)||selected){
+  const [w,s]=await Promise.all([svc.from("web_chat_customers").select("id,display_name,waiting").eq("owner_id",ctx.owner).order("created_at",{ascending:false}).limit(30),svc.from("web_chat_sender_settings").select("display_name").eq("owner_id",ctx.owner).maybeSingle()]);
+  if(!w.error)data.webRooms=w.data;if(!s.error)data.webSender=s.data?.display_name??defaultStaffName;
+ }
+ if(/LINE|ไลน์|เชื่อม|รายห้อง|ลูกค้า|AI Admin/i.test(query)||selected){const dest=await resolveTestDestination();if(dest){const l=await svc.from("line_test_ai_control").select("line_user_id,enabled,waiting").eq("owner_id",ctx.owner).eq("destination",dest).limit(30);if(!l.error)data.lineRooms=l.data;const m=await svc.from("line_test_inbox").select("line_user_id").eq("owner_id",ctx.owner).eq("destination",dest).order("occurred_at",{ascending:false}).limit(70);if(!m.error)data.knownLineIds=[...new Set(m.data?.map(x=>x.line_user_id)??[])].slice(0,30);}}
+ if(/ลูกค้า|เชื่อม|ทะเบียน/i.test(query)){const c=await ctx.db.from("synapse_test_customers").select("id,display_name,company").eq("owner_id",ctx.owner).order("created_at",{ascending:false}).limit(30);if(!c.error)data.customers=c.data;const links=await ctx.db.from("synapse_test_customer_identities").select("customer_id,channel,identity_key").eq("owner_id",ctx.owner).limit(100);if(!links.error)data.existingLinks=links.data;}
+ if(selected)data.selectedRoom=selected;
+ return data;
+}

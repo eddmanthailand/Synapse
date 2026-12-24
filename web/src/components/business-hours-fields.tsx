@@ -1,5 +1,5 @@
 import {useConfirmAction} from "@/components/confirm-action";
-import { useState } from "react";
+import {useEffect, useState } from "react";
 import BusinessHolidayCalendar from "@/components/business-holiday-calendar";
 import { annualHolidayStatus, parseAnnualHolidays } from "@/lib/business-holidays";
 import { dayForMode, emptyBusinessHours, hourModes, parseBusinessHours, weekdays, type BusinessHours, type DayHours, type HourMode } from "@/lib/business-hours";
@@ -49,6 +49,7 @@ export default function BusinessHoursFields({ value, holidays, disabled, onChang
   const config = candidate?.timezone === "Asia/Bangkok" && Array.isArray(candidate.days) && candidate.days.length === 7 && Array.isArray(candidate.exceptions) ? candidate : emptyBusinessHours();
   const [date, setDate] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
+  useEffect(()=>{if(new URLSearchParams(location.search).get("calendar")==="1")setCalendarOpen(true)},[]);
   const annual = parseAnnualHolidays(holidays) ?? {};
   const { year: currentYear, configured: holidaysConfigured, dates: selectedHolidays } = annualHolidayStatus(annual);
   const [copyDay, setCopyDay] = useState(0);

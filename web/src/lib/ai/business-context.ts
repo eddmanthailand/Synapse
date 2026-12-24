@@ -86,17 +86,29 @@ export function businessContext(profile:Record<string,string>,query:string,now=n
  const schedule=businessSchedule(profile,query,now,override);
  const scheduleSet=schedule.weekly&&Object.values(schedule.weekly).some(v=>v!=="ไม่ระบุ")||schedule.holidayCalendar.configuredYears.length>0||schedule.upcomingSpecialHours.length>0;
  const budget=3600;
- const add=(k:string,v:unknown)=>{if(v===undefined||v===null||v==="")return;output[k]=v;if(bytes(output)>budget)delete output[k];};
+ const incomplete=new Set<string>();
+ // Reserve a small amount for the incompleteness indicator. Never interpret an
+ // omitted field as a negative answer, and prioritize the topic the customer asks.
+ const add=(k:string,v:unknown)=>{if(v===undefined||v===null||v==="")return;output[k]=v;if(bytes(output)>budget-180){delete output[k];incomplete.add(k);}};
+ const paymentRelevant=/มัดจำ|ชำระ|จ่าย|เงิน|โอน|เครดิต|vat|ภาษี|payment/i.test(query);
+ const putPayment=()=>{if(paymentTerms?.trim()){add("paymentTerms",paymentTerms.trim().slice(0,paymentRelevant?800:220));if(paymentTerms.trim().length>(paymentRelevant?800:220))incomplete.add("paymentTerms");}};
  if(scheduleRelevant||schedule.temporary)add("schedule",schedule);
  const contacts=Object.fromEntries(contactFields.filter(f=>text(f.key)&&contactLink(f.key,text(f.key))).map(f=>[f.key,text(f.key)]));
  const pin=parseBusinessLocation({location_place_id:text("location_place_id"),location_latitude:text("location_latitude"),location_longitude:text("location_longitude")});
- if(Object.keys(contacts).length)add("contacts",contacts);
- if(pin)add("map",businessPinHref(pin,text("name")));
- if(paymentTerms?.trim())add("paymentTerms",paymentTerms.trim().slice(0,500));
- for(const group of [...groups].sort((a,b)=>Number(b.match.test(query))-Number(a.match.test(query))))for(const key of group.keys){
+ const contactRelevant=groups[0].match.test(query);
+ const putContacts=()=>{if(Object.keys(contacts).length)add("contacts",contacts);if(pin)add("map",businessPinHref(pin,text("name")));};
+ if(paymentRelevant)putPayment();
+ if(contactRelevant)putContacts();
+ const putGroup=(group:typeof groups[number])=>{for(const key of group.keys){
   // Structured hours are authoritative; legacy text is additional information only.
-  if(text(key)){const value=text(key,group.match.test(query)?600:220);if(key==="hours")add("serviceHoursNote",{scope:"หน้าร้านและเจ้าหน้าที่เท่านั้น ไม่จำกัดเวลาของ AI Admin",note:value});else add(key,value);}
- }
+  if(text(key)){const raw=profile[key].trim(),limit=group.match.test(query)?600:220,value=raw.slice(0,limit);if(raw.length>limit)incomplete.add(key);if(key==="hours")add("serviceHoursNote",{scope:"หน้าร้านและเจ้าหน้าที่เท่านั้น ไม่จำกัดเวลาของ AI Admin",note:value});else add(key,value);}
+ }};
+ groups.filter(g=>g.match.test(query)).forEach(putGroup);
+ if(!paymentRelevant)putPayment();
+ if(!contactRelevant)putContacts();
+ groups.filter(g=>!g.match.test(query)).forEach(putGroup);
  if(!scheduleRelevant&&scheduleSet)add("schedule",schedule);
+ if(incomplete.size)output.partialFields=[...incomplete].slice(0,8);
+ while(bytes(output)>budget&&Array.isArray(output.partialFields)&&(output.partialFields as string[]).length>1)(output.partialFields as string[]).pop();
  return output;
 }

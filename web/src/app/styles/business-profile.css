@@ -208,6 +208,7 @@
 }
 
 .sandbox-fields .profile-field input,
+.sandbox-fields .profile-field select,
 .sandbox-fields .profile-field textarea {
   font-size: 13px;
 }
@@ -225,3 +226,5 @@
     padding: 18px;
   }
 }
+
+.harness-toggle{display:flex;align-items:center;gap:10px;min-height:44px}.harness-toggle input[type=checkbox]{appearance:none;position:relative;width:46px;height:26px;min-height:26px;border-radius:20px;background:#cbd4cf;border:1px solid #9faea4;padding:0;flex:none;cursor:pointer}.harness-toggle input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #233f3640;transition:transform .15s}.harness-toggle input[type=checkbox]:checked{background:#0d6b56;border-color:#0d6b56}.harness-toggle input[type=checkbox]:checked::after{transform:translateX(20px)}.harness-toggle input[type=checkbox]:disabled{cursor:not-allowed;opacity:.6}

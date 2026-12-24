@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState, useRef, type MouseEvent } from "react";
 import {useConfirmAction} from "@/components/confirm-action";
 import { sandboxApiUrl } from "@/lib/business-template-sandbox";
 import BusinessBrandFields from "@/components/business-brand-fields";
@@ -17,6 +17,7 @@ import { businessPinHref, businessLocationFields, parseBusinessLocation, type Bu
 
 import {useOwnerAssistantBridge} from "@/lib/owner-assistant-bridge";
 import {makeAssistantFields,profileLabels} from "@/lib/owner-assistant-context";
+import {shopResponseOptions,shopResponseKeys,validShopResponseSetting,allowsPreliminaryEstimates} from "@/lib/ai/shop-response-settings";
 import {brandFieldKeys} from "@/lib/business-brand";
 
 const sections = [
@@ -26,7 +27,7 @@ const sections = [
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
   { title: "ผลงานและความน่าเชื่อถือ", fields: [["proof", "ผลงาน ประสบการณ์ และใบรับรอง"]] },
   { title: "รูปภาพและไฟล์", fields: [["files", "รายละเอียดสื่อและเอกสารธุรกิจ"]] },
-  { title: "การรับลูกค้า", fields: [["intake", "ข้อมูลที่ต้องสอบถามลูกค้า"], ["ai_rules", "แนวทางการตอบและการส่งต่อให้คน"]] },
+  { title: "การรับลูกค้า", fields: [["intake", "ข้อมูลที่ต้องสอบถามลูกค้า"], ["ai_rules", "บันทึกแนวทางการตอบและส่งต่อ (ให้ AI ผู้ช่วยตรวจและแนะนำ)"], ...shopResponseKeys.map(k=>[k,shopResponseOptions[k].label])] },
   { title: "ความเป็นส่วนตัว", fields: [["privacy", "การเก็บและใช้ข้อมูล"]] },
 ];
 
@@ -44,6 +45,7 @@ export default function BusinessSandbox() {
   const [logoBusy, setLogoBusy] = useState(false);
   const [selected, setSelected] = useState(0);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
+  const [assistantMapSearch,setAssistantMapSearch]=useState("");
   const section=sections[selected]??sections[0];
   const sectionKeys=[...section.fields.map(f=>f[0]),...(selected===0?contactFields.map(f=>f.key):[]),...(selected===1?brandFieldKeys:[])];
   useOwnerAssistantBridge(ready&&!saving?{kind:"profile",target:"profile-"+selected,title:section.title,fields:makeAssistantFields("profile",values,sectionKeys),notes:JSON.stringify(Object.fromEntries(Object.keys(profileLabels).filter(k=>!sectionKeys.includes(k)&&values[k]).map(k=>[k,values[k].slice(0,250)]))).slice(0,3500)}:null,patch=>{setValues(v=>({...v,...patch}));setStatus("AI เติมร่างแล้ว กรุณาตรวจและกดบันทึกข้อมูล");});
@@ -51,7 +53,7 @@ export default function BusinessSandbox() {
   function setPin(next: BusinessLocation | null) {
     setValues(current => ({ ...current, ...businessLocationFields(next) }));
     setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");
-    setPinPickerOpen(false);
+    setPinPickerOpen(false);setAssistantMapSearch("");
   }
   function selectSection(index:number,updateHistory=true) {
     setSelected(index);
@@ -81,7 +83,7 @@ export default function BusinessSandbox() {
     fetch(sandboxApiUrl(), { cache: "no-store" }).then(async (res) => {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
-      if (active) { setValues(body.data); setVersion(body.updatedAt??null); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); if (new URLSearchParams(window.location.search).get("map") === "1") { setSelected(0); setPinPickerOpen(true); } setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
+      if (active) { setValues(body.data); setVersion(body.updatedAt??null); setShowLegacyLocation(!!body.data?.location?.trim()); setShowLegacyBrand(!!(body.data?.story?.trim() || body.data?.brand?.trim())); setReady(true); if (new URLSearchParams(window.location.search).get("map") === "1") { setSelected(0);try{const q=sessionStorage.getItem("synapse-map-query");sessionStorage.removeItem("synapse-map-query");if(q)setAssistantMapSearch(q);}catch{} setPinPickerOpen(true); } setStatus(body.updatedAt ? "โหลดข้อมูลที่บันทึกแล้ว" : "ยังไม่มีข้อมูลที่บันทึก"); }
     }).catch(() => { if (active) setStatus("โหลดข้อมูลไม่ได้ กรุณาลองใหม่"); });
     return () => { active = false; };
   }, []);
@@ -113,7 +115,8 @@ export default function BusinessSandbox() {
       setStatus("บันทึกข้อมูลทดสอบแล้ว");
     } catch (error) { setStatus(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { setSaving(false); }
   }
-  useEffect(()=>{const changed=()=>setStatus("ผู้ช่วยบันทึกข้อมูลแล้ว กรุณารีเฟรชหลังตรวจข้อมูลที่กรอกค้างไว้");window.addEventListener("owner-data-changed",changed);return()=>window.removeEventListener("owner-data-changed",changed)},[]);
+  const dirtyRef=useRef(false);dirtyRef.current=saving||logoBusy||!!logoDraft||removeLogo||!/^(?:โหลดข้อมูลที่บันทึกแล้ว|ยังไม่มีข้อมูลที่บันทึก|บันทึกข้อมูลทดสอบแล้ว)$/.test(status);
+  useEffect(()=>{let active=true;const changed=async()=>{if(dirtyRef.current){setStatus("ผู้ช่วยบันทึกข้อมูลแล้ว กรุณารีเฟรชหลังตรวจข้อมูลที่กรอกค้างไว้");return;}try{const r=await fetch(sandboxApiUrl(),{cache:"no-store"}),body=await r.json();if(!r.ok)throw Error();if(!active)return;if(dirtyRef.current){setStatus("ข้อมูลเปลี่ยนระหว่างกรอก กรุณาตรวจร่างก่อนรีเฟรช");return;}setValues(body.data);setVersion(body.updatedAt??null);setStatus("โหลดข้อมูลที่บันทึกแล้ว");}catch{if(active)setStatus("ยังอ่านกลับข้อมูลใหม่ไม่ได้ กรุณารีเฟรช");}};window.addEventListener("owner-data-changed",changed);return()=>{active=false;window.removeEventListener("owner-data-changed",changed)};},[]);
   const compactStatus=saving?"กำลังบันทึก":/ยังไม่ได้บันทึก|กรุณากดบันทึก|กรุณาตรวจและกดบันทึก/.test(status)?"ยังไม่บันทึก":/บันทึกข้อมูลทดสอบแล้ว|โหลดข้อมูลที่บันทึกแล้ว/.test(status)?"บันทึกแล้ว":/กำลังโหลด/.test(status)?"กำลังโหลด":/ยังไม่มีข้อมูล/.test(status)?"ยังไม่มีข้อมูล":null;
   return <div className="business-page business-sandbox">
     <div className="sandbox-toolbar">
@@ -138,6 +141,14 @@ export default function BusinessSandbox() {
         {i===1 && <BusinessBrandFields values={values} disabled={!ready||saving} onChange={(key,value)=>{setValues(current=>({...current,[key]:value}));setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}}/>}
         {i===1 && showLegacyBrand && <p className="sandbox-field-wide brand-legacy-note">ข้อมูลเดิมสำหรับอ้างอิง กรุณาย้ายไปช่องแยกด้านบนหากต้องการ ระบบไม่เปลี่ยนข้อมูลเดิมอัตโนมัติ</p>}
         {section.fields.length ? section.fields.map(([key, label]) => {
+          if(key==="ai_preliminary_estimates"){
+            return <label key={key} className="profile-field sandbox-field-wide"><span>{shopResponseOptions[key].label}</span><span className="harness-toggle"><input type="checkbox" role="switch" aria-label={shopResponseOptions[key].label} checked={allowsPreliminaryEstimates(values)} disabled={!ready||saving} onChange={e=>{setValues(current=>({...current,[key]:e.target.checked?"on":"off"}));setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}}/><strong>{allowsPreliminaryEstimates(values)?"เปิด":"ปิด"}</strong></span><small>เมื่อปิด เจ้าของร้านจะเป็นผู้ตรวจและแจ้งราคา ข้อมูลสินค้าและขั้นต่ำยังตอบได้; ใบเสนอราคาจริงต้องให้เจ้าของร้านตรวจเสมอ</small></label>;
+          }
+          if((shopResponseKeys as readonly string[]).includes(key)) {
+            const setting=shopResponseOptions[key as keyof typeof shopResponseOptions];
+            const value=validShopResponseSetting(key,values[key])?values[key]:"";
+            return <label key={key} className="profile-field sandbox-field-wide"><span>{setting.label}</span><select disabled={!ready||saving} value={value} onChange={e=>{setValues(current=>({...current,[key]:e.target.value}));setStatus("มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก");}}>{Object.entries(setting.options).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><small>มีผลต่อสำนวนคำตอบเท่านั้น ไม่เปลี่ยนราคาและกติกาการส่งต่อ</small></label>;
+          }
           const shortField = ["name", "legal_name", "type"].includes(key);
           if (key === "location" && !showLegacyLocation) return null;
           if (i === 1 && !showLegacyBrand) return null;
@@ -178,6 +189,6 @@ export default function BusinessSandbox() {
         </div>
       </section>)}
     </form>
-    {pinPickerOpen && <BusinessPinPicker pin={pin} onConfirm={setPin} onClose={() => setPinPickerOpen(false)} />}
+    {pinPickerOpen && <BusinessPinPicker initialSearch={assistantMapSearch} pin={pin} onConfirm={setPin} onClose={() => {setPinPickerOpen(false);setAssistantMapSearch("");}} />}
   </div>;
 }

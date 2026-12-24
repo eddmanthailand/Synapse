@@ -58,18 +58,19 @@ export default function OwnerChatAlerts(){
   document.addEventListener("keydown",keys);document.addEventListener("pointerdown",outside);
   return()=>{document.removeEventListener("keydown",keys);document.removeEventListener("pointerdown",outside);};
  },[open]);
- async function toggleSound(){
-  const next=!soundRef.current;soundRef.current=next;setSound(next);
+ async function setSoundPreference(next:boolean){
+  const changed=next!==soundRef.current;soundRef.current=next;setSound(next);
   try{localStorage.setItem(soundKey,next?"1":"0");}catch{}
-  if(next){if(await unlock()&&ctx.current)playChatChime(ctx.current);}
+  if(next&&changed){if(await unlock()&&ctx.current)playChatChime(ctx.current);}
  }
+ useEffect(()=>{const command=(e:Event)=>{const {enabled,accept}=(e as CustomEvent<{enabled:boolean;accept:(v:boolean)=>void}>).detail;void setSoundPreference(enabled).then(()=>accept(soundRef.current));};window.addEventListener("synapse-chat-sound",command);return()=>window.removeEventListener("synapse-chat-sound",command);},[unlock]);
  return <div className="owner-chat-alerts" ref={panel}>
   <button type="button" className="owner-chat-alert-button" aria-label={unread?"ข้อความลูกค้าใหม่ "+unread+" รายการ":"แจ้งเตือนลูกค้า"} aria-expanded={open} title="แจ้งเตือนลูกค้า" onClick={()=>{setOpen(v=>!v);setUnread(0);if(soundRef.current)void unlock();}}>
     <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20h4"/></svg>{unread>0&&<span>{Math.min(unread,99)}</span>}
   </button>
   {toast&&!open&&<aside className="owner-chat-alert-toast" role="status"><Link href={chatAlertHref(toast)??"#"} onClick={()=>{setToast(null);setUnread(0);}}><strong>ข้อความใหม่จาก {toast.customerName}</strong><small>{toast.channel==="web"?"Web Chat":"LINE OA"} · เปิดบทสนทนา ↗</small></Link><button type="button" onClick={()=>setToast(null)} aria-label="ปิดแจ้งเตือน">×</button></aside>}
   {open&&<section className="owner-chat-alert-panel" aria-label="แจ้งเตือนข้อความลูกค้า">
-    <header><strong>ข้อความลูกค้า</strong><button type="button" aria-pressed={sound} onClick={()=>void toggleSound()}>{sound?"เสียงเปิด":"เสียงปิด"}</button></header>
+    <header><strong>ข้อความลูกค้า</strong><button type="button" aria-pressed={sound} onClick={()=>void setSoundPreference(!soundRef.current)}>{sound?"เสียงเปิด":"เสียงปิด"}</button></header>
     {sound&&!unlocked&&<p>แตะปุ่มแจ้งเตือนเพื่อเปิดเสียงบนอุปกรณ์นี้</p>}
     {status&&<p role="status">{status}</p>}
     {alerts.length===0?<p>ยังไม่มีข้อความใหม่</p>:<ul>{alerts.map(a=><li key={a.id}><Link href={chatAlertHref(a)??"#"} onClick={()=>{setOpen(false);setUnread(0);}}><strong>{a.customerName}</strong><small>{a.channel==="web"?"Web Chat":"LINE OA"} · {new Date(a.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})}</small><span>เปิดบทสนทนา ↗</span></Link></li>)}</ul>}

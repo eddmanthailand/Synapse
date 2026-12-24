@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useConfirmAction } from "@/components/confirm-action";
-import { prepareBusinessLogo } from "@/lib/business-logo-client";
+import {uploadCatalogImage} from "@/lib/catalog-media-client";
 import { logoMimeTypes } from "@/lib/business-logo";
 import { catalogImageUrl, type CatalogImage } from "@/lib/catalog-media";
 import {
@@ -33,21 +33,7 @@ export default function CatalogHeroField({
     onBusy(true);
     setError("");
     try {
-      const p = await prepareBusinessLogo(file,true),
-        body = new FormData();
-      body.set("original", p.original);
-      body.set("small", p.small, "small.webp");
-      body.set("display", p.display, "display.webp");
-        if(p.line)body.set("line",p.line,"line.jpg");
-      body.set("width", String(p.width));
-      body.set("height", String(p.height));
-      const res = await fetch(
-        "/api/admin/business-catalog-image?template=make-to-order",
-        { method: "POST", body },
-      );
-      const result = await res.json();
-      if (!res.ok) throw Error(result.error);
-      onChange(result.asset);
+      onChange(await uploadCatalogImage(file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "อัปโหลดภาพหลักไม่สำเร็จ");
     } finally {

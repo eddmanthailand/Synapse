@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { businessPinError, businessPinHref, parseBusinessPin, type BusinessPin, type BusinessLocation, type BusinessPlace } from "@/lib/business-pin";
 import BusinessLiveMap from "@/components/business-live-map";
 
-type Props = { pin: BusinessLocation | null; onConfirm: (pin: BusinessLocation | null) => void; onClose: () => void };
+type Props = { pin: BusinessLocation | null; initialSearch?:string; onConfirm: (pin: BusinessLocation | null) => void; onClose: () => void };
 
-export default function BusinessPinPicker({ pin, onConfirm, onClose }: Props) {
+export default function BusinessPinPicker({ pin, initialSearch,onConfirm, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const manual = pin && !("placeId" in pin) ? pin : null;
   const [latitude, setLatitude] = useState(manual?.latitude ?? "");
@@ -33,7 +33,7 @@ export default function BusinessPinPicker({ pin, onConfirm, onClose }: Props) {
       <div><span className="pin-eyebrow">ตำแหน่งธุรกิจ</span><h2 id="pin-picker-title">ค้นหาหรือปักหมุด</h2><p>ระบุตำแหน่งที่ลูกค้าสามารถเดินทางไปถึงได้จริง</p></div>
       <button type="button" className="pin-icon-button" aria-label="ปิดหน้าต่าง" onClick={onClose}>×</button>
     </header>
-    <BusinessLiveMap pin={place ? preview : next} savedPlaceId={pin && "placeId" in pin ? pin.placeId : undefined} onSelect={selectPin} onRestorePreview={restorePreview} />
+    <BusinessLiveMap initialSearch={initialSearch} pin={place ? preview : next} savedPlaceId={pin && "placeId" in pin ? pin.placeId : undefined} onSelect={selectPin} onRestorePreview={restorePreview} />
     {place && <p className="pin-valid" role="status">เลือกสถานที่จาก Google Maps แล้ว ระบบบันทึกเฉพาะรหัสสถานที่{preview ? ` (พิกัดตัวอย่าง ${preview.latitude}, ${preview.longitude})` : ""}</p>}
     <div className="pin-coordinates">
       <label className="profile-field"><span>ละติจูด (Latitude)</span><input inputMode="decimal" value={latitude} onChange={e => { currentPlace.current = null; setPlace(null); setPreview(null); setLatitude(e.target.value); }} placeholder="13.7563" aria-invalid={hasInput && !next} /></label>

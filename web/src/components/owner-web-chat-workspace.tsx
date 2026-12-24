@@ -12,13 +12,14 @@ export default function WebChatInbox(){
  const [senderName,setSenderName]=useState<string|null>(null),[savedSender,setSavedSender]=useState(defaultStaffName),[senderReady,setSenderReady]=useState(false);
  const pending=useRef<{customer:string;body:string;id:string}|null>(null);
  const active=customers.find(c=>c.id===selected);
+ useEffect(()=>{const collect=(e:Event)=>{if(active)(e as CustomEvent<{accept:(r:string)=>void}>).detail.accept("web:"+active.id);};window.addEventListener("synapse-owner-room-context",collect);return()=>window.removeEventListener("synapse-owner-room-context",collect);},[active]);
  useEffect(()=>{const timer=setTimeout(()=>{const id=new URL(window.location.href).searchParams.get("customer");if(id&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))setSelected(id);},0);return()=>clearTimeout(timer);},[]);
  const refresh=useCallback(async()=>{
   try{const res=await fetch(path,{cache:"no-store"});if(!res.ok)throw Error();const listing=await res.json();const listed:Customer[]=listing.customers;setSavedSender(listing.senderName??defaultStaffName);setSenderReady(listing.senderSettingsReady===true);
   if(selected){const history=await fetch(path+"?customer="+encodeURIComponent(selected),{cache:"no-store"});if(!history.ok)throw Error();const detail=await history.json();setMessages(detail.messages);setAttachments(detail.attachments??[]);setHistoryFor(selected);if(!listed.some(c=>c.id===selected)&&detail.customer)listed.unshift(detail.customer);}setCustomers(listed);}
   catch{setStatus("ไม่สามารถโหลดแชทเว็บได้");}
  },[selected]);
- useEffect(()=>{const initial=setTimeout(()=>void refresh(),0);const interval=setInterval(()=>void refresh(),5000);return()=>{clearTimeout(initial);clearInterval(interval);};},[refresh]);
+ useEffect(()=>{const changed=()=>void refresh();window.addEventListener("owner-data-changed",changed);const initial=setTimeout(()=>void refresh(),0);const interval=setInterval(()=>void refresh(),5000);return()=>{clearTimeout(initial);clearInterval(interval);window.removeEventListener("owner-data-changed",changed);};},[refresh]);
  function sendManual(){
   if(!pending.current||pending.current.customer!==selected||pending.current.body!==body)
     pending.current={customer:selected,body,id:crypto.randomUUID()};

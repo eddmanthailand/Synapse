@@ -28,8 +28,35 @@
 | AI Credit / พื้นที่จัดเก็บ | อ่านเครดิตพร้อมใช้/เปอร์เซ็นต์คงเหลือและเปิดเมนู | สรุปประวัติ usage/ledger ตามเงื่อนไข; ไม่เปิดให้โมเดลแก้เครดิตเอง |
 | ภาพรวม / ติดตามหลังการขาย / การเชื่อมต่อ Owner / แพ็กสมาชิก / พนักงานและสิทธิ์ | ยังไม่เปิดเมนูจริง | พัฒนาฟีเจอร์และ capability พร้อมกัน ไม่ทำแค่ prompt |
 
+### Owner Harness Advisor (24 ธ.ค. 2569)
+- profile capability registry มี harness_review และ harness_preview; ใช้ข้อมูล snapshot ที่บันทึกจริง, Core read-only, registry แม่แบบ, กติกาตรวจข้อมูลและ preview ผ่านตัวคำนวณเดิม. การเสนอแก้ tone/length และสวิตช์ราคาประเมิน on/off ใช้ profile action/confirmation และ shared enum validation; คำสั่งเปิด/ปิดราคาประเมินตรงใช้ proposal แบบ deterministic โดยไม่หักเครดิต; form draft ไม่ใช่การบันทึก. Web/LINE model ใช้เฉพาะค่าที่รองรับ, ไม่รับ free-form ai_rules เป็นกติกา. Web price toggle ป้องกันราคาโดยไม่พึ่งโมเดล; LINE quote parity ยังรอ.
+- มาตรฐาน 100% ของ Owner: ทุกปุ่ม/ฟิลด์ที่เปิดใช้งานต้องทำได้ผ่านผู้ช่วยโดยใช้ handler/validator/สิทธิ์เดียวกัน; ระบุสถานะที่ยังไม่ครบใน checklist เดิม ไม่ถือว่า navigation หรือ source review เป็นผลทดสอบจริง. ฟังก์ชันใหม่ต้องเพิ่ม capability/ทดสอบร่วมทันที.
+- ทดสอบหน่วย + TypeScript/build และ responsive Chromium fixture ผ่าน 5/5; manual save/load และ assistant proposal/confirmation/refresh ผ่านกับ mock API. ยังไม่ยืนยัน round trip ของโมเดลและ Supabase จริงบน test tenant; รอ acceptance/อนุญาตก่อน deploy.
+
 ## ลำดับถัดไป
 
 1. ทดสอบ Super Admin จากบัญชีจริง: พิมพ์ ส่ง เปิดเมนู ตรวจสถานะ อ่านการตั้งค่า แสดงต้นทุน เปรียบเทียบก่อน/หลัง และยกเลิกก่อนบันทึก; ไม่เปลี่ยน model หรือ markup production เพื่อทดสอบโดยไม่มีค่าที่กำหนดชัดเจน
 2. ทดสอบ Owner ตามรายการระดับฟิลด์ด้วยข้อมูลทดสอบที่ย้อนคืนได้; เติม capability ที่ขาดเฉพาะเมนูที่เปิดแล้ว แล้วค่อยตรวจเมนูใหม่พร้อม API
 3. ระบบ LINE Login และพนักงานยังคงตาม gate เดิม; ไม่เปิดใช้ในรอบนี้
+
+### Owner capability parity audit (24 ธ.ค. 2569 — candidate, ยังไม่ deploy)
+
+ขอบเขต: เมนู Owner ที่เปิดใช้งานจริงใน `OwnerPreviewWorkspace` รวมตัวช่วยหน้าจอเล็กและเมนูย่อย; ฟังก์ชันที่ยังปิดตาม feature gate ไม่ถูกอ้างว่าพร้อมใช้. ตารางข้างบนเป็นประวัติ gap ก่อนรอบนี้; ตารางนี้เป็นสถานะล่าสุด. ทุก mutation ต้องตรวจ tenant และค่าก่อนแก้, แสดงก่อน–หลัง/ยืนยัน, ใช้ validation/handler เดียวกับ UI, ตรวจผลที่บันทึกกลับ. การเปิดหน้าหรือแสดงคำแนะนำอย่างเดียวไม่ถือว่าแก้ข้อมูลสำเร็จ.
+
+| หน้า / กลุ่ม control | วิธีทำงานผ่าน AI ผู้ช่วยใน candidate | สถานะหลักฐาน |
+|---|---|---|
+| ข้อมูลธุรกิจ: 8 หมวด, ช่องข้อความ, brand, workflow, service/privacy, AI policy, รูปโลโก้ | profile allowlist, remove/replace logo, policy review/preview, เปิดหมวดย่อย; แกน Harness read-only | unit/handler + responsive fixture; อัปโหลดและ model จริงยังรอ |
+| ชั่วโมงรายวัน/ช่วงพัก/คัดลอกทั้งสัปดาห์/ปิดชั่วคราว/วันพิเศษ/วันหยุดรายปี | hours, availability, hours_copy, hours_exception, holiday_year; เก็บปีเก่าและค่าอื่น | unit; บัญชีจริงยังรอ |
+| ที่ตั้ง/พิกัด/ค้นหา Places | pin หรือเปิดตัวเลือก Google Places เดียวกับหน้า UI; ยืนยันผลจริงก่อนบันทึก | source/fixture; Places จริงยังรอ ไม่เดาพิกัด |
+| สินค้า / ไซซ์ / วัตถุดิบ / กลุ่ม / สเปก / สี / MOQ / ช่วงราคา / decoration / payment terms | product, material, family, decoration, policy; nested field validation, ค้นหารายการแล้วเปิดรายการจริง | unit/handler; matrix ทุกฟิลด์บนข้อมูลจริงยังรอ |
+| รูปสินค้า, วัตถุดิบ, hero | ใช้ pipeline เดิมรับรูปจริง, จัดลำดับ/ลบ asset ID ที่มีอยู่, preview/confirm, shared upload; เทียบ HEX จากภาพเป็นตัวอย่างให้ Owner ยืนยัน; โหลดตัวอย่างเฉพาะคลังว่าง | source/unit; storage จริงยังรอ |
+| สร้าง/แก้ภาพและประวัติ | model, ratio, quality, background, งบ, reference, history/download, บันทึกภาพ PNG ล่าสุดลงสินค้าที่ระบุ | unit; ไม่เรียกโมเดลเสียเงินหรืออัปโหลดจริงในรอบนี้ |
+| แค็ตตาล็อก | 7 ช่องข้อความ, hero asset, เปิด/หยุดเผยแพร่, อ่าน/คัดลอกลิงก์ที่เผยแพร่จริง, เปิด preview | integration fixture และ browser confirm/readback |
+| ลูกค้าและ Chat / LINE | ค้นชื่อ/บริษัท/เบอร์/อีเมล, เพิ่มและนำเข้าไฟล์พร้อม preview, ผูก identity ที่ยืนยันแล้ว, สวิตช์ AI ต่อห้อง, draft/copy/ส่งพร้อมยืนยัน, เสียงแจ้งเตือนอุปกรณ์ | unit/handler/fixture; ไม่ส่งข้อความจริงหรือเปลี่ยนห้องจริง |
+| Web Chat | อ่าน/เลือกห้อง, draft/reply, เปิด/พัก AI, ชื่อผู้ตอบ, ประวัติและข้อมูลลูกค้า | integration fixture ตรวจ isolation/CAS และ browser confirm/readback |
+| จัดการงาน | ค้น/กรอง, ใบเสนอราคา, ยืนยันงาน, ขั้นงาน, ผู้รับผิดชอบ, ยอดชำระ/ปรับยอด/ยืนยัน, แนบไฟล์หลักฐานในคำสั่งเดียว (ใช้ไฟล์ต้นฉบับจริง), เปิดประวัติแชต/ดาวน์โหลดหลักฐาน | unit/handler; job storage/concurrency บัญชีจริงยังรอ |
+| AI Credit / quota | อ่านยอดพร้อมใช้และพื้นที่, อ่าน ledger/usage ล่าสุดตาม API จริง (100 รายการ ไม่อ้างว่าเป็นยอดตลอดอายุ), เปิด tab | unit/fixture; ไม่ให้แก้เครดิตโดยพลการ |
+| การนำทาง / การแจ้งเตือนและอุปกรณ์ | เปิดหน้า/แท็บ/รายการตามคำสั่ง, notification center, เปิด/ปิดเสียง, เริ่ม/เลือกประวัติสนทนา | source/fixture; OS/browser permission, เลือกไฟล์จากเครื่อง และการยืนยัน OAuth ยังต้องอาศัยผู้ใช้ตามสิทธิ์ |
+| ภาพรวม / หลังการขาย / การเชื่อมต่อ / สมาชิก / พนักงาน | เมนูยังปิดตาม product gate | นอกขอบเขต parity ของฟังก์ชันที่เปิด; ต้องเพิ่ม assistant handler+test พร้อม feature ใหม่ |
+
+เกณฑ์การรับงานจริง (ยังไม่ผ่านครบ): ทำคำสั่งภาษาคนบน Owner test tenant, ตรวจทุก field/control ที่เปิด (รวม nested/remove), อ่านก่อน–หลังจาก Supabase จริง, ยืนยันเมื่อมีผลกับลูกค้าหรือข้อมูลร้าน, ป้องกัน stale/duplicate/ข้าม tenant, ทดสอบ LINE/Web Chat/ไฟล์/AI Credit/Google Maps ด้วยบัญชีทดสอบที่อนุญาต. ไม่รับรอง 100% จากรายชื่อ action หรือ mock API เพียงอย่างเดียว. ห้าม deploy อัตโนมัติจากผล mock.

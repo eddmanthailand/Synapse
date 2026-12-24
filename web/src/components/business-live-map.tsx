@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { loadGoogleBusinessMap, onGoogleMapAuthError } from "@/lib/google-business-map";
 import { parseBusinessPin, parseBusinessPlace, type BusinessPin, type BusinessPlace } from "@/lib/business-pin";
 
-type Props = { pin: BusinessPin | null; savedPlaceId?: string; onSelect: (pin: BusinessPin, place?: BusinessPlace) => void; onRestorePreview: (pin: BusinessPin, place: BusinessPlace) => void };
+type Props = { pin: BusinessPin | null; savedPlaceId?: string; initialSearch?:string; onSelect: (pin: BusinessPin, place?: BusinessPlace) => void; onRestorePreview: (pin: BusinessPin, place: BusinessPlace) => void };
 const fallback = { lat: 13.7563, lng: 100.5018 };
 const toPosition = (pin: BusinessPin) => ({ lat: Number(pin.latitude), lng: Number(pin.longitude) });
 
-export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestorePreview }: Props) {
+export default function BusinessLiveMap({ pin, savedPlaceId, initialSearch, onSelect, onRestorePreview }: Props) {
   const canvas = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
@@ -16,6 +16,7 @@ export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestore
   const latestPin = useRef(pin);
   const [status, setStatus] = useState<"loading"|"ready"|"unconfigured"|"error">("loading");
   const [searchError, setSearchError] = useState(false);
+  const [assistantPlaces,setAssistantPlaces]=useState<{label:string;pick:()=>Promise<void>}[]>([]);
   useEffect(() => { latestPin.current = pin; }, [pin]);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestore
         if (!active) return;
         if (!browserKey) { setStatus("unconfigured"); return; }
         const maps = await loadGoogleBusinessMap(browserKey);
-        const [{ Map }, { Marker }, { PlaceAutocompleteElement, Place }] = await Promise.all([
+        const [{ Map }, { Marker }, { PlaceAutocompleteElement, Place, AutocompleteSuggestion, AutocompleteSessionToken }] = await Promise.all([
           maps.importLibrary("maps") as Promise<google.maps.MapsLibrary>,
           maps.importLibrary("marker") as Promise<google.maps.MarkerLibrary>,
           maps.importLibrary("places") as Promise<google.maps.PlacesLibrary>,
@@ -79,6 +80,15 @@ export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestore
         autocomplete.addEventListener("gmp-error", () => { if (active) setSearchError(true); });
         search.current.replaceChildren(autocomplete);
         if (active && !authFailed) setStatus("ready");
+        if(initialSearch?.trim()){
+          try {
+            const {suggestions}=await AutocompleteSuggestion.fetchAutocompleteSuggestions({input:initialSearch.trim().slice(0,200),includedRegionCodes:["th"],sessionToken:new AutocompleteSessionToken()});
+            if(active)setAssistantPlaces(suggestions.flatMap(s=>s.placePrediction?[{label:s.placePrediction.text.toString(),pick:async()=>{
+              const request=++selection;setSearchError(false);
+              try{const place=s.placePrediction!.toPlace(),identity=parseBusinessPlace(s.placePrediction!.placeId);if(!identity)throw Error("missing place");await place.fetchFields({fields:["location"]});if(active&&request===selection&&place.location){select(place.location,identity);instance.setZoom(16);setAssistantPlaces([]);}}catch{if(active)setSearchError(true);}
+            }}]:[]).slice(0,5));
+          }catch{if(active)setSearchError(true);}
+        }
         if (savedPlaceId) {
           const request = ++selection;
           try {
@@ -100,7 +110,7 @@ export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestore
       marker.current = null;
       map.current = null;
     };
-  }, [onSelect, savedPlaceId, onRestorePreview]);
+  }, [onSelect, savedPlaceId, onRestorePreview,initialSearch]);
 
   useEffect(() => {
     if (status !== "ready" || !map.current || !marker.current) return;
@@ -119,6 +129,7 @@ export default function BusinessLiveMap({ pin, savedPlaceId, onSelect, onRestore
       <div ref={search} className="pin-live-search" hidden={status !== "ready"} />
       {status !== "ready" && <input type="search" aria-label="ค้นหาชื่อสถานที่หรือที่อยู่" disabled placeholder={status === "loading" ? "กำลังโหลดแผนที่…" : "ค้นหาไม่ได้ชั่วคราว"} />}
     </div>
+    {assistantPlaces.length>0&&<div className="pin-search" aria-label="ผลค้นหาจาก AI ผู้ช่วย"><strong>เลือกสถานที่ที่ยืนยันได้</strong>{assistantPlaces.map((p,i)=><button key={i} type="button" className="pin-secondary" onClick={()=>void p.pick()}>{p.label}</button>)}</div>}
     <div ref={canvas} className="pin-live-map" hidden={status !== "ready"} aria-label="แผนที่เลือกตำแหน่งธุรกิจ" />
     {status === "ready" ? <p className="pin-map-hint">แตะตำแหน่งบนแผนที่หรือเลื่อนหมุดเพื่อปรับพิกัด</p> :
       <div className="pin-map-empty" role="status">

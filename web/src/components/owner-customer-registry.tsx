@@ -14,7 +14,7 @@ export function OwnerCustomerRegistry(){
  const [customers,setCustomers]=useState<Customer[]>([]),[query,setQuery]=useState(""),[form,setForm]=useState<Record<string,string>>({}),[preview,setPreview]=useState<{previewId:string;rows:ImportRow[]}|null>(null),[selected,setSelected]=useState<number[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[identities,setIdentities]=useState<Identity[]>([]),[links,setLinks]=useState<Link[]>([]),[customerId,setCustomerId]=useState(""),[identity,setIdentity]=useState("");
  const load=async()=>{const data=await request("");setCustomers(data.customers);};
  const loadLinks=async()=>{const data=await request("/link");setIdentities(data.identities);setLinks(data.links);};
- useEffect(()=>{void load().catch(e=>setMessage(e.message));},[]);
+ useEffect(()=>{const q=new URLSearchParams(location.search).get("q");if(q)setQuery(q.slice(0,200));void load().catch(e=>setMessage(e.message));const refresh=()=>{void load().catch(e=>setMessage(e.message));};window.addEventListener("owner-data-changed",refresh);return()=>window.removeEventListener("owner-data-changed",refresh);},[]);
  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:"ดำเนินการไม่สำเร็จ");}finally{setBusy(false);}};
  const prepare=async(rows:unknown)=>{const data=await request("/import",{mode:"preview",rows});setPreview(data);setSelected(data.rows.filter((r:ImportRow)=>r.status==="new").map((r:ImportRow)=>r.index));};
  const create=(e:FormEvent)=>{e.preventDefault();void run(()=>prepare([form]));};

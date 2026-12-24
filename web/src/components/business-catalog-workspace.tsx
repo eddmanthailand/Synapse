@@ -1,4 +1,5 @@
 "use client";
+import {prepareDemoCatalog} from "@/lib/catalog-demo-client";
 import { useEffect, useRef, useState } from "react";
 import { useConfirmAction } from "@/components/confirm-action";
 import CatalogDecorationLibrary from "@/components/catalog-decoration-library";
@@ -74,6 +75,7 @@ export default function BusinessCatalogWorkspace() {
   const [familyDraft, setFamilyDraft] = useState<MaterialFamily | null>(null);
   const [materialDraft, setMaterialDraft] = useState<Material | null>(null),
     [openOffer, setOpenOffer] = useState<string | null>(null);
+  useEffect(()=>{const p=new URLSearchParams(location.search),v=p.get("view");if(v&&["products","materials","decorations","policy"].includes(v))setView(v as View);const q=p.get("q");if(q){setSearch(q.slice(0,200));setLibrarySearch(q.slice(0,200));}},[]);
   useEffect(() => {
     let active = true;
     fetch(url, { cache: "no-store" })
@@ -81,7 +83,7 @@ export default function BusinessCatalogWorkspace() {
         const body = await res.json();
         if (!res.ok) throw Error(body.error);
         if (active) {
-          setCatalog(body.data);setVersion(body.updatedAt??null);
+          setCatalog(body.data);setVersion(body.updatedAt??null);const params=new URLSearchParams(location.search),product=body.data.products?.find((x:Product)=>x.id===params.get("product")),material=body.data.materials?.find((x:Material)=>x.id===params.get("material"));if(product)setProductId(product.id);if(material)setMaterialDraft(material);
           setReady(true);
           setStatus(
             body.updatedAt
@@ -97,6 +99,8 @@ export default function BusinessCatalogWorkspace() {
       active = false;
     };
   }, []);
+  const unsavedRef=useRef(false);unsavedRef.current=saving||mediaBusy||!!materialDraft||!!familyDraft||!/^(?:โหลดข้อมูลที่บันทึกแล้ว|ยังไม่มีข้อมูลแคตตาล็อก|บันทึกข้อมูลแคตตาล็อกแล้ว)$/.test(status);
+  useEffect(()=>{let active=true;const changed=async()=>{if(unsavedRef.current){setStatus("ผู้ช่วยบันทึกข้อมูลแล้ว กรุณาตรวจร่างก่อนรีเฟรช");return;}try{const r=await fetch(url,{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error();if(!active)return;if(unsavedRef.current){setStatus("ข้อมูลเปลี่ยน กรุณาตรวจร่างก่อนรีเฟรช");return;}setCatalog(d.data);setVersion(d.updatedAt??null);setStatus("โหลดข้อมูลที่บันทึกแล้ว");}catch{if(active)setStatus("ยังอ่านผลล่าสุดไม่ได้ กรุณารีเฟรช");}};window.addEventListener("owner-data-changed",changed);return()=>{active=false;window.removeEventListener("owner-data-changed",changed);};},[]);
   const product = catalog.products.find((p) => p.id === productId);
   const editing = !!product && view === "products";
   const catalogNotes=JSON.stringify({products:catalog.products.slice(0,25).map(p=>({name:p.name,code:p.code,sizes:p.sizes,materials:p.materialIds})),materials:catalog.materials.slice(0,30).map(m=>({id:m.id,name:m.name,spec:m.spec,colors:m.colors})),decorations:catalog.decorations?.slice(0,20).map(d=>({name:d.name,description:d.description})),review:reviewOwnerCatalog(catalog).slice(0,8)}).slice(0,3500);
@@ -286,36 +290,8 @@ export default function BusinessCatalogWorkspace() {
       return;
     setMediaBusy(true);
     setStatus("เตรียมข้อมูลและรูปตัวอย่าง…");
-    const demo = structuredClone(demoCatalog);
     try {
-      const source = await fetch("/examples/toongdee/images.json");
-      if (!source.ok) throw Error("ไม่พบรูปตัวอย่าง");
-      const images: Record<string, string> = await source.json();
-      for (const item of [...demo.products, ...demo.materials]) {
-        if (typeof images[item.id] !== "string")
-          throw Error("ไม่พบรูปตัวอย่าง");
-        const bytes = Uint8Array.from(atob(images[item.id]), (c) =>
-          c.charCodeAt(0),
-        );
-        const file = new File([bytes], item.id + ".webp", {
-          type: "image/webp",
-        });
-        const p = await prepareBusinessLogo(file,true),
-          body = new FormData();
-        body.set("original", p.original);
-        body.set("small", p.small, "small.webp");
-        body.set("display", p.display, "display.webp");
-        if(p.line)body.set("line",p.line,"line.jpg");
-        body.set("width", String(p.width));
-        body.set("height", String(p.height));
-        const response = await fetch(
-          "/api/admin/business-catalog-image?template=make-to-order",
-          { method: "POST", body },
-        );
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error);
-        item.images = [result.asset];
-      }
+      const demo=await prepareDemoCatalog();
       setCatalog((c) => (c.products.length || c.materials.length ? c : demo));
       mark();
     } catch (e) {

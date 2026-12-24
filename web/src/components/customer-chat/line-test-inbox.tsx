@@ -61,10 +61,11 @@ export function LineTestInbox() {
   }, []);
   useEffect(() => {
     void refresh();
+    const changed=()=>void refresh(true);window.addEventListener("owner-data-changed",changed);
     const timer = window.setInterval(() => {
       if(document.visibilityState === "visible" && !sendingLock.current) void refresh(true);
     }, 8000);
-    return () => window.clearInterval(timer);
+    return () => {window.clearInterval(timer);window.removeEventListener("owner-data-changed",changed);};
   }, [refresh]);
 
   const rows = inbox?.messages ?? [];
@@ -77,6 +78,7 @@ export function LineTestInbox() {
     [name(id), displayText(rows.find(m => m.line_user_id === id)!)].join(" ").toLowerCase().includes(query.toLowerCase()));
   const active = filtered.includes(selected) ? selected : filtered[0];
   const activeControl=active?controlFor(active):undefined;
+  useEffect(()=>{const collect=(e:Event)=>{if(active&&view==="chat")(e as CustomEvent<{accept:(r:string)=>void}>).detail.accept(active);};window.addEventListener("synapse-owner-room-context",collect);return()=>window.removeEventListener("synapse-owner-room-context",collect);},[active,view]);
   async function toggleAi(enabled = !activeControl?.enabled){
     if(!active||changingControl)return;
     setChangingControl(true);setNotice("");

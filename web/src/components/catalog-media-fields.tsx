@@ -1,7 +1,7 @@
 "use client";
 import {useConfirmAction} from "@/components/confirm-action";
 import { useEffect,useRef,useState } from "react";
-import { prepareBusinessLogo } from "@/lib/business-logo-client";
+import {uploadCatalogImage,sampleCatalogColors} from "@/lib/catalog-media-client";
 import { logoMimeTypes } from "@/lib/business-logo";
 import { catalogImageUrl,colorPalette,hexForColor,validHex,type CatalogImage,type ColorHex } from "@/lib/catalog-media";
 export function CatalogImagesField({images,onChange,onBusy}:{images:CatalogImage[];onChange:(images:CatalogImage[])=>void;onBusy:(busy:boolean)=>void}){
@@ -10,10 +10,7 @@ export function CatalogImagesField({images,onChange,onBusy}:{images:CatalogImage
  async function upload(files:FileList|null){
   if(!files?.length)return;if(images.length+files.length>3){setError("เพิ่มได้สูงสุด 3 ภาพต่อรายการ");return;}
   setBusy(true);onBusy(true);setError("");const next=[...images];
-  try{for(const file of Array.from(files)){const p=await prepareBusinessLogo(file,true),body=new FormData();
-    body.set("original",p.original);body.set("small",p.small,"small.webp");body.set("display",p.display,"display.webp");if(p.line)body.set("line",p.line,"line.jpg");body.set("width",String(p.width));body.set("height",String(p.height));
-    const res=await fetch("/api/admin/business-catalog-image?template=make-to-order",{method:"POST",body});const result=await res.json();if(!res.ok)throw Error(result.error);next.push(result.asset);
-   }}catch(e){setError(e instanceof Error?e.message:"อัปโหลดไม่สำเร็จ")}finally{onChange(next);setBusy(false);onBusy(false);if(input.current)input.current.value="";}
+  try{for(const file of Array.from(files))next.push(await uploadCatalogImage(file));}catch(e){setError(e instanceof Error?e.message:"อัปโหลดไม่สำเร็จ")}finally{onChange(next);setBusy(false);onBusy(false);if(input.current)input.current.value="";}
  }
  return <div className="catalog-image-field"><div className="catalog-panel-title"><div><strong>รูปภาพ · {images.length}/3</strong><p>ภาพแรกเป็นปก สามารถเลือกภาพปกใหม่ได้</p></div><input ref={input} hidden type="file" multiple accept={logoMimeTypes.join(",")} onChange={e=>void upload(e.target.files)}/><button className="pin-secondary" disabled={busy||images.length===3} onClick={()=>input.current?.click()}>{busy?"กำลังเตรียมภาพ…":"+ เพิ่มรูป"}</button></div><div className="catalog-image-grid">{images.map((asset,index)=><div key={asset.id} className="catalog-image-card">
  {/* eslint-disable-next-line @next/next/no-img-element -- authenticated private asset */}
@@ -42,14 +39,9 @@ export function CatalogColorField({label,targetName,colors,hexes,onChange}:{labe
  }
  const add=(name:string,code:string)=>{const cleaned=name.trim();if(!cleaned||!validHex(code)||(!colors.includes(cleaned)&&colors.length>=40))return;onChange(Array.from(new Set([...colors,cleaned])),{...hexes,[cleaned]:code.toUpperCase()});};
  async function sample(file:File|undefined){
-  if(!file)return;setError("");setSuggested([]);setChosen({});setSampling(true);setFileName(file.name);setPreview("");const url=URL.createObjectURL(file);
-  try{if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>5*1024*1024)throw Error("กรุณาเลือกรูป PNG JPG หรือ WebP ไม่เกิน 5 MB");
-    const img=new Image();await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(Error("อ่านรูปไม่ได้"));img.src=url});
-    const c=document.createElement("canvas");c.width=64;c.height=64;const ctx=c.getContext("2d");if(!ctx)throw Error("ไม่สามารถอ่านสีบนอุปกรณ์นี้");
-    ctx.drawImage(img,0,0,64,64);const data=ctx.getImageData(0,0,64,64).data;const buckets=new Map<string,{count:number;r:number;g:number;b:number}>();
-    for(let i=0;i<data.length;i+=4){if(data[i+3]<200)continue;const [r,g,b]=[data[i],data[i+1],data[i+2]];const key=[r,g,b].map(n=>Math.floor(n/32)).join(",");const v=buckets.get(key)??{count:0,r:0,g:0,b:0};v.count++;v.r+=r;v.g+=g;v.b+=b;buckets.set(key,v)}
-    const suggestions=[...buckets.values()].sort((a,b)=>b.count-a.count).slice(0,8).map(v=>"#"+[v.r,v.g,v.b].map(n=>Math.round(n/v.count).toString(16).padStart(2,"0")).join("").toUpperCase());setSuggested(suggestions);setPreview(URL.createObjectURL(file));
-  }catch(e){setError(e instanceof Error?e.message:"อ่านสีไม่ได้")}finally{URL.revokeObjectURL(url);setSampling(false);if(input.current)input.current.value=""}
+  if(!file)return;setError("");setSuggested([]);setChosen({});setSampling(true);setFileName(file.name);setPreview("");
+  try{setSuggested(await sampleCatalogColors(file));setPreview(URL.createObjectURL(file));
+  }catch(e){setError(e instanceof Error?e.message:"อ่านสีไม่ได้")}finally{setSampling(false);if(input.current)input.current.value=""}
  }
  return <div className="catalog-field catalog-color-field"><div className="catalog-panel-title"><strong>{label}</strong><button type="button" className="pin-secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"ปิดตารางสี":"เลือกจากตารางสี"}</button></div><div className="catalog-chips">{colors.map(color=><span key={color}>{hexForColor(color,hexes)&&<i className="catalog-color-dot" style={{background:hexForColor(color,hexes)}}/>}{color}<button type="button" aria-label={"ลบสี "+color} onClick={()=>confirm("ลบสี "+color+" ออกจากตัวเลือกของรายการนี้หรือไม่?",()=>{const next={...hexes};delete next[color];onChange(colors.filter(x=>x!==color),next)})}>×</button></span>)}</div>
  {expanded&&<div className="catalog-palette">{colorPalette.map(([name,code])=><button type="button" key={name} aria-pressed={colors.includes(name)} title={name+" "+code} onClick={()=>add(name,code)}><i style={{background:code}}/>{name}</button>)}</div>}

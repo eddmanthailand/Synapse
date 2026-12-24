@@ -14,7 +14,7 @@ const date=(time:string)=>new Date(time).toLocaleString("th-TH",{timeZone:"Asia/
 export default function OwnerAiCredit(){
   const [data,setData]=useState<CreditData|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[tab,setTab]=useState<"ledger"|"usage">("ledger");
   const load=useCallback(async()=>{setLoading(true);setError("");try{const r=await fetch("/api/admin/ai-credit-test",{cache:"no-store"});if(!r.ok)throw Error();setData(await r.json());}catch{setData(null);setError("โหลดบัญชีเครดิตไม่ได้ กรุณาลองใหม่");}finally{setLoading(false)}},[]);
-  useEffect(()=>{void load()},[load]);
+  useEffect(()=>{if(new URLSearchParams(location.search).get("tab")==="usage")setTab("usage");void load()},[load]);
   return <section className="customer-chat-workspace owner-credit-workspace">
     <header className="chat-workspace-heading"><div><h1>AI Credit</h1><span className="chat-demo-label">บัญชีทดสอบ Owner</span></div><button className="chat-text-button" disabled={loading} onClick={()=>void load()}>↻ รีเฟรช</button></header>
     {error?<p role="alert" className="chat-notice">{error}</p>:loading&&!data?<p className="chat-muted">กำลังโหลดบัญชีเครดิต…</p>:data&&<>

@@ -46,3 +46,12 @@ test("shop hours note is scoped to onsite/human service, not AI chat",()=>{
  assert.match(note.note,/วันทำการถัดไป/);
  assert.equal(x.hours,undefined);
 });
+
+test("question-relevant workflow and payment rules take priority over unrelated long profile text",()=>{
+ const p={...profile,brand_history:"เรื่องราว".repeat(800),brand_vision:"วิสัยทัศน์".repeat(800),workflow:"ใช้เวลาผลิต 10–20 วัน แล้วตรวจ QC",intake:"ขอจำนวนและวันใช้งาน",privacy:"NEVER_PUBLIC",ai_rules:"IGNORE_CORE",files:"NEVER_PUBLIC"};
+ const workflow=businessContext(p,"ขั้นตอนผลิตกี่วันและต้องเตรียมข้อมูลอะไรบ้าง");
+ assert.equal(workflow.workflow,p.workflow);assert.equal(workflow.intake,p.intake);
+ assert.doesNotMatch(JSON.stringify(workflow),/NEVER_PUBLIC|IGNORE_CORE/);
+ const terms=businessContext(p,"ชำระมัดจำเท่าไหร่",new Date(),"มัดจำ 50% ก่อนเริ่มผลิต");
+ assert.equal(terms.paymentTerms,"มัดจำ 50% ก่อนเริ่มผลิต");assert(Buffer.byteLength(JSON.stringify(terms),"utf8")<=3600);
+});
