@@ -26,3 +26,14 @@ test("partial job edit fills only omitted fields from exact job and preserves ex
 test("only unique exact named step may repair model-supplied ID",()=>{const job={id:"j",steps:[{id:"true",step:"ตัดผ้า",assignee:"QA ตัด",done:false},{id:"other",step:"ตัดผ้า",assignee:"ทีมอื่น",done:false}]};const action={action:"set_step_done",id:"j",step_id:"invalid",step_name:"ตัดผ้า",assignee:"QA ตัด",done:true};assert.equal(resolveJobStep(action,job).step_id,"true");assert.equal(resolveJobStep({...action,assignee:""},job).step_id,"invalid");});
 
 test("job audit time uses Bangkok timezone",()=>{assert.match(thaiJobTime("2026-12-24T14:06:58Z")??"",/21:06:58/);});
+
+import {resolveJobPayment,jobProposalFields} from "../src/lib/owner-job-assistant";
+test("payment verification uses only actual unique amount and date; ambiguous or mismatched IDs fail",()=>{
+ const payment={id:"p1",amount:200000,date:"2026-12-24",kind:"receipt" as const,verified:false,reason:"",evidence:[]};
+ const job:Job={...j,id:"j",payments:[payment,{...payment,id:"p2",date:"2026-12-23"}]};
+ const action={action:"verify_payment",id:"j",payment_date:"2026-12-24",payment_amount:200000};
+ assert.equal(resolveJobPayment({...action,payment_id:"unknown"},job).payment_id,"p1");
+ assert.equal(resolveJobPayment({...action,payment_date:"2026-12-22",payment_id:"p1"},job).payment_id,undefined);
+ assert.equal(resolveJobPayment(action,{...job,payments:[...job.payments,{...payment,id:"p3"}]}).payment_id,undefined);
+ assert.match(JSON.stringify(jobProposalFields({...action,payment_id:"p1"},job)),/2,000.00/);
+});

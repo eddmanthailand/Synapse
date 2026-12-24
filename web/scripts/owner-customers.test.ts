@@ -30,3 +30,15 @@ test("extract CSV quoted and XLSX sparse columns locally without sending payload
  assert.deepEqual(xlsx,[{display_name:"วินัย",email:"a@example.com"}]);
  assert.throws(()=>extractTabularCustomers("test.xlsx","sheet1.xml\nA1: name\nA2: A\nsheet2.xml\nA1: name\nA2: B"));
 });
+
+test("Thai BOM CSV preserves leading-zero phones and keeps same-name distinct people separate",()=>{
+ const csv="\uFEFFชื่อลูกค้า,เบอร์โทร,อีเมล,หมายเหตุ\r\nวินัย,0812345678,winai@example.com,เดิม\r\nสมใจ,0800000001,qa1@example.com,คนแรก\r\nสมใจ,0800000002,qa2@example.com,คนที่สอง\r\nลูกค้า QA ใหม่,0900000003,qa3@example.com,00123";
+ const parsed=extractTabularCustomers("excel-export.csv",csv);
+ assert.equal(parsed[0].phone,"0812345678");assert.equal(parsed[1].phone,"0800000001");assert.equal(parsed[2].phone,"0800000002");assert.equal(parsed[3].notes,"00123");
+ const rows=previewCustomers(validateCustomers(parsed),existing);
+ assert.deepEqual(rows.map(r=>r.status),["existing","review","review","new"]);
+ assert.notEqual(rows[1].customer.phone,rows[2].customer.phone);
+ const add=rows.filter(r=>r.status==="new").map(r=>({...r.customer,id:"new-only"}));
+ assert.equal(add.length,1);assert.equal(previewCustomers(validateCustomers([parsed[3]]),[...existing,...add])[0].status,"existing");
+ assert.equal(existing.length,1);
+});
