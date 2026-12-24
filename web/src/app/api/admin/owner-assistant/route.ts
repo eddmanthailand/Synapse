@@ -182,7 +182,7 @@ export async function POST(request:Request){
  if(!usage||usage.model!==settings.data.model_id){await settle(null);return error("ยังยืนยันค่าใช้จ่ายไม่ได้",502);}
  const settled=await settle(usage);if(settled.error||settled.data!=="settled")return error("ต้องตรวจสอบเครดิตก่อนใช้งานต่อ",409);
  let answer,rawAnswer;try{rawAnswer=JSON.parse(result.choices[0].message.content);answer=parseAssistantResult(rawAnswer,ctx);}catch{answer=null;}
- if(!answer)return error("AI ตอบกลับไม่สมบูรณ์ ไม่มีการแก้ไขข้อมูล",502);
+ if(!answer)return error(result.choices?.[0]?.finish_reason==="length"?"คำตอบยาวเกินขนาดที่ประมวลผลได้ ยังไม่มีการแก้ไขข้อมูล":"AI ตอบกลับไม่สมบูรณ์ ไม่มีการแก้ไขข้อมูล",502);
  // A separate model pass reviews risky answers and any proposed mutation. Failure is fail-closed.
  if(needsReview(plan,rawAnswer)){
   const reviewed=await runOwnerStage({db,owner,parentId:data.requestId,stage:"reviewer",model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate:rawAnswer}),rate,multiplier,maxTokens:400,caps:mainCaps});
