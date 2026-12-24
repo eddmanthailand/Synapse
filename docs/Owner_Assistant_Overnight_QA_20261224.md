@@ -14,7 +14,7 @@
 | B05 | Group status | Live card single save result, reload shows compact linked receipt. Original independent availability notice retained. |
 | B06 | Rename section | Actual rendered new tab “การตอบลูกค้า”, old wording remains alias. |
 | P01 | Single command to create product image and draft | GPT Image 2.6 Sunburst configured, actual PNG result_ready (50d9607b-81b5-45ee-9927-7da724b94d64), actual asset saved into disabled product QA-IMG-01 “กระเป๋า Tote ทดสอบ AI”; UI catalog and DB verified. No price or unsupported specs invented, no publish. $0.025025 / 5.005 virtual credits. |
-| P02 | Set size, material and step price on QA-IMG-01 | Submitted exact M 35×40, FAB-002 primary, cream, 50–99=105, 100+=95, keep disabled and image; awaiting model answer and write/readback. |
+| P02 | Set size, material and step price on QA-IMG-01 | Actual first candidate rejected by catalog schema; expanded typed schema and bounded repair. Corrected and confirmed via assistant; DB matches M 35×40, FAB-002 primary, cream, tiers 50–99=105 and 100+=95, effective MOQ 50, retained image, product disabled. Calculator checked on readback copy: 49 minimum, 50=5,250, 99=10,395, 100=9,500; disabled actual unavailable. |
 
 ## Pending tests (actual vs fixtures tracked separately)
 - B07: Hours copy/exception, annual holiday, ambiguous reopen timing, followup corrections, field-level text/rules, no-op, stale-version conflict, same request retry, long history relevance, all sections. UI preview overlay must not set unsaved inputs; responsive phone/tablet/laptop checks; brand/contact specialized fields and form navigation. B03 worked but plan should automatically include meaningful related policy fields (not falsely claim price state unknown).

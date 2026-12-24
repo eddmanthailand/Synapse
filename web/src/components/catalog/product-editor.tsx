@@ -75,17 +75,19 @@ export default function ProductEditor({
         <h2>{product.name || "เพิ่มสินค้าใหม่"}</h2>
         <div className="catalog-fields">
           <Field
+            ownerField="product:name"
             label="ชื่อสินค้า"
             value={product.name}
             onChange={(name) => modifyProduct({ ...product, name })}
           />
           <Field
+            ownerField="product:code"
             label="รหัสสินค้า"
             value={product.code}
             onChange={(code) => modifyProduct({ ...product, code })}
           />
         </div>
-        <label className="profile-field">
+        <label className="profile-field" data-owner-field="product:description">
           <span>รายละเอียดสินค้า</span>
           <textarea
             rows={3}
@@ -111,7 +113,7 @@ export default function ProductEditor({
           }
         />
       </section>
-      <section className="catalog-panel">
+      <section className="catalog-panel" data-owner-field="product:sizes">
         <div className="catalog-panel-title">
           <div>
             <h2>ไซซ์และขนาด</h2>
@@ -168,7 +170,7 @@ export default function ProductEditor({
           </div>
         ))}
       </section>
-      <section className="catalog-panel">
+      <section className="catalog-panel" data-owner-field="product:materialIds">
         <div className="catalog-panel-title">
           <div>
             <h2>วัตถุดิบที่เลือก</h2>
@@ -347,13 +349,13 @@ export default function ProductEditor({
             : ""}
         </p>
       </section>
-      <ProductPricingSection
+      <div data-owner-field="product:offers"><ProductPricingSection
         catalog={catalog}
         product={product}
         openOffer={openOffer}
         setOpenOffer={setOpenOffer}
         changeOffer={changeOffer}
-      />
+      /></div>
     </div>
   );
 }

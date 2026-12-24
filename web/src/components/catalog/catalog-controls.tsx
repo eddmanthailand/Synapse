@@ -10,15 +10,17 @@ export function Field({
   onChange,
   placeholder = "",
   type = "text",
+  ownerField,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   type?: string;
+  ownerField?: string;
 }) {
   return (
-    <label className="profile-field catalog-field">
+    <label className="profile-field catalog-field" data-owner-field={ownerField}>
       <span>{label}</span>
       <input
         type={type}

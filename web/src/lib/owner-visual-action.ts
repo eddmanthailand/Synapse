@@ -1,7 +1,7 @@
 import {profileLabels} from "./owner-assistant-context";
 import {businessSections} from "./owner-business-sections";
 import {brandFieldKeys} from "./business-brand";
-import type {Proposal} from "./owner-assistant-actions";
+import {productPatchLabels,type Proposal} from "./owner-assistant-actions";
 import {ownerCapabilities} from "./owner-capabilities";
 export type VisualPhase="preview"|"executing"|"complete"|"failed";
 export type VisualField={label:string;before?:unknown;after:unknown;key?:string;targetPath?:string};
@@ -31,6 +31,9 @@ export function proposalVisualPlan(proposal:Proposal):VisualPlan{
   fields=proposal.changes.map(change=>{const key=keys.find(k=>profileLabels[k]===change.label);return key?{...change,key,targetPath:ownerCapabilities.profile.path+"#section-"+profileFieldSection(key)}:change;});
   fieldKeys=fields.flatMap(f=>f.key?[f.key]:[]);
   path+="#section-"+profileFieldSection(fieldKeys[0]??"");
+ }
+ if(proposal.area==="catalog"&&proposal.action.kind==="product"&&proposal.action.id!=="new"&&proposal.action.patch){
+  const keys=Object.keys(proposal.action.patch);fields=fields.map(change=>{const key=keys.find(k=>productPatchLabels[k]===change.label);return key?{...change,key:"product:"+key,targetPath:path}:change;});fieldKeys=fields.flatMap(f=>f.key?[f.key]:[]);
  }
  return {title:proposal.title,page,path,fields,verb:"บันทึก",fieldKeys};
 }
