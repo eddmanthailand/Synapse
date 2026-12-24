@@ -1,11 +1,13 @@
 "use client";
 import "./owner-staff-workspace.css";
+import OwnerStaffAccessPreview from "./owner-staff-access-preview";
 import {useEffect,useState,useRef} from "react";
 import {useConfirmAction} from "@/components/confirm-action";
 import {staffKinds,staffKindLabels,type OwnerStaff,type StaffFields,type StaffAction,type StaffWorkType} from "@/lib/owner-staff";
 const api="/api/admin/owner-staff";
 const blank:StaffFields={team_name:"",person_name:"",work_type:"cutting",enabled:true};
 export default function OwnerStaffWorkspace(){
+ const [tab,setTab]=useState<"jobs"|"access">("jobs");
  const [staff,setStaff]=useState<OwnerStaff[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[status,setStatus]=useState(""),[kind,setKind]=useState<StaffWorkType|"all">("all"),[filter,setFilter]=useState<"all"|"active"|"disabled">("all"),[q,setQ]=useState(""),[form,setForm]=useState<{id:string;original?:OwnerStaff;fields:StaffFields}|null>(null);
  const editor=useRef<HTMLFormElement>(null),inFlight=useRef(false),confirm=useConfirmAction();
  async function load(){setLoading(true);setError("");try{const res=await fetch(api,{cache:"no-store"});const data=await res.json();if(!res.ok)throw Error(data.error);setStaff(data.staff??[]);}catch(e){setError(e instanceof Error?e.message:"โหลดรายชื่อไม่ได้");}finally{setLoading(false);}}
@@ -30,7 +32,9 @@ export default function OwnerStaffWorkspace(){
  }
  const visible=staff.filter(x=>(kind==="all"||kind===x.work_type)&&(filter==="all"||(filter==="active")===x.enabled)&&(!q||[x.team_name,x.person_name,staffKindLabels[x.work_type]].join(" ").toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())));
  return <section className="owner-staff-workspace">
-  <header className="owner-staff-header"><div><h1>พนักงานและสิทธิ์</h1><p>ทะเบียนทีมและผู้รับผิดชอบงาน</p></div><button type="button" className="owner-staff-primary" disabled={busy||loading||!!form} onClick={()=>begin()}>+ เพิ่มทีม</button></header>
+  <header className="owner-staff-header"><div><h1>พนักงานและสิทธิ์</h1><p>ทะเบียนทีมและการเข้าถึงระบบหลังบ้าน</p></div>{tab==="jobs"&&<button type="button" className="owner-staff-primary" disabled={busy||loading||!!form} onClick={()=>begin()}>+ เพิ่มทีม</button>}</header>
+  <div className="staff-access-tabs" role="tablist" aria-label="พนักงานและสิทธิ์"><button id="staff-jobs-tab" type="button" role="tab" aria-selected={tab==="jobs"} aria-controls="staff-jobs-panel" onClick={()=>setTab("jobs")}>ทีมผู้รับผิดชอบงาน</button><button id="staff-access-tab" type="button" role="tab" aria-selected={tab==="access"} aria-controls="staff-access-panel" disabled={!!form||busy} onClick={()=>setTab("access")}>ผู้ช่วย Owner</button></div>
+  <div id="staff-jobs-panel" role="tabpanel" aria-labelledby="staff-jobs-tab" hidden={tab!=="jobs"} className="staff-jobs-panel">
   <div className="owner-staff-summary"><div><b>{staff.filter(x=>x.enabled).length}</b><span>ทีมใช้งาน</span></div><div><b>{staff.filter(x=>!x.enabled).length}</b><span>ทีมพักใช้งาน</span></div><div><b>{new Set(staff.filter(x=>x.enabled).map(x=>x.person_name)).size}</b><span>ผู้รับผิดชอบ</span></div></div>
   <p className="owner-staff-note">ทะเบียนนี้ใช้เลือกผู้รับผิดชอบในงานเท่านั้น ยังไม่สร้างบัญชีผู้ใช้หรือให้สิทธิ์เข้าใช้งานระบบแก่พนักงาน</p>
   {error&&<p className="owner-staff-error" role="alert">{error} {!form&&<button type="button" onClick={()=>void load()}>ลองใหม่</button>}</p>}
@@ -44,5 +48,7 @@ export default function OwnerStaffWorkspace(){
   </form>}
   <div className="owner-staff-filters"><label>ค้นหาชื่อทีม/คน<input value={q} onChange={e=>setQ(e.target.value)} placeholder="เช่น ทีมตัด"/></label><label>ประเภทงาน<select value={kind} onChange={e=>setKind(e.target.value as StaffWorkType|"all")}><option value="all">ทั้งหมด</option>{staffKinds.map(k=><option key={k} value={k}>{staffKindLabels[k]}</option>)}</select></label><label>สถานะ<select value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">ทุกสถานะ</option><option value="active">ใช้งาน</option><option value="disabled">พักใช้งาน</option></select></label></div>
   {loading?<p role="status">กำลังโหลดทะเบียนทีม…</p>:visible.length?<div className="owner-staff-list">{staffKinds.map(k=>{const items=visible.filter(x=>x.work_type===k);return items.length>0&&<section key={k} className="owner-staff-group"><h2>{staffKindLabels[k]} <span>{items.length} ทีม</span></h2><ul>{items.map(item=><li key={item.id}><div className="owner-staff-identity"><strong>{item.team_name}</strong><span>ผู้รับผิดชอบ: {item.person_name}</span></div><span className={item.enabled?"owner-staff-active":"owner-staff-disabled"}>{item.enabled?"ใช้งาน":"พักใช้งาน"}</span><div className="owner-staff-buttons"><button type="button" disabled={busy||!!form} onClick={()=>begin(item)}>แก้ไข</button><button type="button" disabled={busy||!!form} onClick={()=>toggle(item)}>{item.enabled?"พักใช้งาน":"เปิดใช้"}</button></div></li>)}</ul></section>})}</div>:<div className="owner-staff-note">ไม่พบทีมตามตัวกรอง</div>}
+  </div>
+  <div id="staff-access-panel" role="tabpanel" aria-labelledby="staff-access-tab" hidden={tab!=="access"}><OwnerStaffAccessPreview/></div>
  </section>
 }

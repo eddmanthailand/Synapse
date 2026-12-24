@@ -1,0 +1,62 @@
+[
+  {
+    "name": "390x844",
+    "status": "pass",
+    "fit": {
+      "viewport": 390,
+      "scroll": 390,
+      "staff": 366,
+      "available": 366
+    },
+    "writes": 1,
+    "accessNetwork": 0
+  },
+  {
+    "name": "768x1024",
+    "status": "pass",
+    "fit": {
+      "viewport": 768,
+      "scroll": 768,
+      "staff": 744,
+      "available": 744
+    },
+    "writes": 1,
+    "accessNetwork": 0
+  },
+  {
+    "name": "1366x900",
+    "status": "pass",
+    "fit": {
+      "viewport": 1366,
+      "scroll": 1366,
+      "staff": 1050,
+      "available": 1050
+    },
+    "writes": 1,
+    "accessNetwork": 0
+  },
+  {
+    "name": "320x640",
+    "status": "pass",
+    "fit": {
+      "viewport": 320,
+      "scroll": 320,
+      "staff": 296,
+      "available": 296
+    },
+    "writes": 1,
+    "accessNetwork": 0
+  },
+  {
+    "name": "1024x768",
+    "status": "pass",
+    "fit": {
+      "viewport": 1024,
+      "scroll": 1024,
+      "staff": 708,
+      "available": 708
+    },
+    "writes": 1,
+    "accessNetwork": 0
+  }
+]
