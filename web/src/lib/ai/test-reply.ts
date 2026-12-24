@@ -4,6 +4,8 @@ import {testServer} from "@/lib/ai/test-server";
 export {testServer} from "@/lib/ai/test-server";
 import {recordOwnerNotice} from "@/lib/owner-assistant-notifications";
 import { resolveTestDestination } from "@/lib/line/test-account";
+import { readOpenQuotes,quoteContext,quotePolicy } from "@/lib/chat-quote-requests";
+import { markLineRead } from "@/lib/line/read-receipt";
 import { sendTestPushMessages,sendTestReplyMessages } from "@/lib/line/push";
 import { projectCustomerCatalog } from "@/lib/customer-catalog";
 import {buildCatalogFlex,catalogFlexIntro,explicitlyAllProducts,selectCatalogProducts,wantsCatalog,type LineOutboundMessage} from "@/lib/line/catalog-flex";
@@ -56,7 +58,7 @@ export function publicContext(profile:Record<string,string>,catalog:unknown,quer
 export {parseUsage} from "@/lib/ai/usage";
 import {parseUsage} from "@/lib/ai/usage";
 import {runPublicKnowledgeResearch} from "@/lib/ai/public-research";
-export async function runTestAi(owner:string,destination:string,messageId:string,manual=false,replyToken?:string) {
+export async function runTestAi(owner:string,destination:string,messageId:string,manual=false,replyToken?:string,readToken?:string) {
   const startedAt=Date.now();
   const db=testServer(),apiKey=process.env.OPENROUTER_API_KEY,token=process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN;
   if(!db||!apiKey||!token||owner!==process.env.SYNAPSE_LINE_TEST_OWNER_ID||destination!==await resolveTestDestination())return "not_configured";
@@ -71,7 +73,7 @@ export async function runTestAi(owner:string,destination:string,messageId:string
     const changed=await db.from("line_test_ai_control").update({waiting:true,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).select("line_user_id");
     if(!changed.error&&!changed.data?.length)await db.from("line_test_ai_control").upsert({owner_id:owner,destination,line_user_id:userId,enabled:false,waiting:true},{onConflict:"owner_id,destination,line_user_id",ignoreDuplicates:true});
   };
-  const [settings,rule,profile,catalog,inHistory,availability,outHistory]=await Promise.all([
+  const [settings,rule,profile,catalog,inHistory,availability,outHistory,lastOwner]=await Promise.all([
     db.from("platform_ai_model_settings").select("model_id,markup_multiplier").eq("profile","owner_ai_admin").single(),
     db.from("ai_credit_test_rules").select("enabled,thb_per_usd").eq("feature","chat_reply").maybeSingle(),
     db.from("business_form_template_sandbox").select("data").eq("owner_id",owner).eq("template_id","make-to-order").maybeSingle(),
@@ -79,8 +81,9 @@ export async function runTestAi(owner:string,destination:string,messageId:string
     db.from("line_test_inbox").select("line_message_id,body,occurred_at,message_type").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).order("occurred_at",{ascending:false}).limit(12),
     db.from("business_availability_override").select("mode,until_at").eq("owner_id",owner).eq("template_id","make-to-order").maybeSingle(),
     db.from("line_test_outbox").select("body,created_at,author,status").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).eq("status","accepted").order("created_at",{ascending:false}).limit(12),
+    db.from("line_test_outbox").select("body,created_at").eq("owner_id",owner).eq("destination",destination).eq("line_user_id",userId).eq("status","accepted").eq("author","owner").order("created_at",{ascending:false}).limit(1).maybeSingle(),
   ]);
-  if([settings,rule,profile,catalog,inHistory,availability,outHistory].some(x=>x.error)||!rule.data?.enabled||!settings.data?.model_id)return "rule_disabled";
+  if([settings,rule,profile,catalog,inHistory,availability,outHistory,lastOwner].some(x=>x.error)||!rule.data?.enabled||!settings.data?.model_id)return "rule_disabled";
   const multiplier=Number(settings.data.markup_multiplier),rate=Number(rule.data.thb_per_usd);
   if(!Number.isFinite(multiplier)||multiplier<1||multiplier>1000||!Number.isFinite(rate)||rate<=0)return "rule_disabled";
   // Mirror the saved Super Admin multiplier for this capped first-owner test, not a separate selling price.
@@ -99,13 +102,16 @@ export async function runTestAi(owner:string,destination:string,messageId:string
       catalogSource={catalog:published.catalog,legacyReady:new Set((thumbnails??[]).map(t=>t.asset_id))};
     }
   }
-  const prompt=customerKnowledgePolicy+shopResponsePolicy(profile.data?.data??{})+"\n"+researchPromptSuffix;
-  const input={latest:inbound.body.slice(0,1000),mustHandoff:handoff,richCatalogAvailable:!!catalogSource,catalog:publicContext(profile.data?.data??{},catalog.data?.data,inbound.body,activeAvailability(availability.data)),history:[...history]};
+  const quoteRequests=await readOpenQuotes(db,owner,"line",userId);
+  const pendingQuotes=quoteContext(quoteRequests.requests);
+  const prompt=customerKnowledgePolicy+shopResponsePolicy(profile.data?.data??{})+"\n"+researchPromptSuffix+(pendingQuotes.length?"\n"+quotePolicy:"");
+  const input={latest:inbound.body.slice(0,1000),latestOwnerReply:lastOwner.data?{text:lastOwner.data.body.slice(0,900),at:lastOwner.data.created_at}:null,pendingQuotes,mustHandoff:handoff,richCatalogAvailable:!!catalogSource,catalog:publicContext(profile.data?.data??{},catalog.data?.data,inbound.body,activeAvailability(availability.data)),history:[...history]};
   while(input.history.length&&JSON.stringify(input).length>7000)input.history.shift();
-  const user=JSON.stringify(input);
   // Provider price cap is per million tokens; no tools, fallback, or media. Byte count bounds ordinary text token count.
   const maxTokens=1024,capPrompt=1,capCompletion=2;
-  const reserve=Math.ceil((Buffer.byteLength(prompt+user,"utf8")+1024)*capPrompt*rate*multiplier+maxTokens*capCompletion*rate*multiplier);
+  let user=JSON.stringify(input);const reservationSize=()=>Math.ceil((Buffer.byteLength(prompt+user,"utf8")+1024)*capPrompt*rate*multiplier+maxTokens*capCompletion*rate*multiplier);
+  while(input.history.length&&reservationSize()>10_000_000){input.history.shift();user=JSON.stringify(input)}
+  const reserve=reservationSize();
   if(reserve>10_000_000||reserve<=0)return "cap_exceeded";
   const reservation=await db.rpc("reserve_ai_credit_test",{p_owner:owner,p_request:requestId,p_feature:"chat_reply",p_model:settings.data.model_id,p_max_microthb:reserve});
   if(reservation.error||reservation.data!=="reserved"){if(reservation.data==="insufficient"||reservation.data==="review_required")await markWaiting();return reservation.data??"reserve_failed";}
@@ -154,6 +160,7 @@ export async function runTestAi(owner:string,destination:string,messageId:string
   const inserted=await db.from("line_test_outbox").insert({owner_id:owner,destination,line_user_id:userId,request_id:requestId,body:reply,author:"ai",message_payload:messages.length>1?messages:null});
   if(inserted.error){await markWaiting();return "outbox_error";}
   const delivery=manual?await sendTestPushMessages(requestId,userId,messages,token):await sendTestReplyMessages(replyToken!,messages,token);
+  if(delivery.status==="accepted"&&readToken&&await markLineRead(readToken,token)){await db.from("line_test_read_tokens").update({read_token:null,marked_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("line_message_id",messageId)}
   const update=await db.from("line_test_outbox").update({status:delivery.status,line_request_id:delivery.lineRequestId,line_message_id:delivery.lineMessageId,updated_at:new Date().toISOString()}).eq("owner_id",owner).eq("destination",destination).eq("request_id",requestId);
   if(needsHuman||researchReview||delivery.status!=="accepted"||update.error)await markWaiting();
   if(needsHuman)await recordOwnerNotice(owner,requestId,"มีลูกค้าต้องการให้แอดมินช่วยตรวจสอบรายละเอียดหรือตอบราคา กรุณาเปิด Chat เพื่อดูบริบทจริงค่ะ"+(delivery.status!=="accepted"||update.error?" (ยังยืนยันการส่งข้อความตอบลูกค้าไม่ได้)":"") ,"/admin/customer-chat-preview",true);

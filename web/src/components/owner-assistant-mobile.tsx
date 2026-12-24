@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import Link from "next/link";
+import {OwnerPreviewContent,ownerPreviewNavigation} from "@/components/owner-preview-workspace";
+import {ownerCapabilities,ownerRouteForLabel,ownerScreenForPath,type OwnerScreen} from "@/lib/owner-capabilities";
+import ConfirmActionProvider from "@/components/confirm-action";
 import OwnerChatAlerts from "@/components/owner-chat-alerts";
 import OwnerAssistantChat from "@/components/owner-assistant-chat";
 import {SynapseMark} from "@/components/synapse-logo";
@@ -10,6 +12,13 @@ const api="/api/admin/owner-assistant-push";
 function base64Key(key:string){const s=atob(key.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(key.length/4)*4,"="));return Uint8Array.from(s,c=>c.charCodeAt(0));}
 export default function OwnerAssistantMobile(){
  const [installed,setInstalled]=useState(false),[canInstall,setCanInstall]=useState(false),[enabled,setEnabled]=useState(false),[config,setConfig]=useState<string|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ const [menuOpen,setMenuOpen]=useState(false),[view,setView]=useState<OwnerScreen|null>(null),[detailKey,setDetailKey]=useState(0);
+ function openMenuPath(path:string){
+  const selected=ownerScreenForPath(path,location.origin);if(!selected)return false;const url=new URL(path,location.origin);
+  if(!window.dispatchEvent(new Event("owner-assistant-route-guard",{cancelable:true}))){window.dispatchEvent(new Event("owner-assistant-navigation-blocked"));setStatus("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาตรวจร่างก่อนเปลี่ยนเมนู");return true;}
+  window.history.replaceState(null,"",location.pathname+url.search+url.hash);setView(selected);setDetailKey(k=>k+1);setMenuOpen(false);return true;
+ }
+ function closeDetails(){if(!window.dispatchEvent(new Event("owner-assistant-route-guard",{cancelable:true}))){setStatus("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาตรวจร่างก่อนกลับ");return;}window.history.replaceState(null,"",location.pathname);setView(null)}
  const worker=useRef<ServiceWorkerRegistration|null>(null),installPrompt=useRef<InstallPrompt|null>(null);
  useEffect(()=>{
   const check=()=>setInstalled(window.matchMedia("(display-mode: standalone)").matches||Boolean((navigator as Navigator&{standalone?:boolean}).standalone));
@@ -41,11 +50,23 @@ export default function OwnerAssistantMobile(){
   }catch(e){setStatus(e instanceof Error?e.message:"ยังเปิดแจ้งเตือนไม่สำเร็จ");}finally{setBusy(false);}
  }
  const actions:AssistantMenuAction[]=[
-  ...(!installed?[{id:"install",label:canInstall?"ติดตั้ง AI ผู้ช่วย":"เพิ่มไปหน้าจอมือถือ",icon:"install" as const,onSelect:()=>void install()}]:[]),
+  ...(!installed?[{id:"install",label:canInstall?"ติดตั้งแอปพลิเคชัน":"เพิ่มไปหน้าจอมือถือ",icon:"install" as const,onSelect:()=>void install()}]:[]),
   {id:"notify",label:enabled?"ปิดแจ้งเตือน":"เปิดแจ้งเตือน",icon:"bell",disabled:busy,onSelect:()=>void notifications(enabled?"disable":"enable")},
   ...(enabled?[{id:"test",label:"ทดสอบการแจ้งเตือน",icon:"check" as const,disabled:busy,onSelect:()=>void notifications("test")}]:[]),
  ];
- return <main className="owner-mobile-assistant">
-  <OwnerAssistantChat screen="mobile" utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span><OwnerChatAlerts/><Link href="/admin/business-form-preview">หลังบ้าน ↗</Link></header>}/>
- </main>;
+ return <ConfirmActionProvider><main onClickCapture={e=>{const target=(e.target as HTMLElement).closest("a[href]");if(!(target instanceof HTMLAnchorElement)||target.target==="_blank"||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;if(target.pathname===location.pathname&&target.hash)return;if(openMenuPath(target.href)){e.preventDefault();e.stopPropagation()}}} className={"owner-pwa-shell"+(view?" has-detail":"")+(menuOpen?" menu-open":"")}>
+  <aside className="owner-pwa-menu" aria-label="เมนูแอปพลิเคชัน">
+   <header><SynapseMark className="owner-mobile-mark"/><strong>Synapse</strong><button className="owner-pwa-menu-close" type="button" onClick={()=>setMenuOpen(false)} aria-label="ปิดเมนู">×</button></header>
+   <button type="button" onClick={()=>{closeDetails();setMenuOpen(false)}} aria-current={!view?"page":undefined}>AI ผู้ช่วย</button>
+   {ownerPreviewNavigation.map(({label,path})=>{const href=ownerRouteForLabel(label);return <button key={label} type="button" disabled={!href} aria-current={view&&ownerCapabilities[view].label===label?"page":undefined} onClick={()=>href&&openMenuPath(href)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d={path}/></svg>{label}</button>})}
+  </aside>
+  {menuOpen&&<button className="owner-pwa-backdrop" type="button" aria-label="ปิดเมนู" onClick={()=>setMenuOpen(false)}/>}
+  <div className="owner-mobile-assistant owner-pwa-chat">
+   <OwnerAssistantChat screen={view==="profile"||view==="catalog"||view==="showcase"?view:"mobile"} onNavigate={openMenuPath} managementScope={{target:view??"mobile",title:view?ownerCapabilities[view].label:"บริหารร้าน"}} utilityActions={actions} toolbarStatus={status?<div role="status" className="owner-chat-settings-status">{status}<button type="button" aria-label="ปิดข้อความแจ้งสถานะ" onClick={()=>setStatus("")}>×</button></div>:undefined} toolbarStart={<header className="owner-mobile-head"><button type="button" className="owner-pwa-menu-button" aria-label="เปิดเมนู" aria-expanded={menuOpen} onClick={()=>setMenuOpen(x=>!x)}>☰</button><SynapseMark className="owner-mobile-mark"/><span>AI ผู้ช่วย</span><OwnerChatAlerts/></header>}/>
+  </div>
+  {view&&<section className="owner-pwa-detail" aria-label={ownerCapabilities[view].label}>
+    <header><b>{ownerCapabilities[view].label}</b><button type="button" onClick={closeDetails}>กลับ AI ผู้ช่วย ×</button></header>
+    <div className="owner-pwa-page" key={detailKey}><OwnerPreviewContent screen={view}/></div>
+  </section>}
+ </main></ConfirmActionProvider>;
 }

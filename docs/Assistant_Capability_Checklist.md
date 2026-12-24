@@ -60,3 +60,13 @@
 | ภาพรวม / หลังการขาย / การเชื่อมต่อ / สมาชิก / พนักงาน | เมนูยังปิดตาม product gate | นอกขอบเขต parity ของฟังก์ชันที่เปิด; ต้องเพิ่ม assistant handler+test พร้อม feature ใหม่ |
 
 เกณฑ์การรับงานจริง (ยังไม่ผ่านครบ): ทำคำสั่งภาษาคนบน Owner test tenant, ตรวจทุก field/control ที่เปิด (รวม nested/remove), อ่านก่อน–หลังจาก Supabase จริง, ยืนยันเมื่อมีผลกับลูกค้าหรือข้อมูลร้าน, ป้องกัน stale/duplicate/ข้าม tenant, ทดสอบ LINE/Web Chat/ไฟล์/AI Credit/Google Maps ด้วยบัญชีทดสอบที่อนุญาต. ไม่รับรอง 100% จากรายชื่อ action หรือ mock API เพียงอย่างเดียว. ห้าม deploy อัตโนมัติจากผล mock.
+
+
+### 24 ธ.ค. 2569 — Local Owner Chat / PWA / Visual Playback
+- หน้าทดสอบฟอร์ม Super Admin แสดงชื่อฟอร์มจริงจาก registry; ไม่เปลี่ยนหน้า Owner จริง
+- PWA: แชตเป็นหน้าหลัก มีเมนูที่เปิดใช้งานเรียงตามหลังบ้าน ใช้คอมโพเนนต์และสิทธิ์ชุดเดียวกัน; จอแคบคงแชตไว้หลังรายละเอียด จอกว้างแสดงควบคู่; ปุ่มติดตั้งแยกจากขยายหน้าต่าง
+- การอ่านข้อมูลธุรกิจ: คำถามภาพรวมอ่าน snapshot ที่บันทึกจริงจากทุกหน้าด้วยคำสั่ง deterministic (ไม่ใช้ AI Credit); ผลจริงผ่าน Chrome ใน test tenant, รูปแบบคำสั่งอื่นอาศัย context/action registry และยังไม่ยืนยัน parity ทุกฟิลด์
+- Visual Playback: structured proposal ที่ตรวจแล้ว -> แสดงค่าเดิม/ใหม่หรือข้อความที่จะส่ง -> รอยืนยัน -> เรียก handler เดิม -> ผลจริงหลัง readback/LINE รับคำขอ; ไม่อ่านภาพจอ/ไม่เรียกโมเดลระหว่าง animation; จอใหญ่เปิดเมนูและไฮไลต์ฟิลด์ที่ผูก anchor; ไม่แก้ฟิลด์จริงก่อนยืนยัน; ยังคงต้องทดสอบทุกชนิด action และ actual save/send
+- คำขอประเมินราคามีสถานะรายใบและการยกเลิกพร้อมประวัติ แยกจาก AI control; table migration 20261224104825 ใช้กับฐานทดสอบแล้ว; LINE mark-as-read draft และ LINE Manager URL draft ยังไม่ได้ apply
+- LINE Manager URL ต้อง Owner ตรวจห้องจริงและยืนยันก่อนผูก ห้ามอนุมานจากชื่อหรือ Messaging API ID; URL validation และ unique ต่อ tenant; local test fallback เท่านั้นจนกว่าจะเปิด migration
+- ไม่เพิ่มเพดาน AI Credit, ไม่เปลี่ยน webhook, ไม่เผยแพร่ production; เกณฑ์รับงานต้องแยกการทดสอบ code/fixture/local test/production.

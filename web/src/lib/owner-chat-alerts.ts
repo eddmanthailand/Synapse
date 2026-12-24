@@ -3,7 +3,7 @@ export const chatAlertPollMs = 5000;
 const webId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lineId = /^U[0-9a-f]{32}$/i;
 export function chatAlertHref(alert: Pick<ChatAlert, "channel"|"customerId">): string | null {
-  return alert.channel === "web" && webId.test(alert.customerId) ? "/admin/web-chat?customer=" + encodeURIComponent(alert.customerId)
+  return alert.channel === "web" && webId.test(alert.customerId) ? "/admin/customer-chat-preview?channel=web&customer=" + encodeURIComponent(alert.customerId)
     : alert.channel === "line" && lineId.test(alert.customerId) ? "/admin/customer-chat-preview?customer=" + encodeURIComponent(alert.customerId) : null;
 }
 export function newChatAlerts(current: ChatAlert[], seen: Set<string>) {

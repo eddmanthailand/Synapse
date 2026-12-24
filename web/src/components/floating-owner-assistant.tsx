@@ -9,21 +9,24 @@ import {
 } from "react";
 
 import OwnerAssistantChat from "@/components/owner-assistant-chat";
+import {ownerCapabilities,type OwnerScreen} from "@/lib/owner-capabilities";
 
 type FloatingPosition = { x: number; y: number };
 export default function FloatingOwnerAssistant({
   screen,
   initialRoom,
   onClose,
+  onNavigate,
 }: {
-  screen: "profile" | "catalog" | "showcase" | "management";
+  screen: OwnerScreen;
   initialRoom?:{id:string;label:string}|null;
   onClose: () => void;
+  onNavigate?:(path:string)=>boolean;
 }) {
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<{ pointer: number; dx: number; dy: number } | null>(null);
   const [position, setPosition] = useState<FloatingPosition | null>(null),
-    [minimized, setMinimized] = useState(false);
+    [minimized, setMinimized] = useState(false), [maximized,setMaximized]=useState(false);
   function clamp(x: number, y: number) {
     const bounds = panel.current?.getBoundingClientRect();
     return {
@@ -40,7 +43,7 @@ export default function FloatingOwnerAssistant({
   useEffect(() => {
     const repair = () => {
       const bounds = panel.current?.getBoundingClientRect();
-      if (bounds) setPosition((old) => (old ? clamp(old.x, old.y) : null));
+      if (bounds&&!maximized) setPosition((old) => (old ? clamp(old.x, old.y) : null));
     };
     const observer = new ResizeObserver(repair);
     if (panel.current) observer.observe(panel.current);
@@ -49,9 +52,9 @@ export default function FloatingOwnerAssistant({
       observer.disconnect();
       window.removeEventListener("resize", repair);
     };
-  }, []);
+  }, [maximized]);
   function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0) return;
+    if (event.button !== 0||maximized) return;
     const bounds = panel.current?.getBoundingClientRect();
     if (!bounds) return;
     drag.current = {
@@ -72,6 +75,7 @@ export default function FloatingOwnerAssistant({
     drag.current = null;
   }
   function moveKeys(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if(maximized)return;
     const step = event.shiftKey ? 60 : 20;
     const delta: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
@@ -95,11 +99,11 @@ export default function FloatingOwnerAssistant({
       ref={panel}
       className={
         "admin-assistant-panel owner-floating-assistant" +
-        (minimized ? " is-minimized" : "")
+        (minimized ? " is-minimized" : "")+(maximized?" is-maximized":"")
       }
       aria-label="AI ผู้ช่วย Owner"
       style={
-        position
+        position&&!maximized
           ? { left: position.x, top: position.y, right: "auto", bottom: "auto" }
           : undefined
       }
@@ -120,7 +124,7 @@ export default function FloatingOwnerAssistant({
           <span aria-hidden="true" className="owner-assistant-grip">
             ⠿
           </span>
-          <span>✦ AI ผู้ช่วย</span>
+          <span className="owner-assistant-title">✦ AI ผู้ช่วย: {screen==="webchat"?ownerCapabilities.customers.label:ownerCapabilities[screen].label}</span>
         </button>
         <div className="admin-assistant-controls">
           <button
@@ -128,9 +132,12 @@ export default function FloatingOwnerAssistant({
             aria-label={minimized ? "ขยาย AI ผู้ช่วย" : "ย่อ AI ผู้ช่วย"}
             aria-expanded={!minimized}
             className="assistant-icon-button"
-            onClick={() => setMinimized((v) => !v)}
+            onClick={() => {setMaximized(false);setMinimized((v) => !v)}}
           >
             {minimized ? "▢" : "−"}
+          </button>
+          <button type="button" className="assistant-icon-button" aria-label={maximized?"คืนขนาด AI ผู้ช่วย":"ขยาย AI ผู้ช่วยเต็มจอ"} title={maximized?"คืนขนาดเดิม":"ขยายเต็มจอ"} aria-pressed={maximized} onClick={()=>{setMinimized(false);setMaximized(v=>!v)}}>
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{maximized?<><path d="M7 3h10v10"/><rect x="3" y="7" width="10" height="10" rx=".5"/></>:<rect x="4" y="4" width="12" height="12" rx=".5"/>}</svg>
           </button>
           <button
             type="button"
@@ -143,16 +150,7 @@ export default function FloatingOwnerAssistant({
         </div>
       </header>
       <div className="admin-assistant-body" hidden={minimized}>
-        <div className="admin-assistant-scope">
-          ขอบเขต:{" "}
-          {screen === "catalog"
-            ? "สินค้าและวัตถุดิบ"
-            : screen === "showcase"
-              ? "แค็ตตาล็อกสินค้า"
-              : "ข้อมูลธุรกิจ"}
-        </div>
-        <a className="owner-assistant-mobile-link" href="/admin/owner-assistant-mobile">เปิดผู้ช่วยเต็มจอ / ติดตั้งบนมือถือ ↗</a>
-        <OwnerAssistantChat screen={screen==="management"?"mobile":screen} initialRoom={initialRoom} />
+        <OwnerAssistantChat onNavigate={onNavigate} screen={screen==="profile"||screen==="catalog"||screen==="showcase"?screen:"mobile"} managementScope={{target:screen,title:screen==="webchat"?ownerCapabilities.customers.label:ownerCapabilities[screen].label}} initialRoom={initialRoom} />
       </div>
     </aside>
   );

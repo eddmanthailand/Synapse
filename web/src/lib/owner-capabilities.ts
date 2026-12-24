@@ -4,9 +4,9 @@ export const ownerCapabilities = {
  profile: { label:"ข้อมูลธุรกิจ",path:"/admin/business-form-preview",aliases:["ข้อมูลธุรกิจ","ข้อมูลร้าน","ข้อมูลพื้นฐาน"],actions:["profile","hours","hours_copy","hours_exception","holiday","holiday_year","pin","map_search","remove_logo","replace_logo","availability","harness_review","harness_preview"]},
  catalog: {label:"สินค้าและวัตถุดิบ",path:"/admin/business-catalog-preview",aliases:["สินค้าและวัตถุดิบ","คลังวัตถุดิบ","สินค้า","วัตถุดิบ","นโยบายการขาย"],actions:["product","material","family","decoration","policy","catalog_media","catalog_upload","catalog_demo","catalog_search","catalog_color_sample","image_generate","image_edit","image_save_product","image_history","image_download","image_preferences"]},
  showcase: {label:"แค็ตตาล็อกสินค้า",path:"/admin/business-showcase-preview",aliases:["แค็ตตาล็อกสินค้า","แคตตาล็อก","แค็ตตาล็อก"],actions:["presentation","catalog_media","catalog_upload","catalog_publication","catalog_link"]},
- customers: {label:"ลูกค้าและ Chat",path:"/admin/customer-chat-preview",aliases:["ลูกค้าและ chat","ลูกค้าและแชต","ลูกค้าและแชท","แชต","แชท","ลูกค้า"],actions:["line_draft","line_push","line_copy","customer_import","customer_create","crm_link","customer_search","line_control","chat_sound"]},
+ customers: {label:"ลูกค้าและ Chat",path:"/admin/customer-chat-preview",aliases:["ลูกค้าและ chat","ลูกค้าและแชต","ลูกค้าและแชท","แชต","แชท","ลูกค้า"],actions:["line_draft","line_push","line_copy","customer_import","customer_create","crm_link","crm_profile","crm_manager_link","quote_request_state","customer_search","line_control","line_quota_read","chat_sound"]},
  jobs: {label:"จัดการงาน",path:"/admin/jobs-preview",aliases:["จัดการงาน","งาน","จ๊อบ","job","รายการงาน"],actions:["job_search","job_create_request","job_edit_details","job_mark_quoted","job_confirm_order","job_set_status","job_add_event","job_add_step","job_set_step_done","job_add_payment","job_verify_payment","job_evidence_upload","job_evidence_download","job_chat_history"]},
- webchat: {label:"Web Chat",path:"/admin/web-chat",aliases:["web chat","เว็บแชต","เว็บแชท","แชตหน้าร้าน"],actions:["webchat_reply","web_waiting","web_sender"]},
+ webchat: {label:"Web Chat",path:"/admin/customer-chat-preview?channel=web",aliases:["web chat","เว็บแชต","เว็บแชท","แชตหน้าร้าน"],actions:["webchat_reply","web_waiting","web_sender","crm_profile","crm_manager_link","quote_request_state"]},
  credits: {label:"AI Credit",path:"/admin/ai-credit-preview",aliases:["ai credit","เครดิต ai","เครดิต"],actions:["credit_read","credit_history","usage_history"]},
 } as const;
 export type OwnerScreen=keyof typeof ownerCapabilities;
@@ -29,3 +29,12 @@ export function ownerNavigationCommand(text:string):{path:string;label:string}|n
  return null;
 }
 export const availableOwnerCapabilities=()=>Object.values(ownerCapabilities).map(c=>({page:c.label,path:c.path,actions:c.actions}));
+
+/** Only known internal Owner screens can be opened by the app. */
+export function ownerScreenForPath(path:string,origin:string):OwnerScreen|null {
+ try{
+  const url=new URL(path,origin);if(url.origin!==origin)return null;
+  if(url.pathname===ownerCapabilities.customers.path&&url.searchParams.get("channel")==="web")return "webchat";
+  return (Object.entries(ownerCapabilities).find(([,c])=>new URL(c.path,origin).pathname===url.pathname)?.[0] as OwnerScreen|undefined)??null;
+ }catch{return null;}
+}

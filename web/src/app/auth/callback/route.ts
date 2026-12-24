@@ -11,7 +11,8 @@ function appOrigin(request: Request) {
 function loginRedirect(request: Request, error: string, isAdminLogin: boolean) {
   const url = new URL(isAdminLogin ? "/admin/login" : "/", appOrigin(request));
   url.searchParams.set("error", error);
-  if(isAdminLogin&&new URL(request.url).searchParams.get("next")==="assistant")url.searchParams.set("next","assistant");
+  const next=new URL(request.url).searchParams.get("next");
+  if(isAdminLogin&&(next==="assistant"||next==="assistant-install"))url.searchParams.set("next",next);
   return NextResponse.redirect(url);
 }
 
@@ -49,5 +50,5 @@ export async function GET(request: Request) {
     return loginRedirect(request, isAdminLogin ? "admin-only" : "owner-only", isAdminLogin);
   }
 
-  return NextResponse.redirect(new URL(isAdminLogin ? (requestUrl.searchParams.get("next")==="assistant"?"/admin/owner-assistant-mobile":"/admin") : "/owner", appOrigin(request)));
+  return NextResponse.redirect(new URL(isAdminLogin ? (requestUrl.searchParams.get("next")==="assistant-install"?"/admin/owner-assistant-mobile/install":requestUrl.searchParams.get("next")==="assistant"?"/admin/owner-assistant-mobile":"/admin") : "/owner", appOrigin(request)));
 }

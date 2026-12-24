@@ -23,8 +23,8 @@ export async function GET(request:NextRequest){
   return response({messages:(result.data??[]).reverse(),customer:meta.data,attachments:files.error?[]:files.data??[],attachmentsReady:!files.error});
  }
  const result=await ctx.db.from("web_chat_customers").select("id,display_name,waiting,created_at").eq("owner_id",ctx.owner).order("waiting",{ascending:false}).order("created_at",{ascending:false}).limit(200);
- const sender=await ctx.db.from("web_chat_sender_settings").select("display_name").eq("owner_id",ctx.owner).maybeSingle();
- return result.error?response({error:"unavailable"},503):response({customers:result.data,senderName:sender.data?.display_name??defaultStaffName,senderSettingsReady:!sender.error});
+ const sender=await ctx.db.from("web_chat_sender_settings").select("display_name,updated_at").eq("owner_id",ctx.owner).maybeSingle();
+ return result.error?response({error:"unavailable"},503):response({customers:result.data,senderName:sender.data?.display_name??defaultStaffName,senderSettingsReady:!sender.error,senderVersion:sender.data?.updated_at??null});
 }
 export async function POST(request:NextRequest){
  if(request.headers.get("origin")!==webChatOrigin)return response({error:"origin"},403);

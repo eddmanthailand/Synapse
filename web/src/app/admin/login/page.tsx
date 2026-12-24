@@ -42,7 +42,7 @@ export default async function AdminLogin({ searchParams }: PageProps) {
           ) : null}
           <GoogleSignInButton
             enabled={ready}
-            callbackPath={next==="assistant"?"/auth/callback?as=admin&next=assistant":"/auth/callback?as=admin"}
+            callbackPath={next==="assistant"||next==="assistant-install"?`/auth/callback?as=admin&next=${next}`:"/auth/callback?as=admin"}
             redirectOrigin={redirectOrigin}
           />
         </div>

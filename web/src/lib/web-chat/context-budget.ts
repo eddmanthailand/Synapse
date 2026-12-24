@@ -1,4 +1,4 @@
-type Input={latest:string;focusedProduct:unknown;comparisonProducts:unknown[];catalog:Record<string,unknown>;history:{who:string;text:string}[]};
+type Input={latest:string;latestOwnerReply?:unknown;pendingQuotes?:unknown[];focusedProduct:unknown;comparisonProducts:unknown[];catalog:Record<string,unknown>;history:{who:string;text:string}[]};
 export const webCreditReservationCap=10_000_000;
 export function webReservedMicros(prompt:string,user:string,rate:number,multiplier:number,image:boolean,maxTokens=1024){
  // Preserve the existing conservative byte-based upper bound and provider caps.

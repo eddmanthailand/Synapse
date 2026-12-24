@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {ownerRouteForLabel,ownerCapabilities} from "@/lib/owner-capabilities";
+import {ownerRouteForLabel,ownerCapabilities,ownerScreenForPath,type OwnerScreen} from "@/lib/owner-capabilities";
 import FloatingOwnerAssistant from "@/components/floating-owner-assistant";
 import ConfirmActionProvider from "@/components/confirm-action";
 import WorkspaceSidebarToggle from "@/components/workspace-sidebar-toggle";
@@ -14,11 +14,12 @@ import OwnerJobsWorkspace from "@/components/owner-jobs-workspace";
 import OwnerWebChatWorkspace from "@/components/owner-web-chat-workspace";
 import OwnerChatAlerts from "@/components/owner-chat-alerts";
 import OwnerStorageMeter from "@/components/owner-storage-meter";
+import {businessTypes} from "@/lib/business-form-blueprint";
 import OwnerAiCredit from "@/components/owner-ai-credit";
 import BusinessSandbox from "@/components/business-sandbox";
 import SynapseLogo, { SynapseMark } from "@/components/synapse-logo";
 
-const navigation = [
+export const ownerPreviewNavigation = [
   {
     label: "ภาพรวม",
     path: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -73,11 +74,25 @@ function MenuIcon({ path }: { path: string }) {
 }
 
 export default function OwnerPreviewWorkspace({
-  screen = "profile",
+  screen: initialScreen = "profile",
+  formKey = "make-to-order",
 }: {
   screen?: "profile" | "catalog" | "showcase" | "customers" | "credits" | "jobs" | "webchat";
+  formKey?: string;
 }) {
-  const [manualCollapsed, setCollapsed] = useState(screen === "customers");
+  const [screen,setScreen]=useState<OwnerScreen>(initialScreen);
+  const [pageRevision,setPageRevision]=useState(0);
+  function navigateFromAssistant(path:string){
+    const target=ownerScreenForPath(path,location.origin);if(!target)return false;
+    const url=new URL(path,location.origin);
+    if(url.pathname===location.pathname&&url.search===location.search&&url.hash===location.hash&&target===screen)return true;
+    if(!window.dispatchEvent(new Event("owner-assistant-route-guard",{cancelable:true}))){window.dispatchEvent(new Event("owner-assistant-navigation-blocked"));return true;}
+    window.history.pushState(null,"",url.pathname+url.search+url.hash);setScreen(target);setPageRevision(x=>x+1);return true;
+  }
+  useEffect(()=>{const pop=()=>{const target=ownerScreenForPath(location.href,location.origin);if(target){setScreen(target);setPageRevision(x=>x+1)}};window.addEventListener("popstate",pop);return()=>window.removeEventListener("popstate",pop)},[]);
+  const formName=businessTypes.find(form=>form.key===formKey)?.label;
+  const previewTitle="พื้นที่ทดสอบฟอร์มธุรกิจ"+(formName?": "+formName:"");
+  const [manualCollapsed, setCollapsed] = useState(screen === "customers" || screen === "webchat");
   const [draftRoom,setDraftRoom]=useState<{id:string;label:string}|null>(null);
   const mobileMenu=useMobileWorkspaceMenu();
   const [assistantOpen, setAssistantOpen] = useState(false),
@@ -156,9 +171,9 @@ export default function OwnerPreviewWorkspace({
               <SynapseLogo />
             )}
           </div>
-          {!collapsed && <p className="workspace-label">พื้นที่ทดสอบ OWNER</p>}
+          {!collapsed && <p className="workspace-label owner-form-preview-label">{previewTitle}</p>}
           <nav className="workspace-nav" aria-label="เมนู Owner">
-            {navigation.map(({ label, path }) => {
+            {ownerPreviewNavigation.map(({ label, path }) => {
               const content = (
                 <>
                   <MenuIcon path={path} />
@@ -205,10 +220,10 @@ export default function OwnerPreviewWorkspace({
           >
             <div className="owner-preview-topbar-start">
               <MobileWorkspaceMenuButton menu={mobileMenu} controls="owner-preview-sidebar" label="เมนู Owner"/>
-              <span className="workspace-topbar-title">พื้นที่ทดสอบ Owner</span>
-              <span className="owner-mobile-page-title">{ownerCapabilities[screen]?.label??"ข้อมูลธุรกิจ"}</span>
+              <span className="workspace-topbar-title" title={previewTitle}>{previewTitle}</span>
+              <span className="owner-mobile-page-title">{screen==="webchat"?ownerCapabilities.customers.label:ownerCapabilities[screen]?.label??"ข้อมูลธุรกิจ"}</span>
             </div>
-            <div className="admin-topbar-actions"><OwnerStorageMeter/><OwnerChatAlerts/>
+            <div className="admin-topbar-actions"><a className="owner-install-assistant" href="/admin/owner-assistant-mobile/install" target="_blank" rel="noopener noreferrer" title="ติดตั้งแอปพลิเคชัน" aria-label="ติดตั้งแอปพลิเคชัน"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M8 3h8v18H8zM10 5h4M11 18h2"/></svg><span>ติดตั้งแอปพลิเคชัน</span></a><OwnerStorageMeter/><OwnerChatAlerts/>
               <button
                 type="button"
                 className={
@@ -225,7 +240,24 @@ export default function OwnerPreviewWorkspace({
           </header>
           <div className="admin-workspace-row">
             <main className="workspace-content admin-workspace-content">
-              {screen === "profile" ? (
+              <OwnerPreviewContent screen={screen} key={pageRevision}/>
+            </main>
+            {assistantOpen && (
+              <FloatingOwnerAssistant
+                screen={screen}
+                onNavigate={navigateFromAssistant}
+                initialRoom={draftRoom}
+                onClose={() => {setAssistantOpen(false);setDraftRoom(null)}}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </ConfirmActionProvider>
+  );
+}
+
+export function OwnerPreviewContent({screen}:{screen:import("@/lib/owner-capabilities").OwnerScreen}){return (screen === "profile" ? (
                 <BusinessSandbox />
               ) : screen === "catalog" ? (
                 <BusinessCatalogWorkspace />
@@ -239,18 +271,4 @@ export default function OwnerPreviewWorkspace({
                 <OwnerAiCredit />
               ) : (
                 <LineTestInbox />
-              )}
-            </main>
-            {assistantOpen && (
-              <FloatingOwnerAssistant
-                screen={screen === "catalog" || screen==="showcase" || screen==="profile"?screen:"management"}
-                initialRoom={draftRoom}
-                onClose={() => {setAssistantOpen(false);setDraftRoom(null)}}
-              />
-            )}
-          </div>
-        </div>
-      </div>
-    </ConfirmActionProvider>
-  );
-}
+              ));}

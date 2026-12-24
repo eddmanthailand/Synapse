@@ -4,7 +4,7 @@ import {chatAlertHref,newChatAlerts,chatChime,type ChatAlert} from "../src/lib/o
 import {ownerNavigationCommand} from "../src/lib/owner-capabilities";
 const fixture:ChatAlert={id:"web:test",channel:"web",customerId:"11111111-1111-4111-8111-111111111111",customerName:"ชื่อ",at:"2026-12-23T00:00:00Z"};
 test("only allow validated channel-specific customer room targets",()=>{
- assert.equal(chatAlertHref(fixture),"/admin/web-chat?customer="+fixture.customerId);
+ assert.equal(chatAlertHref(fixture),"/admin/customer-chat-preview?channel=web&customer="+fixture.customerId);
  assert.equal(chatAlertHref({channel:"line",customerId:"U"+"a".repeat(32)}),"/admin/customer-chat-preview?customer=U"+"a".repeat(32));
  assert.equal(chatAlertHref({...fixture,customerId:"https://example.com"}),null);
 });

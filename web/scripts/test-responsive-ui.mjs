@@ -13,7 +13,7 @@ const {chromium}=require("playwright");
 const viewports=[["phone",390,844],["tablet",768,1024],["laptop",1366,900],["phone-narrow",320,640],["tablet-landscape",1024,768]];
 const ownerScreens=["profile","catalog","showcase","customers","jobs","webchat","credits"];
 const adminScreens=["home","connections","ai-model","business-forms"];
-const cases=process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-parity"?[...ownerScreens.map(s=>"owner-"+s),"owner-assistant"]:process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-profile"?["owner-profile"]:[...ownerScreens.map(s=>"owner-"+s),...adminScreens.map(s=>"admin-"+s),"owner-assistant"];
+const cases=process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-parity"?[...ownerScreens.map(s=>"owner-"+s),"owner-assistant"]:process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-profile"?["owner-profile"]:process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-chat"?["owner-customers","owner-webchat"]:[...ownerScreens.map(s=>"owner-"+s),...adminScreens.map(s=>"admin-"+s),"owner-assistant"];
 const fixture=resolve("src/app/owner-responsive-local-check");
 const base="http://127.0.0.1:4319";
 const resultDir=mkdtempSync(join(tmpdir(),"synapse-ui-"));
@@ -116,9 +116,22 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
       assert.equal(await page.getByRole("status").filter({hasText:"ข้อความใหม่จาก ลูกค้าเก่าทดสอบ"}).count(),0);
       await page.keyboard.press("Escape");newChat=true;await page.getByText("ข้อความใหม่จาก ลูกค้าใหม่ทดสอบ",{exact:true}).waitFor({timeout:12000});
       assert.equal(await page.evaluate(()=>window.__synapseChimeNotes),4);
-      assert.equal(await page.locator(".owner-chat-alert-toast a").getAttribute("href"),"/admin/web-chat?customer=33333333-3333-4333-8333-333333333333");
+      assert.equal(await page.locator(".owner-chat-alert-toast a").getAttribute("href"),"/admin/customer-chat-preview?channel=web&customer=33333333-3333-4333-8333-333333333333");
       await page.screenshot({path:join(resultDir,size+"-owner-chat-alert.png")});
       await page.getByRole("button",{name:"ข้อความลูกค้าใหม่ 1 รายการ"}).click();await page.getByRole("button",{name:"เสียงเปิด",exact:true}).click();assert(await page.getByRole("button",{name:"เสียงปิด",exact:true}).isVisible());await page.keyboard.press("Escape");newChat=false;
+     }
+     if(process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-chat"){
+       await page.getByRole("heading",{name:"ลูกค้าและ Chat",exact:true}).waitFor();
+       assert(await page.locator(".customer-chat-workspace.live-customer-chat .chat-layout").count()===1);
+       if(screen==="owner-webchat"){
+         await page.getByRole("button",{name:/ลูกค้าทดสอบ/}).click();
+         assert(await page.locator(".chat-thread-name").innerText().then(t=>t.includes("ลูกค้าทดสอบ")));
+         await page.goto(base+"/owner-responsive-local-check?screen=owner-webchat&customer=33333333-3333-4333-8333-333333333333",{waitUntil:"networkidle"});
+         await page.locator(".chat-thread-name").getByText("ลูกค้าทดสอบ",{exact:true}).waitFor();
+         assert(await page.locator(".chat-inbox-item[aria-pressed=true]").count()===1);
+       }else{
+         assert.equal(await page.getByRole("link",{name:"Web Chat",exact:true}).getAttribute("href"),"/admin/customer-chat-preview?channel=web");
+       }
      }
      if(process.env.SYNAPSE_RESPONSIVE_SCOPE==="owner-parity"&&["owner-showcase","owner-webchat","owner-credits"].includes(screen)){
        if(screen==="owner-webchat")await page.getByRole("button",{name:/ลูกค้าทดสอบ/}).click();
@@ -132,7 +145,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
        await page.screenshot({path:join(resultDir,size+"-"+screen+"-parity.png")});
        await page.getByRole("button",{name:"ปิด AI ผู้ช่วย"}).click();
        if(screen==="owner-showcase")await page.getByRole("button",{name:"หยุดเผยแพร่",exact:true}).waitFor();
-       if(screen==="owner-webchat")await page.getByRole("button",{name:"เปิด AI Admin กลับ",exact:true}).waitFor();
+       if(screen==="owner-webchat")await page.getByRole("switch",{name:"เปิด/ปิด AI Web Chat",exact:true}).waitFor();if(screen==="owner-webchat")assert.equal(await page.getByRole("switch",{name:"เปิด/ปิด AI Web Chat",exact:true}).getAttribute("aria-checked"),"false");
      }
      if(screen==="owner-profile"){
       if(width<=900)await page.getByRole("combobox",{name:"หัวข้อข้อมูลธุรกิจ"}).selectOption("6");

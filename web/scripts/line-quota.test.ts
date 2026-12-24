@@ -1,0 +1,5 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {parseLineQuota,fetchLineQuota} from "../src/lib/line/quota";
+test("remaining uses actual monthly limit minus reported usage; missing or invalid is unknown",()=>{assert.equal(parseLineQuota({type:"limited",value:300},{totalUsage:35})?.remaining,265);assert.equal(parseLineQuota({type:"limited",value:300},{totalUsage:301})?.remaining,0);assert.equal(parseLineQuota({type:"none"},{totalUsage:50})?.remaining,null);assert.equal(parseLineQuota({type:"limited",value:300},{totalUsage:"35"}),null)});
+test("uses only the two real LINE quota endpoints and no network request without credential",async()=>{const saved=globalThis.fetch;const seen:string[]=[];globalThis.fetch=async(url,init)=>{seen.push(String(url));assert.equal(new Headers(init?.headers).get("Authorization"),"Bearer test");return Response.json(String(url).endsWith("/consumption")?{totalUsage:80}:{type:"limited",value:300})};try{assert.equal(await fetchLineQuota("test",undefined),null);assert.equal((await fetchLineQuota("test","test"))?.remaining,220);assert.equal(seen.length,2)}finally{globalThis.fetch=saved}});

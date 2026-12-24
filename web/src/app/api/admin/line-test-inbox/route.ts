@@ -5,7 +5,7 @@ export async function GET() {
   const ctx = await getTestOwner();
   if (!ctx) return Response.json({ error: "ไม่มีสิทธิ์ใช้งาน" }, { status: 403 });
   const destination = await resolveTestDestination();
-  if (!destination) return Response.json({ configured: false, messages: [] });
+  if (!destination) return Response.json({ configured: false, controlReady:false,sendReady:false, messages: [] });
   const [incoming, outgoing, controls] = await Promise.all([
     ctx.db.from("line_test_inbox")
       .select("line_user_id,line_message_id,message_type,body,occurred_at")
@@ -27,5 +27,5 @@ export async function GET() {
   ].sort((a,b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)).slice(0,200);
   return Response.json({ configured: !!(process.env.SYNAPSE_LINE_TEST_CHANNEL_SECRET &&
     process.env.SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY && process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN),
-    messages, controls:controls.data??[] }, { headers: { "Cache-Control": "private, no-store" } });
+    controlReady:!!process.env.SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY, sendReady:!!(process.env.SYNAPSE_LINE_TEST_SUPABASE_SECRET_KEY&&process.env.SYNAPSE_LINE_TEST_ACCESS_TOKEN), messages, controls:controls.data??[] }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -100,6 +100,7 @@ export default function BusinessCatalogWorkspace() {
     };
   }, []);
   const unsavedRef=useRef(false);unsavedRef.current=saving||mediaBusy||!!materialDraft||!!familyDraft||!/^(?:โหลดข้อมูลที่บันทึกแล้ว|ยังไม่มีข้อมูลแคตตาล็อก|บันทึกข้อมูลแคตตาล็อกแล้ว)$/.test(status);
+  useEffect(()=>{const guard=(event:Event)=>{if(unsavedRef.current)event.preventDefault();};window.addEventListener("owner-assistant-route-guard",guard);return()=>window.removeEventListener("owner-assistant-route-guard",guard);},[]);
   useEffect(()=>{let active=true;const changed=async()=>{if(unsavedRef.current){setStatus("ผู้ช่วยบันทึกข้อมูลแล้ว กรุณาตรวจร่างก่อนรีเฟรช");return;}try{const r=await fetch(url,{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error();if(!active)return;if(unsavedRef.current){setStatus("ข้อมูลเปลี่ยน กรุณาตรวจร่างก่อนรีเฟรช");return;}setCatalog(d.data);setVersion(d.updatedAt??null);setStatus("โหลดข้อมูลที่บันทึกแล้ว");}catch{if(active)setStatus("ยังอ่านผลล่าสุดไม่ได้ กรุณารีเฟรช");}};window.addEventListener("owner-data-changed",changed);return()=>{active=false;window.removeEventListener("owner-data-changed",changed);};},[]);
   const product = catalog.products.find((p) => p.id === productId);
   const editing = !!product && view === "products";
