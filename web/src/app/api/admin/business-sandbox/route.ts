@@ -108,9 +108,11 @@ export async function PUT(request: Request) {
   }
   values.logo_asset=savedLogo?JSON.stringify(savedLogo):"";
   const updatedAt=new Date().toISOString(),row={owner_id:ctx.id,template_id:template,data:{...(previous?.data??{}),...values},updated_at:updatedAt};
+  let savedVersion:string;
   try{
     const write=previous?await ctx.client.from("business_form_template_sandbox").update({data:row.data,updated_at:updatedAt}).eq("owner_id",ctx.id).eq("template_id",template).eq("updated_at",previous.updated_at).select("updated_at").maybeSingle():await ctx.client.from("business_form_template_sandbox").insert(row).select("updated_at").maybeSingle();
-    if(write.error||!write.data)throw Error("profile write failed");
+    if(write.error||!write.data?.updated_at)throw Error("profile write failed");
+    savedVersion=write.data.updated_at;
   }catch{
     // A transport failure can occur after the row commits. Verify the new asset
     // is not referenced before cleaning up; uncertain objects remain charged.
@@ -121,5 +123,5 @@ export async function PUT(request: Request) {
     }catch{/* failed or uncertain cleanup still consumes quota */}
     return Response.json({error:"บันทึกข้อมูลทดสอบไม่สำเร็จ"},{status:500});
   }
-  return Response.json({ ok: true, logoAsset: values.logo_asset,updatedAt });
+  return Response.json({ ok: true, logoAsset: values.logo_asset,updatedAt:savedVersion });
 }

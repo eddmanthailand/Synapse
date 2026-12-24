@@ -116,7 +116,7 @@ export async function PUT(request: Request) {
   const updatedAt=new Date().toISOString(),data={...catalog,presentation:old?.data?.presentation??catalog.presentation};
   const row={owner_id:ctx.owner,template_id:ctx.template,data,updated_at:updatedAt};
   const write=old?await ctx.client.from("business_catalog_template_sandbox").update({data,updated_at:updatedAt}).eq("owner_id",ctx.owner).eq("template_id",ctx.template).eq("updated_at",old.updated_at).select("updated_at").maybeSingle():await ctx.client.from("business_catalog_template_sandbox").insert(row).select("updated_at").maybeSingle();
-  return write.error||!write.data?Response.json({error:"บันทึกไม่สำเร็จหรือข้อมูลเปลี่ยน กรุณาโหลดใหม่"},{status:409}):Response.json({ok:true,updatedAt});
+  return write.error||!write.data?Response.json({error:"บันทึกไม่สำเร็จหรือข้อมูลเปลี่ยน กรุณาโหลดใหม่"},{status:409}):Response.json({ok:true,updatedAt:write.data.updated_at});
 }
 
 /** Update presentation only; compare the record version and preserve all products/materials. */
