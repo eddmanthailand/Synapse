@@ -14,3 +14,15 @@ test("place ID is durable; provider coordinates are never stored with it",()=>{c
 test("new duplicate code and unsupported primary material colors cannot be proposed",()=>{const s=source();const m=s.catalog.data.materials.find(m=>m.code==="FAB-002")!;const code=s.catalog.data.products[0].code;assert.throws(()=>propose(s,{kind:"product",id:"new",patch:{name:"ใหม่",code:code.toLowerCase()}}),/รหัสสินค้าซ้ำ/);assert.throws(()=>propose(s,{kind:"product",id:"new",patch:{name:"ใหม่",code:"QA-UNSUPPORTED",materialIds:[m.id],materialRoles:{[m.id]:"primary"},colors:["แดงเรืองแสง"]}}),/สีที่ไม่พบ/);const valid=propose(s,{kind:"product",id:"new",patch:{name:"ใหม่",code:"QA-VALID",materialIds:[m.id],materialRoles:{[m.id]:"primary"},colors:[m.colors[0]]}});assert(valid.proposal);});
 
 test("business hours proposals show Thai before and after instead of JSON",()=>{const r=propose(source(),{kind:"hours",day:0,hours:{mode:"open",ranges:[{start:"09:00",end:"12:00"},{start:"13:00",end:"18:00"}]}});assert.equal(r.proposal.changes[0].before,"ยังไม่ระบุ");assert.equal(r.proposal.changes[0].after,"09:00–12:00 · 13:00–18:00");});
+
+test("atomic material family plus first spec, no inferred price, duplicate prevention",()=>{
+ const s=source(),action={kind:"material",id:"new",family:{name:"QA Cotton",category:"fabric"},patch:{name:"8 oz",code:"QA-MAT-01",spec:"8 oz",colors:["Natural"]}};
+ const r=propose(s,action),next=r.next as Catalog,f=next.materialFamilies!.at(-1)!,m=next.materials.at(-1)!;
+ assert.equal(f.name,"QA Cotton");assert.equal(m.familyId,f.id);assert.equal(m.referencePrice,"");assert.equal(m.unit,"");assert.equal(m.enabled,false);assert.deepEqual(next.products,s.catalog.data.products);assert.equal(m.code,"QA-MAT-01");
+ const nextSnapshot={...s,catalog:{...s.catalog,data:next}};
+ assert.throws(()=>propose(nextSnapshot,action),/รหัสรายการซ้ำ/);
+ const another=propose(nextSnapshot,{...action,patch:{...action.patch,name:"10 oz",code:"QA-MAT-02"}}).next as Catalog;
+ assert.equal(another.materialFamilies!.length,next.materialFamilies!.length);assert.equal(another.materials.at(-1)!.familyId,f.id);
+ assert.throws(()=>propose(s,{...action,patch:{...action.patch,familyId:"unknown"}}));
+ assert.throws(()=>propose(s,{...action,id:s.catalog.data.materials[0].id}));
+});

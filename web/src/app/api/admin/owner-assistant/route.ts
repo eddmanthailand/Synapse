@@ -20,6 +20,7 @@ import {validateJobAction,JOB_STATUS_LABELS} from "@/lib/owner-jobs";
 import {customerImportGuide,validateCustomers} from "@/lib/owner-customers";
 import {availableOwnerCapabilities} from "@/lib/owner-capabilities";
 import {propose,actionGuide} from "@/lib/owner-assistant-actions";
+import type {Catalog} from "@/lib/business-catalog";
 import {snapshot,modelContext} from "@/lib/owner-action-server";
 import {resolveTestDestination} from "@/lib/line/test-account";
 import {isLineUserId} from "@/lib/line/webhook";
@@ -215,7 +216,16 @@ export async function POST(request:Request){
  if(needsReview(plan,rawAnswer)){
   const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
    let duplicatePreview:unknown,customerExactMatches:unknown,jobValidation:unknown;const jobRaw=(candidate as {jobAction?:Record<string,unknown>})?.jobAction;if(jobRaw){try{const checked=validateJobAction({...jobForCandidate(jobRaw),confirmed:true,request_id:data.requestId,expected_updated_at:"2026-01-01T00:00:00Z"});jobValidation={valid:true,action:checked.action,quantity:"quantity" in checked.payload?checked.payload.quantity:undefined,step:jobRaw.action==="set_step_done"?exactCandidateJob(jobRaw)?.steps?.find(s=>s.id===jobRaw.step_id):undefined,checkedFields:"typed schema, actual integer values, required fields"};}catch(e){jobValidation={valid:false,reason:e instanceof Error?e.message:"invalid"};}}const image=(candidate as {imagePlan?:unknown})?.imagePlan,validatedImage=image?validatedImagePlan(image):null;const imageWorkflow=validatedImage?{plan:validatedImage,draftWritesDisabled:true,noInventedPriceOrSpecs:true,requiresSeparateConfirmation:true,usesConfiguredImageModel:true,usesExistingImage:validatedImage.mode==="use_latest",latestReadyImage:validatedImage.mode==="use_latest"?pinnedImage:undefined}:undefined;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview={checkedFields:["display_name","company","phone","email"],scope:"complete owner registry and proposed batch",rows:rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,company:customer.company,hasPhone:!!customer.phone,hasEmail:!!customer.email,status,reason}))};}catch{duplicatePreview={unavailable:true};}}else if(plan?.domains.includes("customer")&&plan.searchTerms.length){try{customerExactMatches=await matchKnownCustomers(userClient,owner,plan.searchTerms);}catch{customerExactMatches={unavailable:true};}}
-   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview,customerExactMatches,imageWorkflow,jobValidation}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
+   let catalogValidation:unknown;
+   if(action?.kind==="material"||action?.kind==="family"||action?.kind==="decoration"){
+    try{const result=propose(saved,action),next=result.next as Catalog,old=saved.catalog.data;
+     const typed=action as {id?:string};const items=action.kind==="material"?next.materials:action.kind==="family"?next.materialFamilies??[]:next.decorations??[];
+     const oldItems=action.kind==="material"?old.materials:action.kind==="family"?old.materialFamilies??[]:old.decorations??[];
+     const item=typed.id==="new"?items.find(i=>!oldItems.some(o=>o.id===i.id)):items.find(i=>i.id===typed.id);
+     catalogValidation={valid:true,kind:action.kind,item,family:item&&"familyId" in item?next.materialFamilies?.find(f=>f.id===item.familyId):undefined,productsUnchanged:JSON.stringify(old.products)===JSON.stringify(next.products)};
+    }catch(e){catalogValidation={valid:false,reason:e instanceof Error?e.message:"invalid"};}
+   }
+   const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview,customerExactMatches,imageWorkflow,jobValidation,catalogValidation}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
    return {verdict:checked.ok?parseReview(checked.value):null,failure:checked.ok?"format":checked.reason};
   };
   let checked=await review("reviewer",rawAnswer);
