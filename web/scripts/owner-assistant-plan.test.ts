@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseOwnerPlan,scopeForPlan,needsReview,parseReview,planRegistry} from "../src/lib/owner-assistant-plan";
+import {parseOwnerPlan,scopeForPlan,needsReview,parseReview,planRegistry,replyDraftIssue} from "../src/lib/owner-assistant-plan";
 import {latestAnsweredTurn,answeredTurnIndex,referencedAnsweredTurns} from "../src/lib/owner-assistant-conversations";
 import {stageRequestId} from "../src/lib/owner-assistant-stage";
 import {fitOwnerAssistantBudget,ownerModelPriceCaps,estimateOwnerReserve} from "../src/lib/owner-assistant-budget";
@@ -18,3 +18,5 @@ import {emptyCatalog,validateCatalog} from "../src/lib/business-catalog";
 import {playbackText,profileFieldSection} from "../src/lib/owner-visual-action";
 test("generated image can prepare a disabled new product without inventing a price",()=>{const d=imageProductDraftCommand("สร้างสินค้าใหม่จากภาพล่าสุด ชื่อ กระเป๋าผ้าทดสอบ รหัส QA-IMG-01 รายละเอียด ภาพแนวคิด");assert(d);assert.deepEqual(d,{name:"กระเป๋าผ้าทดสอบ",code:"QA-IMG-01",description:"ภาพแนวคิด"});const c=emptyCatalog(),p=newProductFromImage(c,d);assert.equal(p.enabled,false);assert.deepEqual(p.offers,[]);assert.deepEqual(p.materialIds,[]);assert.equal(validateCatalog({...c,products:[p]}),null);assert.throws(()=>newProductFromImage({...c,products:[p]},{...d,name:"อีกชื่อ"}));});
 test("visual deletion then typing is deterministic and maps profile fields to actual section",()=>{assert.equal(playbackText("เดิม","ใหม่",0),"เดิม");assert.equal(playbackText("เดิม","ใหม่",.35),"");assert.equal(playbackText("เดิม","ใหม่",1),"ใหม่");assert.equal(profileFieldSection("intake"),6);assert.equal(profileFieldSection("workflow"),3);assert.equal(profileFieldSection("contact"),0);});
+
+test("reply draft plan requires actionable content for the verified channel",()=>{const p=parseOwnerPlan({...plan,domains:["customer"],replyDraft:"web"});assert(p);assert.equal(p.replyDraft,"web");assert(needsReview(p,{}));assert(replyDraftIssue(p,{reply:"ร่างแล้ว"},"web"));assert.equal(replyDraftIssue(p,{lineReply:"ทดสอบ"},"web"),null);assert(replyDraftIssue(p,{lineReply:"ทดสอบ"},"line"));assert.equal(replyDraftIssue(p,{replyNeedsInfo:true},"web"),null);assert.equal(parseOwnerPlan({...plan,replyDraft:"web"}),null);});

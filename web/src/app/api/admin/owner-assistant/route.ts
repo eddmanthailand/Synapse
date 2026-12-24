@@ -1,4 +1,4 @@
-import {plannerSystem,planRegistry,parseOwnerPlan,scopeForPlan,needsReview,reviewerSystem,parseReview} from "@/lib/owner-assistant-plan";
+import {plannerSystem,planRegistry,parseOwnerPlan,scopeForPlan,needsReview,reviewerSystem,parseReview,replyDraftIssue} from "@/lib/owner-assistant-plan";
 import {runOwnerStage} from "@/lib/owner-assistant-stage";
 import {fitOwnerAssistantBudget,ownerContextScope,ownerModelPriceCaps,defaultOwnerPriceCaps} from "@/lib/owner-assistant-budget";
 import {wantsBusinessOverview,businessOverview} from "@/lib/owner-business-overview";
@@ -150,6 +150,7 @@ export async function POST(request:Request){
    if(i.error||o.error||!i.data?.length)return error("ไม่พบห้องลูกค้า",404);customerContext={channel:"line",incoming:i.data.map(m=>({...m,body:String(m.body??"").slice(0,250)})),outgoing:o.data?.map(m=>({...m,body:String(m.body??"").slice(0,250)}))};
   }
  }
+ if(plan?.replyDraft&&chatId&&plan.replyDraft!=="selected"&&plan.replyDraft!==chatChannel)return error("ช่องทางที่ระบุไม่ตรงกับห้องที่เลือก กรุณาเลือกห้องที่ถูกต้อง ไม่ได้ส่งข้อความ",409);
  const mobileContext=null;
  const available=activeAvailability(availability.data);
  const contextForModel={...ctx,fields:ctx.fields.map(f=>({...f,value:f.value.length>120?f.value.slice(0,120)+" [ส่วนต้นของข้อมูลเดิม]":f.value})),notes:ctx.notes?.slice(0,250)};
@@ -196,8 +197,9 @@ export async function POST(request:Request){
  // Deterministic schema validation is stronger than a language-model verdict. Validate the
  // actual proposed profile/catalog patch before review; let the model repair once when possible.
  const proposalIssue=(candidate:unknown)=>{const raw=candidate as {action?:{kind?:string}};if(!raw?.action||["operation","customer_import"].includes(String(raw.action.kind)))return null;try{propose(saved,raw.action);return null;}catch(e){return e instanceof Error?e.message:"ข้อมูลไม่ถูกต้อง";}};
- let issue=proposalIssue(rawAnswer);
- if(issue&&!repairUsed){const fixed=await repair("ตัวตรวจโครงสร้างไม่ผ่าน: "+issue,rawAnswer);if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;issue=proposalIssue(rawAnswer);}}
+ const candidateIssue=(candidate:unknown)=>proposalIssue(candidate)??replyDraftIssue(plan,candidate,customerContext?chatChannel:undefined);
+ let issue=candidateIssue(rawAnswer);
+ if(issue&&!repairUsed){const fixed=await repair("ตัวตรวจโครงสร้างไม่ผ่าน: "+issue,rawAnswer);if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;issue=candidateIssue(rawAnswer);}}
  if(issue){answer={reply:answer.reply+"\nยังไม่พร้อมบันทึก: "+issue,changes:[]};rawAnswer={reply:answer.reply,changes:[]};}
  if(needsReview(plan,rawAnswer)){
   const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
@@ -219,7 +221,7 @@ export async function POST(request:Request){
  if(rawAnswer?.jobAction&&typeof rawAnswer.jobAction==="object"){try{const source=rawAnswer.jobAction as Record<string,unknown>;let exact;if(source.action!=="create_request"){if(typeof source.id!=="string")throw Error("ระบุ Job ให้ชัดเจน");const search=await searchOwnerJobs(owner,{job_id:source.id});if(search.jobs.length!==1)throw Error("ไม่พบ Job ที่ระบุ");exact=search.jobs[0];}const action={...source,confirmed:true,request_id:crypto.randomUUID(),...(exact?{expected_updated_at:exact.updated_at}:{})};validateJobAction(action);let already=false;let before="";if(exact&&source.action==="set_step_done"){const step=exact.steps.find(s=>s.id===source.step_id);if(!step)throw Error("ไม่พบขั้นตอนที่ระบุ");before=step.assignee+" · "+step.step+" · "+(step.done?"เสร็จแล้ว":"ยังไม่เสร็จ");already=step.done===source.done;if(already){const at=step.state_changed_at;answer.reply="ข้อมูลเดิม: "+before+(at?" · "+new Date(at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"")+" บันทึกสถานะนี้แล้ว ไม่ต้องบันทึกซ้ำค่ะ";}}else if(exact&&source.action==="set_status"){before=JOB_STATUS_LABELS[exact.status];already=exact.status===source.status;if(already)answer.reply="สถานะงานปัจจุบันคือ "+before+" ตรงกับคำสั่งแล้ว ไม่ต้องบันทึกซ้ำค่ะ";}if(!already)jobProposal={action,title:exact?(exact.job_number??"คำขอราคา")+" · "+exact.customer_name+(before?" · เดิม: "+before:""):"สร้างคำขอราคาใหม่"};answer.changes=[];}catch(e){answer.reply+="\nยังเสนอแก้งานไม่ได้: "+(e instanceof Error?e.message:"ไม่พบงาน");}}
 
  answer.reply=normalizeQuoteReply(answer.reply,operationContext?.quoteRequests);
- const line=customerContext&&typeof rawAnswer?.lineReply==="string"&&rawAnswer.lineReply.trim()&&rawAnswer.lineReply.length<=5000?{userId:chatId,channel:chatChannel,text:rawAnswer.lineReply.trim()}:undefined;
+ const line=customerContext&&!replyDraftIssue(plan,rawAnswer,chatChannel)&&typeof rawAnswer?.lineReply==="string"&&rawAnswer.lineReply.trim()&&rawAnswer.lineReply.length<=5000?{userId:chatId,channel:chatChannel,text:rawAnswer.lineReply.trim()}:undefined;
  const stored=await db.from("owner_assistant_messages").insert({owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:answer.reply});
  return Response.json({...answer,proposal,line,customerRows,jobResult,jobProposal,requestId:data.requestId,historySaved:!stored.error});
 }
