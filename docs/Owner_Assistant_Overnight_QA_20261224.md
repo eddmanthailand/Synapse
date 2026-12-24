@@ -30,6 +30,9 @@
 | QA regression | 20:32 Thai | 148/148 TS + 23/23 MJS test cases; 40/40 mocked-data responsive browser checks at phone 390, narrow phone 320, portrait tablet 768, landscape tablet 1024 and laptop 1366. Fixture updated for direct history/new-chat controls and route/loaded-data timing. Actual live visual playback and Web Chat verified separately. |
 | QA usage | 20:32 Thai | 48 model usage records since 19:00 Thai, all settled, actual provider USD 0.05241739 and 26.918915 internal credits; no paid top-up. |
 
+## Migration reconciliation
+The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
+
 ## Pending tests (actual vs fixtures tracked separately)
 - B07: Hours copy/exception, annual holiday, ambiguous reopen timing, followup corrections, field-level text/rules, no-op, stale-version conflict, same request retry, long history relevance, all sections. Other field anchors and multi-section visual preview; responsive phone/tablet/laptop checks; brand/contact specialized fields and form navigation. B03 worked but plan should automatically include meaningful related policy fields (not falsely claim price state unknown).
 - P03: new product without image; complete product across sizes, fields, materials, MOQ, tier boundaries, images preserved, material/decoration parity, invalid material/color and unknown price rejection, followup edits, duplicate code check, enabled/publish confirmation. Image edit prior result, attach existing image to known target. Image model settings unchanged. Need support general-language image orchestration in typed planner; current one-command image-to-draft flow verified.
