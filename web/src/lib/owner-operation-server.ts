@@ -83,7 +83,7 @@ export async function executeOwnerOperation(ctx:Context,request:Request,raw:{pat
  return Response.json({ok:true});
 }
 
-function displayState(raw:unknown){const s=raw as Record<string,unknown>;return Object.entries(s).filter(([k])=>k!=="version"&&k!=="customerId"&&k!=="body").map(([k,v])=>k==="status"?({pending:"รอประเมินราคา",resolved:"ประเมินแล้ว",cancelled:"ยกเลิกแล้ว",unknown:"ยังไม่ยืนยันสถานะ"} as Record<string,string>)[String(v)]??String(v):k==="enabled"?v?"เปิด":"ปิด":k==="waiting"?v?"รอคนดูแล":"พร้อมให้ AI ดูแล":k==="humanUntil"?"พักถึง "+(v??"ไม่กำหนด"):k==="linked"?v?"เชื่อมแล้ว":"ยังไม่เชื่อม":k==="customer"?"ลูกค้า "+v:k==="channel"?"ช่องทาง "+v:k==="identity"?"รหัสลงท้าย "+v:String(v??"")).join(" · ");}
+function displayState(raw:unknown){const s=raw as Record<string,unknown>;return Object.entries(s).filter(([k])=>k!=="version"&&k!=="customerId"&&k!=="body"&&k!=="request").map(([k,v])=>k==="status"?({pending:"รอประเมินราคา",resolved:"ประเมินแล้ว",cancelled:"ยกเลิกแล้ว",unknown:"ยังไม่ยืนยันสถานะ"} as Record<string,string>)[String(v)]??String(v):k==="enabled"?v?"เปิด":"ปิด":k==="waiting"?v?"รอคนดูแล":"พร้อมให้ AI ดูแล":k==="humanUntil"?"พักถึง "+(v??"ไม่กำหนด"):k==="linked"?v?"เชื่อมแล้ว":"ยังไม่เชื่อม":k==="customer"?"ลูกค้า "+v:k==="channel"?"ช่องทาง "+v:k==="identity"?"รหัสลงท้าย "+v:String(v??"")).join(" · ");}
 export async function ownerOperationContext(ctx:Context,query:string,selected?:string){
  if(!/แค็?ต{1,2}าล็อก|เผยแพร่|ลิงก์|ชื่อผู้ตอบ|ลูกค้า|เว็บแช|web chat|LINE|ไลน์|รายห้อง|รอคน|AI Admin|โควตา|โควต้า|แพ็กเกจ/i.test(query)&&!selected)return undefined;
  const svc=testServer();if(!svc)return undefined;
