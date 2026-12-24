@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {proposalVisualPlan,replyVisualPlan,visualSteps} from "../src/lib/owner-visual-action";
 test("visual plan uses actual validated proposal without sending or saving",()=>{
  const plan=proposalVisualPlan({area:"profile",title:"แก้ข้อมูลธุรกิจ",version:null,action:{kind:"profile",patch:{name:"ใหม่"}},changes:[{label:"ชื่อร้าน",before:"เดิม",after:"ใหม่"}]});
- assert.equal(plan.path,"/admin/business-form-preview#section-0");assert.deepEqual(plan.fields,[{label:"ชื่อร้าน",before:"เดิม",after:"ใหม่"}]);
+ assert.equal(plan.path,"/admin/business-form-preview#section-0");assert.deepEqual(plan.fields,[{label:"ชื่อร้าน",before:"เดิม",after:"ใหม่",key:"name",targetPath:"/admin/business-form-preview#section-0"}]);
  assert.equal(visualSteps("preview",plan.verb)[2].state,"waiting");
  assert.equal(visualSteps("executing",plan.verb)[2].state,"active");
  assert.equal(visualSteps("failed",plan.verb)[2].state,"failed");
