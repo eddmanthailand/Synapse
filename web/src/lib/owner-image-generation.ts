@@ -37,3 +37,15 @@ export function newProductFromImage(catalog:Catalog,draft:ImageProductDraft,asse
  if(catalog.products.length>=100||catalog.products.some(p=>fold(p.name)===fold(name)||code&&fold(p.code)===fold(code)))throw Error("ชื่อหรือรหัสสินค้าซ้ำ หรือมีสินค้าเต็มจำนวนแล้ว");
  return {id,name,code,description,enabled:false,colors:[],sizes:[],materialIds:[],materialRoles:{},offers:[],images:asset?[asset]:[]};
 }
+
+/** A model can propose an image workflow but cannot bill, publish, or choose an unverified product. */
+export type OwnerImagePlan={mode:"generate"|"edit"|"use_latest";prompt:string;draft?:ImageProductDraft;target?:string};
+export function validateOwnerImagePlan(raw:unknown,catalog:Catalog):OwnerImagePlan|null{
+ if(!raw||typeof raw!=="object")return null;const r=raw as Record<string,unknown>;
+ if(!["generate","edit","use_latest"].includes(String(r.mode))||typeof r.prompt!=="string"||r.prompt.length>4000||(r.mode!=="use_latest"&&!r.prompt.trim()))return null;
+ let draft:ImageProductDraft|undefined,target:string|undefined;
+ if(r.draft!=null){if(!r.draft||typeof r.draft!=="object")return null;const d=r.draft as Record<string,unknown>;if(typeof d.name!=="string"||typeof d.code!=="string"||typeof d.description!=="string")return null;draft={name:d.name,code:d.code,description:d.description};try{newProductFromImage(catalog,draft,undefined,"preview");}catch{return null;}}
+ if(r.target!=null){if(typeof r.target!=="string")return null;const q=r.target.trim().toLowerCase(),matches=catalog.products.filter(p=>[p.id,p.code,p.name].some(x=>x&&x.toLowerCase()===q));if(matches.length!==1||(matches[0].images??[]).length>=3)return null;target=matches[0].id;}
+ if(draft&&target||r.mode==="use_latest"&&!draft&&!target)return null;
+ return {mode:r.mode as OwnerImagePlan["mode"],prompt:r.prompt.trim(),...(draft?{draft}:{}),...(target?{target}:{})};
+}

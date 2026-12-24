@@ -1,3 +1,4 @@
+import {validateOwnerImagePlan} from "@/lib/owner-image-generation";
 import {readCustomerImportPreview} from "@/lib/owner-customer-import-server";
 import {plannerSystem,planRegistry,parseOwnerPlan,scopeForPlan,needsReview,reviewerSystem,parseReview,replyDraftIssue} from "@/lib/owner-assistant-plan";
 import {runOwnerStage} from "@/lib/owner-assistant-stage";
@@ -200,7 +201,7 @@ export async function POST(request:Request){
  // Deterministic schema validation is stronger than a language-model verdict. Validate the
  // actual proposed profile/catalog patch before review; let the model repair once when possible.
  const proposalIssue=(candidate:unknown)=>{const raw=candidate as {action?:{kind?:string}};if(!raw?.action||raw.action.kind==="operation")return null;try{if(raw.action.kind==="customer_import")validateCustomers((raw.action as {rows?:unknown}).rows);else propose(saved,raw.action);return null;}catch(e){return e instanceof Error?e.message:"ข้อมูลไม่ถูกต้อง";}};
- const candidateIssue=(candidate:unknown)=>proposalIssue(candidate)??replyDraftIssue(plan,candidate,customerContext?chatChannel:undefined);
+ const candidateIssue=(candidate:unknown)=>{const raw=candidate as {imagePlan?:unknown};return proposalIssue(candidate)??replyDraftIssue(plan,candidate,customerContext?chatChannel:undefined)??(raw?.imagePlan&&!validateOwnerImagePlan(raw.imagePlan,saved.catalog.data)?"แผนภาพหรือสินค้าไม่ถูกต้อง กรุณาตรวจชื่อสินค้าและพื้นที่รูป":null);};
  let issue=candidateIssue(rawAnswer);
  if(issue&&!repairUsed){const fixed=await repair("ตัวตรวจโครงสร้างไม่ผ่าน: "+issue,rawAnswer);if(fixed){rawAnswer=fixed.raw;answer=fixed.answer;issue=candidateIssue(rawAnswer);}}
  if(issue){answer={reply:answer.reply+"\nยังไม่พร้อมบันทึก: "+issue,changes:[]};rawAnswer={reply:answer.reply,changes:[]};}
@@ -227,5 +228,6 @@ export async function POST(request:Request){
  answer.reply=normalizeQuoteReply(answer.reply,operationContext?.quoteRequests);
  const line=customerContext&&!replyDraftIssue(plan,rawAnswer,chatChannel)&&typeof rawAnswer?.lineReply==="string"&&rawAnswer.lineReply.trim()&&rawAnswer.lineReply.length<=5000?{userId:chatId,channel:chatChannel,text:rawAnswer.lineReply.trim()}:undefined;
  const stored=await db.from("owner_assistant_messages").insert({owner_id:owner,actor_id:actor,conversation_id:conversationId,request_id:data.requestId,role:"assistant",body:answer.reply});
- return Response.json({...answer,proposal,line,customerRows,jobResult,jobProposal,requestId:data.requestId,historySaved:!stored.error});
+ const imagePlan=rawAnswer?.imagePlan&&plan?.domains.includes("image")?validateOwnerImagePlan(rawAnswer.imagePlan,saved.catalog.data):undefined;
+ return Response.json({...answer,proposal,line,customerRows,jobResult,jobProposal,imagePlan,requestId:data.requestId,historySaved:!stored.error});
 }
