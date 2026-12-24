@@ -155,7 +155,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
       await page.getByRole("button",{name:"บันทึกข้อมูล",exact:true}).click();
       await page.getByRole("status",{name:"บันทึกข้อมูลทดสอบแล้ว"}).waitFor();
       assert.equal(profileData.ai_preliminary_estimates,"off");assert.equal(profileData.ai_response_tone,"friendly");assert.equal(profileData.ai_response_length,"detailed");assert.equal(profileData.ai_rules,"ภาษาไทยสุภาพ");
-      await page.reload();await tone.waitFor();assert.equal(await tone.inputValue(),"friendly");assert.equal(await length.inputValue(),"detailed");assert(!(await priceSwitch.isChecked()));
+      await page.reload();await page.getByRole("status",{name:"โหลดข้อมูลที่บันทึกแล้ว"}).waitFor();await tone.waitFor();assert.equal(await tone.inputValue(),"friendly");assert.equal(await length.inputValue(),"detailed");assert(!(await priceSwitch.isChecked()));
       const settingsFit=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
       assert(settingsFit.scroll<=settingsFit.width+2,"Settings overflow");
       await page.screenshot({path:join(resultDir,size+"-owner-harness-settings.png")});
