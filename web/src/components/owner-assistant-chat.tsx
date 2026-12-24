@@ -1,6 +1,6 @@
 "use client";
 import {catalogLinkCommand,catalogSearchCommand,creditHistoryCommand,creditHistorySummary,customerSearchCommand,filterOwnerCustomers} from "@/lib/owner-read-actions";
-import {imageCommand} from "@/lib/owner-image-generation";
+import {imageCommand,imageProductDraftCommand} from "@/lib/owner-image-generation";
 import OwnerImagePanel from "@/components/owner-image-panel";
 import AssistantActionMenu,{AssistantIcon,type AssistantMenuAction} from "@/components/assistant-action-menu";
 import {useEffect,useRef,useState,type FormEvent,type ChangeEvent,type ReactNode} from "react";
@@ -120,6 +120,8 @@ export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,util
   if(!attachments.length&&/^(?:ช่วย)?\s*(?:ดาวน์โหลด|เปิด)\s*(?:ภาพ|รูป)ล่าสุด(?:ให้หน่อย|หน่อย|ค่ะ|ครับ)?$/.test(text.trim())){
    setBusy(true);try{const r=await fetch("/api/admin/owner-image-generation",{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error);const latest=d.history?.find((x:{result_ready:boolean})=>x.result_ready);if(!latest)throw Error("ยังไม่มีภาพที่สร้างสำเร็จ");setMessages(m=>[...m,{role:"user",text:text.trim()},{role:"assistant",text:"ภาพล่าสุดพร้อมดาวน์โหลดค่ะ",path:"/api/admin/owner-image-generation?id="+encodeURIComponent(latest.request_id)+"&download=1"}]);setText("");}catch(e){setError(e instanceof Error?e.message:"โหลดรูปไม่ได้");}finally{setBusy(false);}return;
   }
+  const newFromLatest=!attachments.length&&/^(?:ช่วย\s*)?(?:สร้าง|เพิ่ม)สินค้าใหม่จาก(?:ภาพ|รูป)ล่าสุด/.test(text.trim())?imageProductDraftCommand(text):null;
+  if(newFromLatest){setImagePrompt(text.trim());setImageFiles([]);setImageContinue(false);setImagesOpen(true);setText("");return;}
   const generatedTarget=!attachments.length?text.trim().match(/^(?:ช่วย)?\s*(?:เพิ่ม|บันทึก)\s*(?:ภาพ|รูป)ล่าสุด(?:ที่สร้าง)?\s*(?:ใน|ให้)สินค้า\s+(.+)$/):null;
   if(generatedTarget){setImagePrompt("เพิ่มภาพล่าสุดในสินค้า "+generatedTarget[1].trim());setImageFiles([]);setImageContinue(false);setImagesOpen(true);setText("");return;}
   const imageIntent=room||roomPicking||attachments.length&&/(?:เพิ่ม|แนบ|ใส่|อัปโหลด|ใช้|เปลี่ยน).*(?:รูปสินค้า|ภาพสินค้า|รูปวัตถุดิบ|ภาพวัตถุดิบ|ภาพหลัก|ภาพปกแค็ตตาล็อก)/.test(text)?null:imageCommand(text);

@@ -1,3 +1,5 @@
+import type {Catalog,Product} from "@/lib/business-catalog";
+import type {CatalogImage} from "@/lib/catalog-media";
 export const imageBucket='business-sandbox-owner-images';
 export const imageMaxBytes=8_000_000;
 export const pngMagic=[137,80,78,71,13,10,26,10];
@@ -19,4 +21,19 @@ export function imageFormPreferences(text:string){
  const budgetText=text.match(/(?:วงเงิน|งบ(?:ไม่เกิน)?|budget)\s*[:：]?\s*(\d+)\s*บาท/i)?.[1];
  const n=budgetText?Number(budgetText):20;
  return {quality,ratio,background,budget:Number.isInteger(n)&&n>=1&&n<=100?n:0};
+}
+
+export type ImageProductDraft={name:string;code:string;description:string};
+/** Only parse fully specified create-from-image commands; free-form requests can be planned by the assistant. */
+export function imageProductDraftCommand(text:string):ImageProductDraft|null{
+ const m=text.trim().match(/(?:สร้าง|เพิ่ม)สินค้าใหม่(?:จาก(?:ภาพ|รูป)ล่าสุด)?\s*(?:ชื่อ|ชื่อสินค้า)\s*[:：]?\s*[“"]?([^”"\n]+?)[”"]?(?:\s+รหัส\s*[:：]?\s*[“"]?([^”"\s]+)[”"]?)?(?:\s+รายละเอียด\s*[:：]?\s*[“"]?(.+?)[”"]?)?$/i);
+ if(!m)return null;const name=m[1].trim().replace(/(?:ให้หน่อย|ด้วย)$/,"").trim(),code=m[2]?.trim()??"",description=m[3]?.trim()??"";
+ return name&&name.length<=200&&code.length<=200&&description.length<=4000?{name,code,description}:null;
+}
+export function newProductFromImage(catalog:Catalog,draft:ImageProductDraft,asset?:CatalogImage,id=crypto.randomUUID()):Product{
+ const name=draft.name.trim(),code=draft.code.trim(),description=draft.description.trim();
+ if(!name||name.length>200||code.length>200||description.length>4000)throw Error("กรุณาตรวจชื่อ รหัส และรายละเอียดสินค้า");
+ const fold=(x:string)=>x.trim().toLocaleLowerCase();
+ if(catalog.products.length>=100||catalog.products.some(p=>fold(p.name)===fold(name)||code&&fold(p.code)===fold(code)))throw Error("ชื่อหรือรหัสสินค้าซ้ำ หรือมีสินค้าเต็มจำนวนแล้ว");
+ return {id,name,code,description,enabled:false,colors:[],sizes:[],materialIds:[],materialRoles:{},offers:[],images:asset?[asset]:[]};
 }
