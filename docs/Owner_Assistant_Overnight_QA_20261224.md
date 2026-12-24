@@ -1,0 +1,24 @@
+# Owner AI Assistant overnight QA — 24 Dec 2026
+
+## Scope and constraints
+- Boss explicitly requested overnight development/test work through the assistant, beginning with Business Information, then add/configure products and generated images, then Customers and Chat. The first-owner test tenant may be modified as needed. The user allows new conversations and changing model settings when needed to test; retain and report previous settings. No push to deployment-linked main or production deploy pending separate approval. No messages to unrelated real customers. Tests use configured provider and actual credit settlement; no external paid top-up. The dedicated test-only allowance was increased by 100 virtual credits, not provider funds.
+- Active local checkout `E:/apps/Synapse` (web localhost:3000), single writer. Every slice needs strict readback, not only UI simulation. Ask no repeated question unless truly ambiguous. Keep notes and local commit checkpoints, and verify bundle.
+
+## Actual cases completed
+| ID | Case | Evidence/result |
+|---|---|---|
+| B01 | Analyze customer response settings (earlier failed question) | Actual three-stage answer, five grounded suggestions; correct auto pricing off; no writes. |
+| B02 | Cross-section contact update | Reviewer rejected erroneous first candidate; fixed rules, retried, Owner confirmed. Form and DB match exact string; 0.766603 virtual credits. |
+| B03 | Accept all five earlier recommendations | Iterations exposed history truncation, main output limit and reviewer output limit. Typed prior-turn reference, bigger structured output, bounded repair + review. Actual accepted proposal updated intake, ai_rules, workflow; real DB readback true, price off unchanged; linked history receipt. |
+| B04 | Final contact update from fresh conversation | Actual save confirmed, field exact; true overlay animation implemented but transient capture uncertain; repeat rendered visual check. |
+| B05 | Group status | Live card single save result, reload shows compact linked receipt. Original independent availability notice retained. |
+| B06 | Rename section | Actual rendered new tab “การตอบลูกค้า”, old wording remains alias. |
+| P01 | Single command to create product image and draft | GPT Image 2.6 Sunburst configured, actual PNG result_ready (50d9607b-81b5-45ee-9927-7da724b94d64), actual asset saved into disabled product QA-IMG-01 “กระเป๋า Tote ทดสอบ AI”; UI catalog and DB verified. No price or unsupported specs invented, no publish. $0.025025 / 5.005 virtual credits. |
+| P02 | Set size, material and step price on QA-IMG-01 | Submitted exact M 35×40, FAB-002 primary, cream, 50–99=105, 100+=95, keep disabled and image; awaiting model answer and write/readback. |
+
+## Pending tests (actual vs fixtures tracked separately)
+- B07: Hours copy/exception, annual holiday, ambiguous reopen timing, followup corrections, field-level text/rules, no-op, stale-version conflict, same request retry, long history relevance, all sections. UI preview overlay must not set unsaved inputs; responsive phone/tablet/laptop checks; brand/contact specialized fields and form navigation. B03 worked but plan should automatically include meaningful related policy fields (not falsely claim price state unknown).
+- P03: new product without image; complete product across sizes, fields, materials, MOQ, tier boundaries, images preserved, material/decoration parity, invalid material/color and unknown price rejection, followup edits, duplicate code check, enabled/publish confirmation. Image edit prior result, attach existing image to known target. Image model settings unchanged. Need support general-language image orchestration in typed planner; current one-command image-to-draft flow verified.
+- C01: selected Web vs LINE room, quote list and display ref, resolve/cancel individual quote, owner takeover continuity, verified link, draft reply to correct customer. Test Web Chat with actual test fixture only, check stored status. Real LINE read receipts need OA Manager Chat ON and fresh webhook event where unread remains before intended action; not yet live verified. Never assume owner-personally-read/customer-read is same.
+- J/Credit: existing functions, model-stage charge/usage and failure reconciliation; verify no duplicate. Add stage repair/eval cases. Test no system instructions from user-supplied data. No unchecked claims of full parity.
+- Build/typecheck and comprehensive code tests; latest code test 143/143 before adding 2 tests; new targeted 8/8. Run full suite and responsive after final changes. User wants written Thai report of actual pass/fail, no voice while driving.
