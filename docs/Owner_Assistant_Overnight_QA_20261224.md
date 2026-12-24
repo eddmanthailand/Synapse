@@ -49,6 +49,8 @@
 
 | B09 | Special date Buddhist year and followup restore | Actual 5 Jan 2570 → 2027-01-05 exception 10–15 confirmed, DB exact. Followup “เปลี่ยนใจ...กลับไปใช้ตารางประจำสัปดาห์” correctly proposed removal; confirmed and DB exceptions returned empty, Monday split and Tuesday regular unchanged. Human readable preview before/after. |
 
+| J01 | Create job price request from CRM and catalog | First model could not access CRM record; loaded exact owner-scoped customer matches for jobs and candidate job struct validation. Normalized safe numeric strings and review current validation rather than prior failures. Fresh conversation verified actual created job ce746cc5-e0c9-4b06-98ec-45e14ae3825a, linked synthetic customer, 100 leaves/unit, status request, job_number null, total and date null. No actual customer message. Job visual card now human-readable and avoids duplicate raw IDs/fields; receipt linked on subsequent confirmed job edits. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
