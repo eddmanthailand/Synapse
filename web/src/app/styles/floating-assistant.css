@@ -193,3 +193,5 @@
 @media(min-width:1024px) and (max-width:1199px) and (orientation:landscape){.owner-pwa-shell.has-detail:not(.menu-open) .owner-pwa-menu{display:none}.owner-pwa-shell.has-detail .owner-pwa-menu-button{display:block!important}.owner-pwa-shell.has-detail.menu-open .owner-pwa-menu{position:absolute;width:240px}.owner-pwa-shell.has-detail.menu-open .owner-pwa-backdrop,.owner-pwa-shell.has-detail.menu-open .owner-pwa-menu-close{display:block!important}}
 
 .owner-visual-highlight{outline:2px solid #64a47b;outline-offset:4px;border-radius:6px;background:#f1faf2;transition:background .3s}
+
+.owner-visual-preview-host{position:relative}.owner-visual-text-preview{position:absolute;z-index:3;box-sizing:border-box;border:2px solid #47965f;border-radius:7px;background:#f2fbf4;color:#183c29;pointer-events:none;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 3px #a9d9b65c;white-space:pre-wrap;overflow-wrap:anywhere}.owner-visual-text-preview-body{flex:1;min-height:0;overflow:hidden}.owner-visual-text-preview>small{align-self:flex-end;color:#2b7543;font-size:10px;background:#e2f2e6;padding:1px 4px;border-radius:3px;white-space:nowrap;line-height:1.2}

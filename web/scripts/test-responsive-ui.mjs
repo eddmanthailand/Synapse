@@ -149,7 +149,7 @@ export default async function LocalFixture({searchParams}:{searchParams:Promise<
      }
      if(screen==="owner-profile"){
       if(width<=900)await page.getByRole("combobox",{name:"หัวข้อข้อมูลธุรกิจ"}).selectOption("6");
-      else await page.getByRole("link",{name:"การรับลูกค้า",exact:true}).click();
+      else await page.getByRole("link",{name:"การตอบลูกค้า",exact:true}).click();
       const tone=page.getByRole("combobox",{name:/น้ำเสียง AI Admin/}),length=page.getByRole("combobox",{name:/ความละเอียดคำตอบ/});
       await tone.waitFor();await tone.selectOption("friendly");await length.selectOption("detailed");const priceSwitch=page.getByRole("switch",{name:"อนุญาต AI Admin แจ้งราคาประเมินอัตโนมัติ"});assert(await priceSwitch.isChecked());const switchField=priceSwitch.locator("../..");await switchField.locator(":scope > span").first().click();assert(await priceSwitch.isChecked(),"clicking text must not toggle");await switchField.locator("small").click();assert(await priceSwitch.isChecked(),"clicking description must not toggle");await switchField.locator("strong").click();assert(await priceSwitch.isChecked(),"clicking status text must not toggle");await priceSwitch.uncheck();assert(!await priceSwitch.isChecked(),"switch remains interactive");
       await page.getByRole("button",{name:"บันทึกข้อมูล",exact:true}).click();

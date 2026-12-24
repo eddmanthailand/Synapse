@@ -1,7 +1,11 @@
+import {profileLabels} from "./owner-assistant-context";
+import {businessSections} from "./owner-business-sections";
+import {brandFieldKeys} from "./business-brand";
 import type {Proposal} from "./owner-assistant-actions";
 import {ownerCapabilities} from "./owner-capabilities";
 export type VisualPhase="preview"|"executing"|"complete"|"failed";
-export type VisualField={label:string;before?:unknown;after:unknown};
+export type VisualField={label:string;before?:unknown;after:unknown;key?:string;targetPath?:string};
+export const profileFieldSection=(key:string)=>{if((brandFieldKeys as readonly string[]).includes(key))return 1;const i=businessSections.findIndex(s=>s.fields.some(([k])=>k===key));return i<0?0:i;};
 export type VisualPlan={title:string;page:string;path:string;fields:VisualField[];verb:"บันทึก"|"ส่งข้อความ"|"เติมร่าง";completionLabel?:string;fieldKeys?:string[];};
 type CustomerReply={userId:string;channel?:"line"|"web";text:string;label:string};
 export function proposalVisualPlan(proposal:Proposal):VisualPlan{
@@ -21,13 +25,14 @@ export function proposalVisualPlan(proposal:Proposal):VisualPlan{
   if(proposal.action.kind==="product")path+="?view=products&product="+encodeURIComponent(proposal.action.id);
   if(proposal.action.kind==="material")path+="?view=materials&material="+encodeURIComponent(proposal.action.id);
  }
- let fieldKeys:string[]|undefined;
+ let fieldKeys:string[]|undefined;let fields:VisualField[]=proposal.changes;
  if(proposal.area==="profile"&&proposal.action.kind==="profile"&&proposal.action.patch){
-  fieldKeys=Object.keys(proposal.action.patch);
-  const first=fieldKeys[0],section=first?.startsWith("ai_")||first==="intake"?6:first==="privacy"?7:first==="workflow"?3:first==="proof"?4:first==="files"?5:0;
-  path+="#section-"+section;
+  const keys=Object.keys(proposal.action.patch);
+  fields=proposal.changes.map(change=>{const key=keys.find(k=>profileLabels[k]===change.label);return key?{...change,key,targetPath:ownerCapabilities.profile.path+"#section-"+profileFieldSection(key)}:change;});
+  fieldKeys=fields.flatMap(f=>f.key?[f.key]:[]);
+  path+="#section-"+profileFieldSection(fieldKeys[0]??"");
  }
- return {title:proposal.title,page,path,fields:proposal.changes,verb:"บันทึก",fieldKeys};
+ return {title:proposal.title,page,path,fields,verb:"บันทึก",fieldKeys};
 }
 export function replyVisualPlan(reply:CustomerReply):VisualPlan{
  const path=reply.channel==="web"?ownerCapabilities.webchat.path:ownerCapabilities.customers.path;
@@ -38,3 +43,6 @@ export function visualSteps(phase:VisualPhase,verb:VisualPlan["verb"],completion
  {label:"แสดงตัวอย่างก่อน"+verb,state:"done"},
  {label:phase==="preview"?"รอยืนยัน"+verb:phase==="executing"?"กำลัง"+verb:phase==="complete"?(completionLabel??verb+"แล้ว"):"ยังยืนยันผลไม่ได้",state:phase==="complete"?"done":phase==="failed"?"failed":phase==="executing"?"active":"waiting"}
 ] as const;}
+
+/** Visual-only deletion and insertion; never updates form state. Progress 0..1. */
+export function playbackText(before:string,after:string,progress:number){const a=Array.from(before),b=Array.from(after),p=Math.min(1,Math.max(0,progress));return p<.35?a.slice(0,Math.ceil(a.length*(1-p/.35))).join(""):b.slice(0,Math.ceil(b.length*((p-.35)/.65))).join("");}

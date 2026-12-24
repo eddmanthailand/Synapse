@@ -6,6 +6,6 @@ export const businessSections = [
   { title: "ขั้นตอนการทำงาน", fields: [["workflow", "ขั้นตอนบริการและสิ่งที่ลูกค้าต้องเตรียม"]] },
   { title: "ผลงานและความน่าเชื่อถือ", fields: [["proof", "ผลงาน ประสบการณ์ และใบรับรอง"]] },
   { title: "รูปภาพและไฟล์", fields: [["files", "รายละเอียดสื่อและเอกสารธุรกิจ"]] },
-  { title: "การรับลูกค้า", fields: [["intake", "ข้อมูลที่ต้องสอบถามลูกค้า"], ["ai_rules", "บันทึกแนวทางการตอบและส่งต่อ (ให้ AI ผู้ช่วยตรวจและแนะนำ)"], ...shopResponseKeys.map(k=>[k,shopResponseOptions[k].label])] },
+  { title: "การตอบลูกค้า", fields: [["intake", "ข้อมูลที่ต้องสอบถามลูกค้า"], ["ai_rules", "บันทึกแนวทางการตอบและส่งต่อ (ให้ AI ผู้ช่วยตรวจและแนะนำ)"], ...shopResponseKeys.map(k=>[k,shopResponseOptions[k].label])] },
   { title: "ความเป็นส่วนตัว", fields: [["privacy", "การเก็บและใช้ข้อมูล"]] },
 ];

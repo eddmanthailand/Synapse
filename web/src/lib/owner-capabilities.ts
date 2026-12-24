@@ -1,3 +1,4 @@
+import {businessSections} from "@/lib/owner-business-sections";
 // One source of truth for Owner menu paths and Assistant-supported actions.
 // New Owner features must add a validated capability here in the same change.
 export const ownerCapabilities = {
@@ -15,12 +16,12 @@ export function ownerNavigationCommand(text:string):{path:string;label:string}|n
  const q=text.trim().replace(/^(?:ช่วย|กรุณา)\s*/,"").replace(/^(?:เปิด|ไปที่|ไป|แสดง|ขอดู)\s*(?:หน้า|เมนู)?\s*/i,"").replace(/\s*(?:ให้หน่อย|หน่อย|ค่ะ|ครับ)$/,"").trim().toLowerCase();
  if(q===text.trim().toLowerCase())return null;
  if(["แจ้งเตือนลูกค้า","ข้อความใหม่","การแจ้งเตือนลูกค้า"].includes(q))return {path:ownerCapabilities.customers.path+"?alerts=1",label:"แจ้งเตือนลูกค้า"};
- if(["นโยบายการตอบ","แนวทางการตอบ","การรับลูกค้า","ตั้งค่า ai admin","ตั้งค่านโยบายการตอบ"].includes(q))return {path:ownerCapabilities.profile.path+"#section-6",label:"การรับลูกค้าและนโยบาย AI Admin"};
+ if(["นโยบายการตอบ","แนวทางการตอบ","การรับลูกค้า","การตอบลูกค้า","ตั้งค่า ai admin","ตั้งค่านโยบายการตอบ"].includes(q))return {path:ownerCapabilities.profile.path+"#section-6",label:"การตอบลูกค้า"};
  if(["ปฏิทินรายปี","ปฏิทินวันหยุด","วันหยุดประจำปี"].includes(q))return {path:ownerCapabilities.profile.path+"?calendar=1",label:"ปฏิทินวันหยุด"};
  if(["ตั้งค่าแค็ตตาล็อก","แก้ข้อความแค็ตตาล็อก"].includes(q))return {path:ownerCapabilities.showcase.path+"?edit=1",label:"ตั้งค่าแค็ตตาล็อก"};
  if(["ตัวอย่างในมุมมองลูกค้า","มุมมองลูกค้า","ตัวอย่างแค็ตตาล็อก"].includes(q))return {path:"/admin/customer-catalog-preview",label:"ดูตัวอย่างลูกค้า"};
  if(["แผนที่","ตำแหน่งธุรกิจ","ตำแหน่งบนแผนที่","ปักหมุด"].includes(q))return {path:ownerCapabilities.profile.path+"?map=1",label:"ค้นหาหรือปักหมุด"};
- const sectionNames=["ข้อมูลพื้นฐาน","แบรนด์และเรื่องราว","","ขั้นตอนการทำงาน","ผลงานและความน่าเชื่อถือ","รูปภาพและไฟล์","การรับลูกค้า","ความเป็นส่วนตัว"];
+ const sectionNames=businessSections.map(s=>s.title);
  const sectionIndex=sectionNames.indexOf(q);if(sectionIndex>=0&&q)return {path:ownerCapabilities.profile.path+"#section-"+sectionIndex,label:sectionNames[sectionIndex]};
  const view=({"รายการสินค้า":"products","คลังวัตถุดิบ":"materials","คลังงานตกแต่ง":"decorations","นโยบายการขาย":"policy"} as Record<string,string>)[q];if(view)return {path:ownerCapabilities.catalog.path+"?view="+view,label:q};
  if(["รายการเครดิต","ประวัติเครดิต","การใช้ ai","ประวัติการใช้ ai"].includes(q))return {path:ownerCapabilities.credits.path+"?tab="+(q.includes("เครดิต")?"ledger":"usage"),label:q};
