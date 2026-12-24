@@ -1,3 +1,5 @@
+import {recordAssistantReceipt} from "@/lib/owner-assistant-delivery";
+import {ownerOperationLabel,parseOwnerOperation} from "@/lib/owner-operation";
 import {getTestOwner} from "@/lib/line/test-owner";
 import {testServer} from "@/lib/ai/test-server";
 import {propose} from "@/lib/owner-assistant-actions";
@@ -14,7 +16,7 @@ export async function POST(request:Request){
  let body;try{const raw=await request.text();if(raw.length>150000)return error("คำขอใหญ่เกินกำหนด",413);body=JSON.parse(raw);}catch{return error("คำขอไม่ถูกต้อง");}
  if(body?.confirmed!==true||!(body.version===null||typeof body.version==="string"))return error("กรุณายืนยัน");
  try{
-  if(body.action?.kind==="operation")return await executeOwnerOperation(ctx,request,body.action,body.version);
+  if(body.action?.kind==="operation"){const result=await executeOwnerOperation(ctx,request,body.action,body.version);if(!result.ok)return result;const db=testServer(),source=body.sourceRequestId;if(db&&typeof source==="string"&&/^[0-9a-f-]{36}$/i.test(source)){const receiptSaved=await recordAssistantReceipt(db,ctx.owner,source,"บันทึกแล้ว: "+ownerOperationLabel(parseOwnerOperation(body.action.patch)));return Response.json({ok:true,receiptSaved});}return result;}
   const current=await snapshot(ctx.db,ctx.owner),{proposal,next}=propose(current,body.action);
   if(proposal.version!==body.version)return error("ข้อมูลเปลี่ยนแล้ว กรุณาตรวจใหม่",409);
   const headers={"Content-Type":"application/json",Origin:new URL(request.url).origin};

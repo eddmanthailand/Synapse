@@ -256,7 +256,7 @@ export default function OwnerAssistantChat({screen,initialRoom,toolbarStart,util
    const isWeb=line&&m.line?.channel==="web";
    const r=await fetch(isWeb?"/api/admin/web-chat":line?"/api/admin/line-test-inbox/send":"/api/admin/owner-assistant-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(isWeb?{customer:m.line!.userId,body:m.line!.text,request_id:m.line!.requestId}:line?m.line:{confirmed:true,action:m.proposal?.action,version:m.proposal?.version,sourceRequestId:m.id?.endsWith(":assistant")?m.id.slice(0,-10):undefined})}),d=await r.json();
    if(!r.ok||!(line&&!isWeb?d.status==="accepted":d.ok))throw Error(d.error??"ยังยืนยันผลไม่ได้");
-   setMessages(old=>old.map((x,i)=>i===index?{...x,applied:true,visualPhase:"complete"}:x));if(line&&d.receiptSaved===false)setError("ส่งแล้ว แต่ยังซิงก์สถานะในประวัติ AI ผู้ช่วยไม่สำเร็จ กรุณาอย่าส่งซ้ำ");window.dispatchEvent(new Event("owner-data-changed"));
+   setMessages(old=>old.map((x,i)=>i===index?{...x,applied:true,visualPhase:"complete"}:x));if(d.receiptSaved===false)setError((line?"ส่งแล้ว":"บันทึกแล้ว")+" แต่ยังซิงก์สถานะในประวัติ AI ผู้ช่วยไม่สำเร็จ กรุณาอย่าทำซ้ำ");window.dispatchEvent(new Event("owner-data-changed"));
   }catch(e){const message=e instanceof Error?e.message:"ยังไม่สำเร็จ";setError(message);setMessages(old=>old.map((x,i)=>i===index?{...x,visualPhase:"failed",visualError:message}:x));}finally{setBusy(false);}
  }
 

@@ -29,7 +29,7 @@ export function parseOwnerOperation(input:unknown):OwnerOperation{
  throw Error("คำสั่งหรือข้อมูลไม่รองรับ");
 }
 export function ownerOperationLabel(op:OwnerOperation){
- switch(op.operation){case "catalog_publication":return "เผยแพร่แค็ตตาล็อก";case "web_waiting":return "ให้คนดูแล Web Chat";case "web_sender":return "ชื่อผู้ตอบ Web Chat";case "line_control":return "AI Admin ในห้อง LINE";case "crm_link":return "เชื่อมตัวตนลูกค้า";case "crm_profile":return "แก้ข้อมูลลูกค้า";case "crm_manager_link":return "บันทึกลิงก์ห้อง LINE OA";case "quote_request_state":return "เปลี่ยนสถานะคำขอประเมินราคา";}
+ switch(op.operation){case "catalog_publication":return "เผยแพร่แค็ตตาล็อก";case "web_waiting":return "เปลี่ยนผู้ดูแล Web Chat";case "web_sender":return "ชื่อผู้ตอบ Web Chat";case "line_control":return "AI Admin ในห้อง LINE";case "crm_link":return "เชื่อมตัวตนลูกค้า";case "crm_profile":return "แก้ข้อมูลลูกค้า";case "crm_manager_link":return "บันทึกลิงก์ห้อง LINE OA";case "quote_request_state":return "เปลี่ยนสถานะคำขอประเมินราคา";}
 }
 
 export function directOwnerOperation(text:string,selectedRoom?:string):OwnerOperation|null{
