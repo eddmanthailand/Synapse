@@ -33,6 +33,9 @@
 | C06 | Actual CRM creation and duplicate rejection | New synthetic customer QA ลูกค้าทดลอง 2412 / QA Test Studio, no phone/email/channel links. Reviewer initially lacked complete duplicate evidence; added complete owner registry check before review and exact match evidence for existing customer. Actual confirmed customer row ID 40e76fb9-25f3-4e88-ad00-581bd79ea728, exactly one record, zero linked identities. Repeated natural language request correctly reports existing name/company and does not propose another customer. Import receipt code added; current old create before that change. |
 | Latest full build | 5b2f2d3 isolated webpack | Build and TypeScript passed; after image plan/CRM changes 149 TS + 23 MJS tests passed at fd50693, final build still pending. |
 
+| P03 | Semantic natural-language image → product | Actual second flow: “อยากได้รูปตัวอย่าง...แล้วนำไปทำรายการสินค้าใหม่” went through typed imagePlan, reviewer checked disabled-draft policy, dedicated image panel used configured Sunburst and Owner low/1:1. Actual image ID 6fc60562-7af4-4795-882e-b6e81331e0b7 cost USD 0.025065 / 5.013 credits, product QA-IMG-02 ID 7f28f622-6660-4157-8a6b-d26628e46012 with one image, exact name/description, disabled and zero offers, verified database. |
+| QA code | 7534c7a | 149/149 TS + 23/23 MJS and isolated webpack Build passed; latest receipt work after this is being tested separately. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
