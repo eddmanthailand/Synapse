@@ -2,6 +2,18 @@ export const historyPageSize=40;
 export const recentModelMessages=24;
 export const byteLength=(v:unknown)=>new TextEncoder().encode(JSON.stringify(v)).length;
 type Message={role:string;body:string;created_at:string;request_id:string};
+/** API rows are newest-first. Same-request messages inserted atomically can share a timestamp:
+ * keep the Owner's message before the Assistant's reply, independent of DB tie order. */
+export function chronologicalHistory<T extends {role:string;created_at:string;request_id:string}>(newest:readonly T[]):T[]{
+ const rows=[...newest].reverse();
+ for(let start=0;start<rows.length;){
+  let end=start+1;
+  while(end<rows.length&&rows[end].created_at===rows[start].created_at&&rows[end].request_id===rows[start].request_id)end++;
+  if(end-start>1)rows.splice(start,end-start,...rows.slice(start,end).sort((a,b)=>(a.role==="user"?0:a.role==="assistant"?1:2)-(b.role==="user"?0:b.role==="assistant"?1:2)));
+  start=end;
+ }
+ return rows;
+}
 export function buildConversationContext(newest:Message[],budget=6000,digest:unknown=[]){
  const recent: {role:string;text:string;request_id:string}[]=[];
  const olderOwnerExcerpts:{request_id:string;at:string;quote:string}[]=[];

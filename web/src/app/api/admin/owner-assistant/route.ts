@@ -109,7 +109,7 @@ export async function POST(request:Request){
   db.from("platform_ai_model_settings").select("model_id,markup_multiplier").eq("profile","owner_ai_admin").single(),
   db.from("ai_credit_test_rules").select("enabled,thb_per_usd").eq("feature","owner_assistant").maybeSingle(),
   db.from("business_availability_override").select("mode,until_at").eq("owner_id",owner).eq("template_id","make-to-order").maybeSingle(),
-  db.from("owner_assistant_messages").select("role,body,created_at,request_id").eq("owner_id",owner).eq("actor_id",actor).eq("conversation_id",conversationId).neq("role","notice").order("created_at",{ascending:false}).order("request_id",{ascending:false}).limit(100),
+  db.from("owner_assistant_messages").select("role,body,created_at,request_id").eq("owner_id",owner).eq("actor_id",actor).eq("conversation_id",conversationId).neq("role","notice").order("created_at",{ascending:false}).order("request_id",{ascending:false}).order("role",{ascending:true}).limit(100),
   db.from("owner_assistant_conversations").select("owner_digest").eq("owner_id",owner).eq("actor_id",actor).eq("conversation_id",conversationId).maybeSingle()
  ]);
  if(settings.error||rule.error||availability.error||historyResult.error||digestResult.error||!digestResult.data||!settings.data?.model_id||!rule.data?.enabled)return error("AI ผู้ช่วยยังไม่ได้เปิดใช้งาน",503);
