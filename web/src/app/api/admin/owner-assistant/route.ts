@@ -207,7 +207,7 @@ export async function POST(request:Request){
  if(issue){answer={reply:answer.reply+"\nยังไม่พร้อมบันทึก: "+issue,changes:[]};rawAnswer={reply:answer.reply,changes:[]};}
  if(needsReview(plan,rawAnswer)){
   const review=async(stage:"reviewer"|"reviewerRetry",candidate:unknown)=>{
-   let duplicatePreview:unknown;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview=rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,status,reason}));}catch{duplicatePreview={unavailable:true};}}
+   let duplicatePreview:unknown;const action=(candidate as {action?:{kind?:string;rows?:unknown}})?.action;if(action?.kind==="customer_import"){try{const rows=await readCustomerImportPreview(userClient,owner,action.rows);duplicatePreview={checkedFields:["display_name","company","phone","email"],scope:"complete owner registry and proposed batch",rows:rows.map(({index,customer,status,reason})=>({index,display_name:customer.display_name,company:customer.company,hasPhone:!!customer.phone,hasEmail:!!customer.email,status,reason}))};}catch{duplicatePreview={unavailable:true};}}
    const checked=await runOwnerStage({db,owner,parentId:data.requestId,stage,model:settings.data.model_id,apiKey,system:reviewerSystem,input:JSON.stringify({evidence:JSON.parse(input),candidate,serverChecks:{duplicatePreview}}),rate,multiplier,maxTokens:1400,caps:mainCaps});
    return {verdict:checked.ok?parseReview(checked.value):null,failure:checked.ok?"format":checked.reason};
   };
