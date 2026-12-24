@@ -49,3 +49,10 @@ export function latestAnsweredTurn(newest:Message[],skip=0){
  const question=newest.find(m=>m.role==="user"&&m.request_id===answer.request_id);
  return {requestId:answer.request_id,question:question?.body??"",answer:answer.body};
 }
+
+export function answeredTurnIndex(newest:Message[],max=12){
+ return newest.filter(m=>m.role==="assistant").slice(0,max).map(answer=>({requestId:answer.request_id,question:(newest.find(m=>m.role==="user"&&m.request_id===answer.request_id)?.body??"").slice(0,350),answer:answer.body.length>500?answer.body.slice(0,300)+" … "+answer.body.slice(-200):answer.body}));
+}
+export function referencedAnsweredTurns(newest:Message[],references:string[]){
+ return [...new Set(references)].slice(0,3).flatMap(id=>{const answer=newest.find(m=>m.role==="assistant"&&m.request_id===id);if(!answer)return [];const question=newest.find(m=>m.role==="user"&&m.request_id===id);return [{requestId:id,question:question?.body??"",answer:answer.body}];});
+}
