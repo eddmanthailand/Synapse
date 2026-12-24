@@ -66,6 +66,8 @@
 | B11 | Verbatim text and stale button | Model initially paraphrased a provided alternative, added explicit owner-literal guard. Actual quoted literal command then proposed and saved exact “ติดต่อสอบถามทางแชทหรืออีเมล กรุณานัดหมายก่อนเข้าชมตัวอย่างงาน”. Retried the earlier stale A and saw one card error plus disabled “ข้อเสนอเก่า · สั่งใหม่”, no overwrite. |
 | C07 permission | Actual Chrome attachment | Boss approved temporary file URL access with explicit restore. Browser policy blocked chrome://extensions; no permission was changed. Boss informed of the manual step, independent fixture + DB preview passed; no workaround or privilege expansion attempted. |
 
+| C08 | Actual LINE test push and receipt | New natural-language explicit LINE-only reply initially lacked CRM name evidence, fixed selected-room verified registry name. Sent exactly one marked QA message to Boss own Synapse Test LINE EDD, provider accepted request b35aaf3e-6b03-4c4a-a0cf-01323f72f30e; exact outbox owner row, zero Web matches, linked receipt persists after reload. LINE acceptance is not client read receipt. Verified human takeover enabled=true, waiting=false, human_until 2026-12-24T14:34:25.43+00:00; test auto-resume after expiry without disturbing user. |
+
 ## Migration reconciliation
 The local tracked migration filenames match the live Supabase migration ledger: 20261224104825 quote requests, 20261224115013 LINE read tokens, 20261224115018 owner customer LINE manager URL, and 20261223021257 storage quota. Do not reapply or assume missing because older GitHub main lacks them. Read-back and over-quota acceptance remain distinct.
 
