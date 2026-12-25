@@ -116,7 +116,7 @@
  .owner-jobs .jobs-empty-detail{min-height:350px}
 }
 @container owner-jobs (max-width:360px){.owner-jobs .jobs-search-row{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-jobs .jobs-search-row>button{grid-column:1/-1}.owner-jobs .jobs-advanced-grid{grid-template-columns:minmax(0,1fr)}}
-/* Portrait cards wrap across the board; opening a job restores equal halves. */
+/* Portrait cards wrap inside the fixed left board. */
 .owner-jobs .jobs-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));align-items:start}
 .owner-jobs button.jobs-list-card{min-height:185px;aspect-ratio:4/5;align-content:start;gap:8px;padding:14px}
 .owner-jobs .jobs-card-top{display:grid;justify-items:start;gap:6px}
@@ -124,12 +124,11 @@
 .owner-jobs .jobs-card-customer{font-size:.96rem;line-height:1.35;font-weight:650;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .owner-jobs .jobs-card-narrative{-webkit-line-clamp:3}
 .owner-jobs .jobs-list-card small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.owner-jobs .jobs-split:not(.jobs-detail-open) .jobs-detail-pane{display:none}
-.owner-jobs .jobs-split:not(.jobs-detail-open) .jobs-list-pane{max-height:none;position:static}
-.owner-jobs .jobs-split:not(.jobs-detail-open) .jobs-list{overflow:visible;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
-@container owner-jobs (min-width:760px){.owner-jobs .jobs-split:not(.jobs-detail-open){grid-template-columns:minmax(0,1fr)}.owner-jobs .jobs-detail-open .jobs-back{display:inline-flex}}
-@container owner-jobs (max-width:420px){.owner-jobs .jobs-list,.owner-jobs .jobs-split:not(.jobs-detail-open) .jobs-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,136px),1fr))}.owner-jobs button.jobs-list-card{min-height:195px;aspect-ratio:auto;padding:11px}}
-.owner-jobs .jobs-list,.owner-jobs .jobs-split:not(.jobs-detail-open) .jobs-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),180px));justify-content:start}
+@container owner-jobs (min-width:760px){.owner-jobs .jobs-detail-open .jobs-back{display:inline-flex}}
+@container owner-jobs (max-width:420px){.owner-jobs .jobs-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,136px),1fr))}.owner-jobs button.jobs-list-card{min-height:195px;aspect-ratio:auto;padding:11px}}
+.owner-jobs .jobs-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),180px));justify-content:start}
 .owner-jobs button.jobs-list-card{width:100%;height:226px;min-height:226px;max-height:226px;aspect-ratio:auto;overflow:hidden}
 .owner-jobs .jobs-card-top strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@container owner-jobs (max-width:420px){.owner-jobs .jobs-list,.owner-jobs .jobs-split:not(.jobs-detail-open) .jobs-list{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-jobs button.jobs-list-card{height:212px;min-height:212px;max-height:212px}}
+@container owner-jobs (max-width:420px){.owner-jobs .jobs-list{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-jobs button.jobs-list-card{height:212px;min-height:212px;max-height:212px}}
+/* Reserve the page's vertical scrollbar space even before a selected job adds content. */
+html:has(.owner-jobs){scrollbar-gutter:stable}
