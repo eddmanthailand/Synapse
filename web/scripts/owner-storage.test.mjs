@@ -28,9 +28,10 @@ const makeWebp=()=>{
  const bytes=Buffer.alloc(30);bytes.write("RIFF");bytes.write("WEBP",8);bytes.write("VP8X",12);
  return new File([bytes],"one.webp",{type:"image/webp"});
 };
-function request(path,method="POST",extra={}){
+function request(path,method="POST",extra={},legacy=true){
  const form=new FormData();
- for(const name of ["original","small","display"])form.set(name,makeWebp());
+ for(const name of ["small","display"])form.set(name,makeWebp());
+ if(legacy)form.set("original",makeWebp());else form.set("originalMime","image/webp");
  form.set("width","1");form.set("height","1");
  for(const [k,v] of Object.entries(extra))form.set(k,v);
  return new Request("http://localhost"+path,{method,body:form});
@@ -66,14 +67,14 @@ test("remaining quota uses decimal 50 MB, floors display, counts reservations an
 test("catalog image route denies over-quota before any Storage write",async()=>{
  const c=setup({reserve:false});
  const r=await image.POST(request("/api/admin/business-catalog-image"));
- assert.equal(r.status,409);assert.equal(c.reserve[0].p_bytes,90);
+ assert.equal(r.status,409);assert.equal(c.reserve[0].p_bytes,60);
  assert.equal(c.uploads.length,0);
 });
-test("catalog image route reserves all three variants and releases after success",async()=>{
+test("catalog image route reserves only two prepared variants and releases after success",async()=>{
  const c=setup();
  const r=await image.POST(request("/api/admin/business-catalog-image"));
- assert.equal(r.status,200);assert.equal(c.uploads.length,3);
- assert.equal(c.reserve[0].p_bytes,90);
+ assert.equal(r.status,200);assert.equal(c.uploads.length,2);
+ assert.equal(c.reserve[0].p_bytes,60);
  assert.deepEqual(c.release,[[owner,c.reserve[0].p_request]]);
  assert(c.uploads.every(u=>u.path.startsWith(owner+"/make-to-order/")));
 });
@@ -90,7 +91,7 @@ test("logo upload failure and failed profile write both clean up attempted objec
  for(const opts of [{errorAt:2},{writeFail:true}]){
   const c=setup(opts);const r=await profile.PUT(request("/api/admin/business-sandbox","PUT",values));
   assert.equal(r.status,500);assert.equal(c.reserve.length,1);
-  assert.equal(c.removes[0].paths.length,opts.errorAt??3);assert.equal(c.release.length,1);
+  assert.equal(c.removes[0].paths.length,opts.errorAt??2);assert.equal(c.release.length,1);
  }
 });
 test("Owner meter API sends only integer percentage and fails closed",async()=>{
@@ -111,16 +112,23 @@ test("LINE JPEG variant is included in reservation without requiring Push",async
  const c=setup();
  const line=new File([new Uint8Array([255,216,255,192,0,7,8,0,1,0,1])],"line.jpg",{type:"image/jpeg"});
  const r=await image.POST(request("/api/admin/business-catalog-image","POST",{line}));
- assert.equal(r.status,200);assert.equal(c.reserve[0].p_bytes,101);assert.equal(c.uploads.length,4);
- assert(c.uploads[3].path.endsWith("/line.jpg"));
+ assert.equal(r.status,200);assert.equal(c.reserve[0].p_bytes,71);assert.equal(c.uploads.length,3);
+ assert(c.uploads[2].path.endsWith("/line.jpg"));
 });
 test("logo profile transport failure preserves a successfully committed referenced object",async()=>{
  const c=setup({committedButFailed:true});
  const r=await profile.PUT(request("/api/admin/business-sandbox","PUT",{values:JSON.stringify({name:"Quota test"})}));
- assert.equal(r.status,500);assert.equal(c.uploads.length,3);assert.equal(c.removes.length,0);
+ assert.equal(r.status,500);assert.equal(c.uploads.length,2);assert.equal(c.removes.length,0);
 });
 test("text-only business profile save is not subject to file quota",async()=>{
  const c=setup({reserve:false});
  const r=await profile.PUT(new Request("http://localhost/api/admin/business-sandbox",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({name:"No file"})}));
  assert.equal(r.status,200);assert.equal(c.reserve.length,0);assert.equal(c.uploads.length,0);
 });
+
+
+test("prepared-only catalog and logo upload sends and stores no source file; old clients still work",async()=>{
+ for(const legacy of [false,true]){const c=setup();const r=await image.POST(request("/api/admin/business-catalog-image","POST",{},legacy));assert.equal(r.status,200);assert.equal(c.reserve[0].p_bytes,60);assert.deepEqual(c.uploads.map(u=>u.path.split("/").at(-1)),["small.webp","display.webp"]);}
+ const c=setup();const r=await profile.PUT(request("/api/admin/business-sandbox","PUT",{values:JSON.stringify({name:"Prepared only"})},false));assert.equal(r.status,200);assert.deepEqual(c.uploads.map(u=>u.path.split("/").at(-1)),["small.webp","display.webp"]);assert.equal(c.reserve[0].p_bytes,60);
+});
+test("invalid prepared source metadata or invalid legacy source is rejected before reserve",async()=>{for(const [extra,legacy] of [[{originalMime:"text/html"},false],[{original:new File(["bad"],"bad.webp",{type:"image/webp"})},true]]){const c=setup();const r=await image.POST(request("/api/admin/business-catalog-image","POST",extra,legacy));assert.equal(r.status,400);assert.equal(c.reserve.length,0);assert.equal(c.uploads.length,0);}});

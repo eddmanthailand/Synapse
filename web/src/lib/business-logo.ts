@@ -32,7 +32,7 @@ export function matchesLogoMagic(bytes: Uint8Array, mime: LogoMime): boolean {
   if (mime === "image/jpeg") return bytes.length >= 4 && bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
   if (mime === "image/webp") return bytes.length >= 24 && text(0,4)==="RIFF" && text(8,12)==="WEBP";
   const source=new TextDecoder().decode(bytes);
-  // Original SVG remains an attachment in a private bucket; never served inline.
+  // Validate legacy input SVG; new uploads rasterize on the client and never store the original.
   return /^\s*(?:<\?xml[^>]*\?>\s*)?<svg(?:\s|>)/i.test(source) && !/<!DOCTYPE|<!ENTITY|<\s*(?:script|foreignObject|iframe|object|embed)\b|\son[a-z]+\s*=|(?:href|src)\s*=\s*["']\s*(?:https?:|\/\/|javascript:|data:)/i.test(source);
 }
 
@@ -43,4 +43,12 @@ export function webpDimensions(bytes: Uint8Array): { width: number; height: numb
   if(chunk==="VP8L" && bytes[20]===0x2f) return {width:1+bytes[21]+((bytes[22]&0x3f)<<8),height:1+((bytes[22]&0xc0)>>6)+(bytes[23]<<2)+((bytes[24]&0x0f)<<10)};
   if(chunk==="VP8 " && bytes[23]===0x9d && bytes[24]===0x01 && bytes[25]===0x2a) return {width:(bytes[26]+(bytes[27]<<8))&0x3fff,height:(bytes[28]+(bytes[29]<<8))&0x3fff};
   return null;
+}
+
+
+/** Legacy clients may send the original for validation; new clients only send MIME metadata and prepared variants. Never store the source. */
+export async function preparedSourceMime(form:FormData):Promise<LogoMime|null>{
+ const legacy=form.get("original"),declared=form.get("originalMime");
+ if(legacy!==null){if(!(legacy instanceof File)||!isLogoMime(legacy.type)||!legacy.size||legacy.size>maxLogoBytes||!matchesLogoMagic(new Uint8Array(await legacy.arrayBuffer()),legacy.type))return null;if(declared!==null&&declared!==legacy.type)return null;return legacy.type;}
+ return typeof declared==="string"&&isLogoMime(declared)?declared:null;
 }

@@ -109,7 +109,7 @@ export async function PUT(request: Request) {
       .list(`${ctx.owner}/${ctx.template}/${id}`, { limit: 5 });
     if (
       error ||
-      !["original", "small.webp", "display.webp"].every((name) =>
+      !["small.webp", "display.webp"].every((name) =>
         data?.some((file) => file.name === name),
       )
     )
@@ -182,7 +182,7 @@ export async function PATCH(request: Request) {
       .list(`${ctx.owner}/${ctx.template}/${image.id}`, { limit: 5 });
     if (
       error ||
-      !["original", "small.webp", "display.webp"].every((name) =>
+      !["small.webp", "display.webp"].every((name) =>
         files?.some((f) => f.name === name),
       )
     )

@@ -92,7 +92,7 @@ export default function BusinessSandbox() {
       if(logoDraft) {
         const body=new FormData();
         body.set("values", JSON.stringify(payload));
-        body.set("original",logoDraft.original);
+        body.set("originalMime",logoDraft.original.type);
         body.set("small",logoDraft.small,"small.webp");
         body.set("display",logoDraft.display,"display.webp");
         body.set("width",String(logoDraft.width));

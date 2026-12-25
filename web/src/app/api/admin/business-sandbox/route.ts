@@ -1,7 +1,7 @@
 import {shopResponseKeys,validShopResponseSetting} from "@/lib/ai/shop-response-settings";
 import {reserveStorage,quotaErrorResponse} from "@/lib/owner-storage";
 import { createClient, hasSupabaseConfig } from "@/lib/supabase/server";
-import { isLogoMime, logoBucket, logoError, logoSizeFor, webpDimensions, matchesLogoMagic, maxLogoBytes, parseLogoAsset, validLogoDimensions, type LogoAsset } from "@/lib/business-logo";
+import { logoBucket, logoError, logoSizeFor, webpDimensions, matchesLogoMagic,preparedSourceMime, maxLogoBytes, parseLogoAsset, validLogoDimensions, type LogoAsset } from "@/lib/business-logo";
 import { parseAnnualHolidays } from "@/lib/business-holidays";
 import { hoursError, parseBusinessHours } from "@/lib/business-hours";
 import { readSandboxTemplate } from "@/lib/business-template-sandbox";
@@ -77,12 +77,10 @@ export async function PUT(request: Request) {
   let savedLogo=source.remove_logo===true ? null : existingLogo;
   const uploadedPaths: string[] = [];
   if (upload) {
-    const original=upload.get("original"), small=upload.get("small"), display=upload.get("display");
+    const originalMime=await preparedSourceMime(upload), small=upload.get("small"), display=upload.get("display");
     const width=Number(upload.get("width")), height=Number(upload.get("height"));
-    if (!(original instanceof File) || !(small instanceof File) || !(display instanceof File) ||
-      !isLogoMime(original.type) || small.type!=="image/webp" || display.type!=="image/webp" ||
-      !validLogoDimensions(width,height) || [original,small,display].some(file=>!file.size || file.size>maxLogoBytes) ||
-      !matchesLogoMagic(new Uint8Array(await original.arrayBuffer()),original.type) ||
+    if (!originalMime || !(small instanceof File) || !(display instanceof File) || small.type!=="image/webp" || display.type!=="image/webp" ||
+      !validLogoDimensions(width,height) || [small,display].some(file=>!file.size || file.size>maxLogoBytes) ||
       !matchesLogoMagic(new Uint8Array(await small.arrayBuffer()),"image/webp") ||
       !matchesLogoMagic(new Uint8Array(await display.arrayBuffer()),"image/webp")) return Response.json({error:logoError},{status:400});
     for (const [file,max] of [[small,160],[display,960]] as const) {
@@ -90,11 +88,11 @@ export async function PUT(request: Request) {
       const expected=logoSizeFor(width,height,max);
       if (!actual || actual.width!==expected.width || actual.height!==expected.height) return Response.json({error:"ขนาดรูป WebP ไม่ตรงกับสัดส่วนเดิม"},{status:400});
     }
-    let reservation;try{reservation=await reserveStorage(ctx.id,[original,small,display]);}catch(e){return quotaErrorResponse(e);}
+    let reservation;try{reservation=await reserveStorage(ctx.id,[small,display]);}catch(e){return quotaErrorResponse(e);}
     try{
-    const asset: LogoAsset={id:crypto.randomUUID(),originalMime:original.type,width,height};
+    const asset: LogoAsset={id:crypto.randomUUID(),originalMime,width,height};
     const prefix=`${ctx.id}/${asset.id}/`;
-    const files=[["original",original,original.type==="image/svg+xml"?"application/octet-stream":original.type],["small.webp",small,"image/webp"],["display.webp",display,"image/webp"]] as const;
+    const files=[["small.webp",small,"image/webp"],["display.webp",display,"image/webp"]] as const;
     for (const [name,file,contentType] of files) {
       const path=prefix+name;uploadedPaths.push(path);
       const {error: uploadError}=await reservation.db.storage.from(logoBucket).upload(path,file,{contentType,upsert:false,cacheControl:"0"});

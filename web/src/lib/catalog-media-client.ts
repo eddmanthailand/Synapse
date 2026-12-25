@@ -2,7 +2,7 @@
 import {prepareBusinessLogo} from "@/lib/business-logo-client";
 import type {CatalogImage} from "@/lib/catalog-media";
 export async function uploadCatalogImage(file:File):Promise<CatalogImage>{
- const p=await prepareBusinessLogo(file,true),body=new FormData();body.set("original",p.original);body.set("small",p.small,"small.webp");body.set("display",p.display,"display.webp");if(p.line)body.set("line",p.line,"line.jpg");body.set("width",String(p.width));body.set("height",String(p.height));
+ const p=await prepareBusinessLogo(file,true),body=new FormData();body.set("originalMime",p.original.type);body.set("small",p.small,"small.webp");body.set("display",p.display,"display.webp");if(p.line)body.set("line",p.line,"line.jpg");body.set("width",String(p.width));body.set("height",String(p.height));
  const r=await fetch("/api/admin/business-catalog-image?template=make-to-order",{method:"POST",body}),d=await r.json();if(!r.ok||!d.asset)throw Error(d.error||"อัปโหลดรูปไม่ได้");return d.asset;
 }
 export async function sampleCatalogColors(file:File):Promise<string[]>{
