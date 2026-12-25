@@ -132,3 +132,68 @@
 @container owner-jobs (max-width:420px){.owner-jobs .jobs-list{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-jobs button.jobs-list-card{height:212px;min-height:212px;max-height:212px}}
 /* Reserve the page's vertical scrollbar space even before a selected job adds content. */
 html:has(.owner-jobs){scrollbar-gutter:stable}
+
+/* Compact Owner job detail controls and summaries; existing write handlers are unchanged. */
+.owner-jobs .jobs-selected-detail{display:grid;gap:10px;padding:0;border:0;background:transparent;overflow:visible}
+.owner-jobs .jobs-detail-header,.owner-jobs .jobs-detail-section,.owner-jobs .job-flow{min-width:0;border:1px solid #d6e2d9;border-radius:12px;background:#fff;padding:12px;display:grid;gap:9px}
+.owner-jobs .jobs-detail-header{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.owner-jobs .jobs-detail-header h2{font-size:1.1rem;margin:0;font-weight:700;color:#234b35}
+.owner-jobs .jobs-detail-header>div>strong{font-size:.91rem;color:#425f50;font-weight:550;overflow-wrap:anywhere}
+.owner-jobs .jobs-detail-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px 18px;font-size:.82rem;color:#718075}
+.owner-jobs .jobs-detail-meta strong{font-weight:600;color:#294c37}
+.owner-jobs .jobs-detail-header .job-customer-picker{grid-column:1/-1}
+.owner-jobs .jobs-detail-header .job-customer-picker>button{padding:5px 9px;font-size:.78rem;color:#366d4e;border-color:#d4e2d7}
+.owner-jobs .jobs-status-pill{display:inline-flex;align-items:center;justify-content:center;background:#e8f3ea;color:#2d704d;border-radius:999px;font-size:.75rem;font-weight:650;padding:4px 9px;white-space:nowrap}
+.owner-jobs .jobs-status-pill.jobs-pending{background:#fff2d8;color:#946815}
+.owner-jobs .jobs-detail-section h3,.owner-jobs .job-flow h3{font-size:.95rem;margin:0;font-weight:650;color:#274c37}
+.owner-jobs .jobs-detail-section h3 small{font-size:.75rem;color:#788b7c;font-weight:450;margin-left:6px}
+.owner-jobs .jobs-detail-section p,.owner-jobs .jobs-selected-detail p{margin:0;line-height:1.45}
+.owner-jobs .jobs-detail-section .job-image{border:0;padding:7px 0;background:transparent;gap:6px}
+.owner-jobs .job-image-summary>img,.owner-jobs .job-image-empty{width:72px;height:72px}
+.owner-jobs .job-image-summary small{display:block;font-size:.74rem;color:#74867a}
+.owner-jobs .jobs-selected-detail button:not(.jobs-primary-button){font-size:.8rem;line-height:1.2;padding:6px 10px;border-color:#d2dfd6;background:#f5f9f6;color:#356749}
+.owner-jobs .jobs-selected-detail button:not(.jobs-primary-button):hover{background:#e6f0e8}
+.owner-jobs .jobs-selected-detail button.flow-save{background:#2d704d;color:#fff}
+.owner-jobs .jobs-selected-detail :is(input[type=checkbox],progress){accent-color:#337f54}
+.owner-jobs .jobs-selected-detail details>summary{cursor:pointer;color:#3b684e;font-size:.82rem;font-weight:600;padding:5px 0}
+.owner-jobs .jobs-selected-detail details[open]>summary{margin-bottom:6px}
+.owner-jobs .jobs-status-field{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;font-size:.84rem;color:#345d45}
+.owner-jobs .jobs-status-field select{margin:0;font-size:.85rem}
+.owner-jobs .jobs-payment-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.owner-jobs .jobs-payment-summary>div{background:#f0f6f1;border:1px solid #e4ede5;min-width:0;border-radius:9px;padding:9px;display:grid;gap:3px}
+.owner-jobs .jobs-payment-summary small{font-size:.73rem;color:#627967}
+.owner-jobs .jobs-payment-summary strong{font-size:.88rem;color:#244e35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.owner-jobs .job-flow{background:#fff;padding:12px;gap:8px}
+.owner-jobs .job-flow progress{height:6px}
+.owner-jobs .job-flow li{padding:8px;background:#f5f8f5;border:1px solid #e0eae2}
+.owner-jobs .job-flow li>label{display:flex;align-items:center;gap:5px;border-radius:9px;padding:6px 8px;white-space:nowrap;font-size:.78rem;color:#40654f;border:1px solid #cbdcd0;cursor:pointer}
+.owner-jobs .job-flow li>label:has(input:checked){background:#deeee2;color:#296a43;border-color:#b4d1ba}
+.owner-jobs .job-flow .flow-detail strong{font-size:.86rem}
+.owner-jobs .job-flow .flow-detail small{font-size:.75rem;color:#687e70}
+.owner-jobs .jobs-muted{font-size:.8rem;color:#79857d}
+.owner-jobs .jobs-payment-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px 8px;background:#f9fcf9;border:1px solid #e2eae3;padding:9px;border-radius:9px}
+.owner-jobs .jobs-payment-row>div{display:grid;gap:3px}
+.owner-jobs .jobs-payment-row>div strong{color:#2a5f3e;font-size:.92rem}
+.owner-jobs .jobs-payment-row>div small,.owner-jobs .jobs-payment-row p{font-size:.78rem;color:#78877d}
+.owner-jobs .jobs-payment-row p,.owner-jobs .jobs-payment-row a{grid-column:1/-1}
+.owner-jobs .jobs-action-disclosure{border:1px solid #dce7de;border-radius:9px;padding:8px 10px;background:#f7faf7}
+.owner-jobs .jobs-action-disclosure>summary{padding:3px 0!important}
+.owner-jobs .jobs-compact-form{display:grid;gap:8px;margin-top:8px;font-size:.81rem}
+.owner-jobs .jobs-compact-form :is(input:not([type=checkbox]),select,textarea){font-size:.81rem;margin:0;padding:7px 9px;min-width:0;max-width:100%;background:#fff;border-color:#d5e1d7}
+.owner-jobs .jobs-form-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.owner-jobs .jobs-form-row>label{display:grid;gap:3px;min-width:0}
+.owner-jobs .jobs-compact-form label:has(input[type=checkbox]){display:flex;gap:6px;align-items:center}
+.owner-jobs .jobs-progress-disclosure>summary{display:flex;align-items:center;gap:6px;padding:1px 0!important;font-size:.95rem!important;color:#274c37!important;list-style:none}
+.owner-jobs .jobs-progress-disclosure>summary::before{content:'›';font-size:1.25rem;line-height:1;color:#52745e;transition:transform .15s}
+.owner-jobs .jobs-progress-disclosure[open]>summary::before{transform:rotate(90deg)}
+.owner-jobs .jobs-progress-disclosure>summary small{margin-left:auto;font-size:.77rem;color:#6b8273;font-weight:450}
+.owner-jobs .jobs-event-list{display:grid;gap:4px;margin-bottom:8px}
+.owner-jobs .jobs-event-row{display:grid;gap:3px;position:relative;border-left:2px solid #d6e6d9;padding:7px 10px 7px 13px;background:#fbfdfb;min-width:0}
+.owner-jobs .jobs-event-row>small{font-size:.74rem;color:#738478}
+.owner-jobs .jobs-event-row>p{font-size:.83rem;color:#375541;overflow-wrap:anywhere}
+.owner-jobs .jobs-event-row>p small{font-size:.72rem;color:#7c8a80}
+.owner-jobs .jobs-event-visibility{background:#edf3ee;color:#52745d;border-radius:6px;padding:2px 4px}
+.owner-jobs .jobs-event-row details{font-size:.78rem}
+.owner-jobs .jobs-event-row details ol{margin:4px 0;padding-left:18px}
+.owner-jobs .jobs-event-row a{font-size:.76rem}
+@container owner-jobs (max-width:430px){.owner-jobs .jobs-form-row{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-jobs .jobs-form-row>label:last-child{grid-column:1/-1}.owner-jobs .jobs-payment-summary>div{padding:7px 5px}.owner-jobs .jobs-payment-summary strong{font-size:.78rem}.owner-jobs .jobs-detail-header{padding:10px}.owner-jobs .jobs-status-field{grid-template-columns:1fr;gap:5px}}
