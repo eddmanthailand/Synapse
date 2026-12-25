@@ -29,3 +29,23 @@ export function applyProductionEdit(d:ProductionDraft,raw:unknown):ProductionDra
 }
 
 export function productionNarrative(d:ProductionDraft){return formatProductionDraft(d).split("\n").slice(1,-2).join("\n");}
+
+/** Render only canonical saved production grids; malformed or edited text remains verbatim. */
+export function parseProductionNarrative(text:string):ProductionDraft|null{
+ try{
+  const lines=text.trim().split(/\r?\n/),nameLine=lines[0];if(!nameLine?.startsWith("สินค้า: "))return null;
+  const hasAxes=lines[1]?.startsWith("หมวดแถว: "),axes=hasAxes?lines[1].split(" | "):[];
+  if(hasAxes&&(axes.length!==2||!axes[1]?.startsWith("หมวดคอลัมน์: ")))return null;
+  const rowLabel=hasAxes?axes[0].slice("หมวดแถว: ".length):"สี",columnLabel=hasAxes?axes[1].slice("หมวดคอลัมน์: ".length):"ไซซ์";
+  const headerIndex=hasAxes?2:1,headers=lines[headerIndex]?.split(" | ")??[];
+  if(headers[0]!==rowLabel+" / "+columnLabel||headers.at(-1)!=="รวม"||headers.length<3)return null;
+  const sizes=headers.slice(1,-1),last=lines.at(-1)?.split(" | ")??[];
+  if(last[0]!=="รวมทั้งหมด"&&last[0]!=="รวมทุกสี")return null;
+  if(last.length!==headers.length)return null;
+  const number=(s:string)=>{if(!/^\d+$/.test(s))throw Error("จำนวนไม่ชัดเจน");return count(Number(s));};
+  const rows=lines.slice(headerIndex+1,-1).map(line=>{const cells=line.split(" | ");if(cells.length!==headers.length)throw Error("จำนวนช่องไม่ครบ");return {color:cells[0],quantities:cells.slice(1,-1).map(number),declaredTotal:number(cells.at(-1)!)};});
+  const draft=validateProductionDraft({name:nameLine.slice("สินค้า: ".length),rowLabel,columnLabel,sizes,rows,declaredTotal:number(last.at(-1)!)});
+  const sums=productionTotals(draft);if(last.slice(1,-1).map(number).some((n,i)=>n!==sums.sizes[i]))return null;
+  return draft;
+ }catch{return null;}
+}
